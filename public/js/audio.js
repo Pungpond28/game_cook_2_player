@@ -1,5 +1,5 @@
 // Small synthesiser: no sound files. The context is created on the first touch, as iOS requires.
-let ctx, out, noise, sizzle, on = true;
+let ctx, out, noise, sizzle, burner, burnerF, on = true;
 
 export function unlock() {
   try {
@@ -14,6 +14,11 @@ export function unlock() {
       sizzle = ctx.createGain(); sizzle.gain.value = 0;
       src.buffer = noise; src.loop = true; hp.type = 'highpass'; hp.frequency.value = 3800;
       src.connect(hp).connect(sizzle).connect(out); src.start();
+      const bSrc = ctx.createBufferSource();
+      burnerF = ctx.createBiquadFilter(); burnerF.type = 'lowpass'; burnerF.frequency.value = 260;
+      burner = ctx.createGain(); burner.gain.value = 0;
+      bSrc.buffer = noise; bSrc.loop = true;
+      bSrc.connect(burnerF).connect(burner).connect(out); bSrc.start();
     }
     if (ctx.state !== 'running') ctx.resume()?.catch?.(() => {});
   } catch { ctx = null; }
@@ -21,8 +26,15 @@ export function unlock() {
 export function setSound(v) { on = v; if (ctx) out.gain.setTargetAtTime(v ? 0.5 : 0, ctx.currentTime, 0.02); }
 export const audioState = () => ctx?.state;
 export function pause() { if (ctx?.state === 'running') ctx.suspend().catch(() => {}); }
-/** How loudly the pan sizzles, 0 to 1. */
-export function sizzling(v) { if (ctx) sizzle.gain.setTargetAtTime(v * 0.07, ctx.currentTime, 0.12); }
+/** How loudly the pan sizzles (0..1) and optional burner heat level (0, 1, 2 or null). */
+export function sizzling(v, heat = null) {
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  sizzle.gain.setTargetAtTime(v * 0.075, now, 0.12);
+  const g = heat === null ? 0 : [0.028, 0.055, 0.095][heat] ?? 0;
+  burner.gain.setTargetAtTime(g, now, 0.1);
+  if (heat !== null) burnerF.frequency.setTargetAtTime([210, 340, 520][heat] ?? 260, now, 0.1);
+}
 
 function note(freq, at, len, { type = 'triangle', vol = 0.2, to } = {}) {
   if (!ctx || ctx.state !== 'running') return;
@@ -46,7 +58,17 @@ export const sfx = {
   cut: () => { hiss(0, 0.05, 0.5, 2600); note(150, 0.02, 0.09, { vol: 0.5, to: 80 }); },
   egg: () => { hiss(0, 0.07, 0.6, 3200); note(300, 0.14, 0.18, { type: 'sine', to: 130, vol: 0.4 }); },
   add: () => { note(240, 0, 0.12, { type: 'sine', to: 130, vol: 0.35 }); hiss(0.05, 0.3, 0.18, 5000, 'highpass'); },
-  toss: () => hiss(0, 0.32, 0.4, 4200, 'highpass'),
+  toss: (high = false) => {
+    const j = 0.92 + Math.random() * 0.16;
+    hiss(0, 0.32, high ? 0.46 : 0.36, 4200, 'highpass');
+    note(1480 * j, 0.01, 0.085, { type: 'triangle', vol: 0.085, to: 1220 * j });
+    note(2260 * j, 0.01, 0.07, { type: 'sine', vol: 0.045, to: 1900 * j });
+    if (high) hiss(0.03, 0.42, 0.38, 460, 'bandpass');
+  },
+  scrape: () => {
+    const j = 0.9 + Math.random() * 0.2;
+    note(1520 * j, 0, 0.06, { type: 'triangle', vol: 0.055, to: 1280 * j });
+  },
   pound: () => { note(170, 0, 0.12, { type: 'sine', to: 60, vol: 0.7 }); hiss(0, 0.05, 0.3, 900); },
   pour: () => { note(500, 0, 0.09, { type: 'sine', to: 760, vol: 0.2 }); note(620, 0.1, 0.09, { type: 'sine', to: 880, vol: 0.2 }); },
   fire: () => hiss(0, 0.35, 0.35, 700),

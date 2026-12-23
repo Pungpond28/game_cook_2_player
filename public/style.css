@@ -162,14 +162,81 @@ dialog{margin:auto;color:inherit}dialog:not([open]){display:none}dialog::backdro
 .close #panel h2{display:flex;align-items:center;gap:10px;justify-content:center;text-align:center;text-shadow:0 1px 6px #000,0 0 14px #000c}
 .close #panel h2:before,.close #panel h2:after{content:'';height:1px;flex:1;background:linear-gradient(90deg,#0000,#ffc65c99)}.close #panel h2:after{transform:scaleX(-1)}
 .close .hints{justify-content:center}.close .chip,.close .chip.ask{background:#120a07a6}
-.close .go,.close .row{justify-content:center}
-.close .go .btn{flex:0 1 auto;min-width:92px}.close #hold{flex:0 1 170px}
+.close .go,.close .row{justify-content:center;gap:6px}
+.close .go .btn{flex:0 1 auto;min-width:86px}.close #hold{flex:0 1 206px;min-width:176px}
+.close #hold span{white-space:nowrap;font-size:12.5px}.close #hold span small{font-size:10px}
 .close .go.set .seg{flex:0 1 230px;background:#120a07b3}
 .close .btn:not(.next,.fire,.oil,.stop){background:#120a07bf;color:var(--cream);box-shadow:inset 0 0 0 1px #ffd58a66}
 .close [data-do=work]:not(:disabled){color:var(--amber);box-shadow:inset 0 0 0 1.5px var(--amber)}
 .close .btn:disabled,.close .btn.next:disabled{background:#120a0799;color:#bfae9c;box-shadow:inset 0 0 0 1px #ffffff1c}
-.close .row .btn{flex:0 1 auto;min-height:36px;font-size:13px}.close .row .next{margin-left:auto;min-width:104px;background:var(--gold);color:var(--ink)}
+.close .row .btn{flex:0 1 auto;min-height:36px;font-size:12.5px;padding:4px 10px;white-space:nowrap}.close .row .btn.small{font-size:12px;padding:4px 9px}.close .row .next{margin-left:auto;min-width:92px;background:var(--gold);color:var(--ink)}
 .close .go output{background:#120a07b3;border-radius:16px;padding:4px 10px}
 .close[data-screen=watch] #panel{text-align:center;align-items:center}.close[data-screen=watch] #panel :is(p,small){text-shadow:0 1px 6px #000}
 }
 @media (orientation:portrait) and (min-width:700px){.tray b,.spot.shelf b{font-size:14px}:is([data-screen=cook],[data-screen=watch]) .btn,:is([data-screen=cook],[data-screen=watch]) .btn.big{min-height:48px;font-size:17px}:is([data-screen=cook],[data-screen=watch]) #panel h2{font-size:20px}:is([data-screen=cook],[data-screen=watch]) .chip{font-size:15px}}
+
+/* Wok Hei–style compact camera view pill */
+#views{display:flex;align-items:center;height:36px;border-radius:18px;background:#120a07bf;border:1px solid var(--line);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);overflow:hidden;flex:none}
+#views button{height:100%;padding:0 9px;font-size:13px;color:var(--cream);display:grid;place-items:center;transition:background .15s}
+#views button:active{background:#ffffff22}
+#views #cam-name{padding:0 8px;font-size:12px;color:var(--amber);border-inline:1px solid #ffffff1a;min-width:54px;white-space:nowrap}
+
+/* Compact Lobby, Plate & Result matching the refined Wok Hei UI */
+:is([data-screen=lobby],[data-screen=result]) #top{min-height:36px;gap:6px}
+:is([data-screen=lobby],[data-screen=result]) .round{width:36px;height:36px}
+:is([data-screen=lobby],[data-screen=result]) .round svg{width:18px}
+:is([data-screen=lobby],[data-screen=result]) #where{background:none;box-shadow:none;padding:0 4px;text-shadow:0 1px 6px #000c}
+:is([data-screen=lobby],[data-screen=result]) #where b{font:400 17px/1.3 Chonburi,Anuphan,serif}
+
+[data-screen=lobby] #panel{background:#140b08cc;border-color:#ffd58a2b;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);padding:10px 12px;gap:7px;border-radius:18px;max-height:58dvh}
+[data-screen=lobby] .room strong{font-size:25px;letter-spacing:.08em}
+[data-screen=lobby] .room .btn{min-height:36px;padding:4px 12px;font-size:13px;border-radius:18px;box-shadow:none}
+[data-screen=lobby] .seat{padding:5px 10px;border-radius:12px}
+[data-screen=lobby] .seat b{font-size:14px}
+[data-screen=lobby] .seat small{font-size:11.5px}
+[data-screen=lobby] .seats .round{width:34px;height:34px}
+[data-screen=lobby] .seg{padding:3px;border-radius:14px}
+[data-screen=lobby] .seg button{min-height:34px;font-size:13px;border-radius:11px;padding:2px 4px}
+[data-screen=lobby] .seg small{font-size:10.5px}
+[data-screen=lobby] .strip{gap:6px;margin:0 -12px;padding:2px 12px}
+[data-screen=lobby] .strip button{width:82px;padding:4px;border-radius:12px}
+[data-screen=lobby] .strip :is(img,.dice){width:74px;height:46px}
+[data-screen=lobby] .strip .dice{font-size:28px}
+[data-screen=lobby] .strip b{font-size:12px}
+[data-screen=lobby] .foot{bottom:-10px;margin:0 -12px -10px;padding:6px 12px 10px}
+[data-screen=lobby] .btn.big{min-height:42px;font-size:15.5px;border-radius:21px;box-shadow:none}
+
+/* Compact Plate garnish step */
+[data-screen=cook][data-step=plate] #panel{padding:8px 12px;gap:6px;max-width:460px}
+[data-screen=cook][data-step=plate] .row .btn{min-height:36px;font-size:13.5px}
+
+/* Compact Result screen: pinned score header (never clipped) + scrollable audit list */
+[data-screen=result] #panel{background:#140b08d4;border-color:#ffd58a2e;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);padding:10px 12px;gap:8px;border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
+[data-screen=result] .res-head{flex:none;display:flex;flex-direction:column;gap:7px}
+[data-screen=result] .score{display:flex;flex-direction:column;align-items:center;gap:2px}
+[data-screen=result] .stars svg{width:26px}
+[data-screen=result] .score-main{display:flex;align-items:center;gap:10px;text-align:left}
+[data-screen=result] .score strong{font-size:36px;line-height:1}
+[data-screen=result] .score h2{font-size:17px;line-height:1.2}
+[data-screen=result] .score p{font-size:12px;opacity:.82}
+[data-screen=result] .parts{padding:5px 6px;border-radius:12px}
+[data-screen=result] .parts small{font-size:11px}
+[data-screen=result] .parts b{font-size:14.5px}
+[data-screen=result] .parts i{font-size:11px}
+[data-screen=result] .res-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none}
+[data-screen=result] .res-scroll::-webkit-scrollbar{display:none}
+[data-screen=result] .lines li{padding:5px 2px 5px 22px;font-size:13px}
+[data-screen=result] .lines em{font-size:12px}
+[data-screen=result] .avg{font-size:12.5px;margin-top:6px;opacity:.82}
+[data-screen=result] .foot{position:static;margin:0;padding:2px 0 0;background:none;flex:none}
+[data-screen=result] .foot .btn{min-height:40px;font-size:14px;border-radius:20px;box-shadow:none;padding:4px 12px}
+[data-screen=result] .foot .btn small{font-size:10.5px}
+
+@media (orientation:portrait){
+  [data-screen=result] #panel{max-height:44dvh}
+}
+@media (orientation:landscape){
+  :is([data-screen=cook],[data-screen=watch],[data-screen=result]) #frame{grid-template-columns:minmax(0,1fr) clamp(250px,34vw,355px)}
+  [data-screen=result] #panel{max-height:calc(100dvh - 20px)}
+}
+

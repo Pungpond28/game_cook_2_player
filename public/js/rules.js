@@ -25,8 +25,16 @@ export function makeRound(dishId, level, rng = Math.random) {
   const seasons = dish.steps.flatMap(([kind, , ids, , , , o]) => (kind === 'season' ? [ids] : kind === 'cook' ? o.sauces.map((g) => g.ids) : []));
   const noDecoy = new Set([...seasons.flat(), ...(dish.avoid ?? [])]);
 
-  const shelf = (ids) => { // the right bottles among some that do not belong; no wrong one turns up twice
-    const decoys = shuffle(Object.keys(SAUCES).filter((x) => !noDecoy.has(x)), rng).slice(0, lv.decoys);
+  const POOL = {
+    th_savory: ['fish', 'pla_ra', 'msg', 'soy', 'dark_soy', 'oyster', 'sugar', 'palm', 'salt', 'pepper', 'chili_flake', 'lime_juice', 'tamarind', 'vinegar', 'chili_sauce', 'coconut', 'chili_paste', 'curry_powder', 'sesame_oil'],
+    sweet: ['sugar', 'palm', 'salt', 'coconut', 'milk', 'cream', 'honey', 'syrup', 'butter_melt', 'cocoa'],
+    world: ['soy', 'salt', 'pepper', 'chili_flake', 'vinegar', 'chili_sauce', 'curry_powder', 'sesame_oil', 'mirin', 'miso', 'gochujang', 'doubanjiang', 'cream', 'milk', 'parmesan', 'olive_oil', 'ketchup', 'mayo', 'mustard', 'honey', 'butter_melt', 'oregano'],
+  };
+  const preferred = dish.look[0] === 'dessert' || dish.look[0] === 'pancake' ? POOL.sweet : dish.mode === 'th' ? POOL.th_savory : POOL.world;
+  const shelf = (ids) => { // the right bottles among plausible ones that do not belong; no wrong one turns up twice
+    const primary = shuffle(preferred.filter((x) => !noDecoy.has(x)), rng);
+    const rest = shuffle(Object.keys(SAUCES).filter((x) => !noDecoy.has(x) && !preferred.includes(x)), rng);
+    const decoys = [...primary, ...rest].slice(0, lv.decoys);
     for (const id of decoys) noDecoy.add(id);
     for (const id of ids) { answer[`sauce:${id}`] = between(rng, ...(dish.spoons?.[id] ?? SPOONS[id])); fact(`sauce:${id}`); }
     return shuffle([...ids, ...decoys], rng);

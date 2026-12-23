@@ -90,7 +90,7 @@ const plate = (...opts) => ['plate', ...opts];
 // `fresh` goes on the plate without being cooked. `avoid` are bottles that must not turn up as decoys, because a real cook might well use them.
 export const DISHES = [
   // ---- Thai ----
-  { id: 'khao_pad', mode: 'th', name: 'ข้าวผัดไข่', look: ['rice', '#ffd05c', ['cucumber', 'tomato']],
+  { id: 'khao_pad', mode: 'th', name: 'ข้าวผัดไข่', look: ['rice', '#ffd05c', ['cucumber', 'tomato']], avoid: ['dark_soy', 'palm', 'pla_ra', 'coconut', 'tamarind', 'chili_paste', 'curry_powder'],
     slots: { meat: ['เนื้อสัตว์', 'ham', 'shrimp', 'chinese_sausage', 'crab', 'chicken'], veg: ['ผัก', 'carrot', 'kale', 'tomato', 'onion', 'baby_corn'] },
     steps: [pick('meat', 'veg'), chop('@veg'), chop('spring_onion'),
       cook('wok', ['egg', '@meat', 'rice', '@veg', 'spring_onion'], 'toss', { oil: true, eggs: [1, 3], swap: ['egg', '@meat'], sauces: [sauce('ปรุงรสในกระทะ', ['soy', 'sugar', 'pepper'])] }), plate('lime', 'cucumber', 'coriander', 'fried_chili', 'tomato')] },
@@ -108,7 +108,7 @@ export const DISHES = [
     steps: [pick('noodle', 'meat'), chop('shallot'), chop('tofu'),
       cook('wok', ['shallot', 'tofu', '@meat'], 'toss', { as: 'ผัดเครื่อง', oil: true, swap: ['tofu', '@meat'] }),
       cook('wok', ['@noodle', 'sauce_mix', 'egg', 'sprout'], 'toss', { as: 'ผัดเส้น', eggs: [1, 3], sauces: [sauce('ซอสผัดไทย', ['tamarind', 'fish', 'palm'], { ref: 'sauce_mix' })] }), plate('peanut', 'lime', 'fried_chili', 'spring_onion', 'sprout')] },
-  { id: 'somtam', mode: 'th', name: 'ส้มตำปลาร้า', look: ['somtam', '#e6d08a'], avoid: ['tamarind', 'sugar'],
+  { id: 'somtam', mode: 'th', name: 'ส้มตำปลาร้า', look: ['somtam', '#e6d08a'], avoid: ['tamarind', 'sugar', 'dark_soy', 'oyster', 'coconut'],
     slots: { extra: ['ของใส่เพิ่ม', 'carrot', 'crab', 'dried_shrimp', 'peanut', 'eggplant'] },
     steps: [pick('extra'), chop('papaya'), chop('long_bean'), chop('tomato'),
       cook('mortar', ['garlic', 'chili'], 'pound', { as: 'โขลกเครื่อง', swap: ['garlic', 'chili'] }),
@@ -215,6 +215,6 @@ export const DISHES = [
 
 export const dishById = (id) => DISHES.find((d) => d.id === id);
 /** The dishes that are finished and can be chosen. The others wait in the list until they have been checked one by one. */
-export const READY = ['somtam'];
+export const READY = ['somtam', 'khao_pad'];
 export const readyFor = (mode) => { const l = dishesFor(mode).filter((d) => READY.includes(d.id)); return l.length ? l : READY.map(dishById); };
 export const dishesFor = (mode) => (mode === 'mix' ? DISHES : DISHES.filter((d) => d.mode === mode));
