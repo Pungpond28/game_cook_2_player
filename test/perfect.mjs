@@ -1,0 +1,27 @@
+import { VERBS } from '../public/js/dishes.js';
+/** The actions of a cook who gets everything right. */
+export function perfect(task, answer) {
+  const acts = [], push = (k, more) => acts.push({ k, ...more });
+  const pour = (bottles) => { for (const id of bottles) for (let i = 0; i < (answer[`sauce:${id}`] ?? 0); i++) push('spoon', { id }); };
+  task.steps.forEach((s, at) => {
+    if (s.kind === 'pick') for (const x of s.slots) push('pick', { slot: x.key, id: answer[x.key] });
+    if (s.kind === 'plate') push('pick', { slot: 'garnish', id: answer.garnish });
+    if (s.kind === 'chop') for (let i = 1; i < answer[s.key]; i++) push('cut', { at: i / answer[s.key] });
+    if (s.kind === 'cook') {
+      if (s.heat) push('heat', { v: answer[s.heat] }); else if ('preset' in s) push('heat', { v: s.preset });
+      if (s.oil) push('oil');
+      for (const ref of s.order ? answer[s.order] : s.items) {
+        const g = s.sauces.find((x) => x.ref === ref);
+        if (s.eggs && ref === 'egg') for (let i = 0; i < answer[s.eggs]; i++) push('egg', { q: 1 });
+        else if (g) pour(g.bottles);
+        else push('add', { ref });
+      }
+      for (const g of s.sauces) if (!g.ref && !g.late) pour(g.bottles);
+      if (VERBS[s.verb].timed) push('time', { s: answer[s.count] + 0.3 }); else for (let i = 0; i < answer[s.count]; i++) push('count');
+      for (const g of s.sauces) if (g.late) pour(g.bottles);
+    }
+    if (s.kind === 'season') pour(s.bottles);
+    push('done', { at });
+  });
+  return acts;
+}

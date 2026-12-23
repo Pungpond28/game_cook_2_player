@@ -1,0 +1,12 @@
+node_modules/
+.wrangler/
+.dev.vars*
+.env*
+*.log
+/shots/
+/before-after.png
+/docs/compare-wokhei.png
+/docs/*.zip
+/undefined/
+*.blend
+*.blend1

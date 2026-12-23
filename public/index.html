@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>ครัวสองใจ</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=overlays-content">
+<meta name="description" content="เกมทำอาหารสองคน คนหนึ่งจำสูตร อีกคนลงมือทำ เล่นคนละเครื่อง">
+<meta name="theme-color" content="#2a1a18">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="format-detection" content="telephone=no">
+<meta property="og:title" content="ครัวสองใจ">
+<meta property="og:description" content="มาทำอาหารด้วยกัน คนหนึ่งจำสูตร อีกคนลงมือทำ">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;600;700&family=Chonburi&family=Mali:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<div id="frame">
+  <header id="top">
+    <button id="leave" class="round" data-do="leave" aria-label="ออก"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div id="where"></div>
+    <div id="clock" role="timer"></div>
+    <button id="sound" class="round" data-do="sound" aria-label="เสียง"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.500 9.500z"/><path class="wave" d="M15.500 9a4.500 4.500 0 010 6M18 6.500a8 8 0 010 11"/><path class="mute" d="M16 9.500l5 5m0-5l-5 5"/></svg></button>
+  </header>
+  <div id="stage"></div>
+  <section id="panel" aria-live="off"></section>
+</div>
+<div id="spots"></div>
+<div id="cover" hidden></div>
+<dialog id="ask"><p></p><div class="row"><button class="btn ghost" data-do="ask-no">เล่นต่อ</button><button class="btn" data-do="ask-yes">ออก</button></div></dialog>
+<dialog id="credits"><h2>เครดิตโมเดล</h2><div class="list"></div><button class="btn" data-do="credits-close">ปิด</button></dialog>
+<div id="toast" role="status"></div>
+<noscript>เกมนี้ต้องเปิด JavaScript</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

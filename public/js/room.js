@@ -1,0 +1,158 @@
+// One room for two players. Plain functions on a plain object, so the tests need no server.
+import { MODES, dishById, dishesFor } from './dishes.js';
+import { LEVELS, COOK_MS, MEMO_MS, PEEK_MS, PEEKS, INTRO_MS, FREE_MS, makeRound, newWork, apply, finished, score, shuffle } from './rules.js';
+
+export const IDLE_MS = 2 * 3600 * 1000;
+const PLAYING = ['intro', 'memo', 'cook'];
+
+export const newRoom = (code, now) => ({
+  code, phase: 'lobby', touched: now, n: 0, holder: 0, seats: [null, null],
+  settings: { mode: 'th', level: 0, dish: null, memo: 'timed' }, recent: [], history: [],
+  endsAt: null, left: null, round: null,
+});
+
+const bothOnline = (room) => room.seats.every((s) => s?.online);
+
+/** Freeze or restart the clock depending on whether both players are here. */
+function syncClock(room, now) {
+  if (!PLAYING.includes(room.phase)) return;
+  const r = room.round;
+  if (bothOnline(room) && room.endsAt === null) {
+    room.endsAt = now + room.left;
+    if (r.peekLeft) { r.peekEnds = now + r.peekLeft; r.peekLeft = 0; }
+  } else if (!bothOnline(room) && room.endsAt !== null) {
+    room.left = Math.max(0, room.endsAt - now); room.endsAt = null;
+    if (r.peekEnds) { r.peekLeft = Math.max(0, r.peekEnds - now); r.peekEnds = 0; }
+  }
+}
+function enter(room, phase, ms, now) { room.phase = phase; room.left = ms; room.endsAt = null; syncClock(room, now); }
+
+export const cleanName = (s) => (typeof s === 'string' ? s.replace(/[\p{C}<>]/gu, '').trim().slice(0, 14) : '');
+
+/** Returns the seat number, or -1 if two other people are already here. */
+export function join(room, { token, was, name }, now) {
+  if (typeof token !== 'string' || token.length < 8 || token.length > 64) return -1;
+  const s = room.seats;
+  let i = s.findIndex((x) => x?.token === token);
+  if (i < 0 && was) i = s.findIndex((x) => x && !x.online && x.token === was);
+  if (i < 0) i = s.findIndex((x) => !x);
+  if (i < 0) i = s.findIndex((x) => !x.online);
+  if (i < 0) return -1;
+  s[i] = { token, name: cleanName(name) || s[i]?.name || `เชฟ ${i + 1}`, online: true };
+  room.touched = now;
+  syncClock(room, now);
+  return i;
+}
+
+export function setOnline(room, seat, online, now) {
+  tick(room, now); // time that ran out before the drop still counts
+  const s = room.seats[seat];
+  if (!s || s.online === online) return false;
+  s.online = online; room.touched = now;
+  syncClock(room, now);
+  return true;
+}
+
+function finishRound(room, now) {
+  const r = room.round, left = room.endsAt === null ? room.left : Math.max(0, room.endsAt - now);
+  r.result = score(r.task, r.answer, r.work, { left, peeks: r.peeks });
+  room.phase = 'result'; room.endsAt = null; room.left = null; r.peekEnds = r.peekLeft = 0;
+  room.history.push({ dish: r.task.dish, level: r.task.level, holder: room.holder, total: r.result.total, stars: r.result.stars });
+  room.history = room.history.slice(-30);
+}
+
+/** Move past anything whose time is up. Returns true if the phase changed. */
+export function tick(room, now) {
+  let changed = false;
+  while (room.endsAt !== null && now >= room.endsAt) {
+    const at = room.endsAt; changed = true;
+    if (room.phase === 'intro') enter(room, 'memo', room.settings.memo === 'free' ? FREE_MS : MEMO_MS, at);
+    else if (room.phase === 'memo') enter(room, 'cook', COOK_MS, at);
+    else finishRound(room, at);
+  }
+  if (room.round?.peekEnds && now >= room.round.peekEnds) { room.round.peekEnds = 0; changed = true; }
+  return changed;
+}
+
+/** When something next happens by itself, or null. */
+export function nextAlarm(room) {
+  const t = [room.endsAt, room.round?.peekEnds].filter(Boolean);
+  return t.length ? Math.min(...t) : null;
+}
+
+function start(room, now, rng) {
+  const { mode, level, dish } = room.settings;
+  const pool = dishesFor(mode).map((d) => d.id), fresh = pool.filter((id) => !room.recent.includes(id));
+  const id = dish ?? shuffle(fresh.length ? fresh : pool, rng)[0];
+  room.recent = [id, ...room.recent.filter((x) => x !== id)].slice(0, 7);
+  const { task, answer } = makeRound(id, level, rng);
+  room.n++;
+  room.round = { task, answer, work: newWork(task), seq: 0, peeks: 0, peekEnds: 0, peekLeft: 0, result: null };
+  enter(room, 'intro', INTRO_MS, now);
+}
+
+/**
+ * One message from a player. Returns what to send:
+ * 'view' = new state for both, {ack, act} = a cooking step, 'sync' = the sender is out of step, null = nothing.
+ */
+export function handle(room, seat, msg, now, rng = Math.random) {
+  if (!msg || typeof msg !== 'object') return null;
+  const ticked = tick(room, now), idle = room.phase === 'lobby' || room.phase === 'result', r = room.round;
+  const out = (x) => (ticked ? 'view' : x);
+  room.touched = now;
+  switch (msg.t) {
+    case 'set': {
+      if (!idle) return out(null);
+      const s = room.settings;
+      if (Object.hasOwn(MODES, msg.mode ?? '')) { s.mode = msg.mode; if (s.dish && !dishesFor(s.mode).some((d) => d.id === s.dish)) s.dish = null; }
+      if (LEVELS[msg.level] && Number.isInteger(msg.level)) s.level = msg.level;
+      if (msg.dish === null || (typeof msg.dish === 'string' && dishById(msg.dish))) s.dish = msg.dish;
+      if (msg.memo === 'timed' || msg.memo === 'free') s.memo = msg.memo;
+      if (msg.holder === 0 || msg.holder === 1) room.holder = msg.holder;
+      return 'view';
+    }
+    case 'name': { const name = cleanName(msg.name); if (!name) return out(null); room.seats[seat].name = name; return 'view'; }
+    case 'start': // `n` makes a second tap, or both players tapping at once, harmless
+      if (!idle || msg.n !== room.n || !bothOnline(room)) return out(null);
+      if (room.phase === 'result') { room.holder = 1 - room.holder; room.settings.dish = null; }
+      start(room, now, rng); return 'view';
+    case 'lobby':
+      if (msg.n !== room.n || room.phase === 'lobby') return out(null);
+      if (room.phase === 'result') room.holder = 1 - room.holder;
+      room.phase = 'lobby'; room.endsAt = room.left = null; room.round = null; return 'view';
+    case 'ready':
+      if (room.phase !== 'memo' || seat !== room.holder || room.endsAt === null) return out(null);
+      enter(room, 'cook', COOK_MS, now); return 'view';
+    case 'peek':
+      if (room.phase !== 'cook' || seat !== room.holder || room.endsAt === null || r.peeks >= PEEKS || r.peekEnds) return out(null);
+      r.peeks++; r.peekEnds = now + PEEK_MS; return 'view';
+    case 'act':
+      if (room.phase !== 'cook' || seat === room.holder || msg.n !== room.n) return out('sync');
+      if (msg.seq <= r.seq) return out({ ack: r.seq });
+      if (msg.seq !== r.seq + 1 || !apply(r.task, r.work, msg.a)) return out('sync');
+      r.seq = msg.seq;
+      if (finished(r.task, r.work)) { finishRound(room, now); return 'view'; }
+      return out({ ack: r.seq, act: msg.a });
+  }
+  return out(null);
+}
+
+/** Everything this seat may know. The cook gets no recipe before the result. */
+export function view(room, seat, now) {
+  const r = room.round, paused = PLAYING.includes(room.phase) && room.endsAt === null;
+  const v = {
+    code: room.code, seat, phase: room.phase, n: room.n, holder: room.holder, settings: room.settings, history: room.history, paused,
+    players: room.seats.map((s) => s && { name: s.name, online: s.online }),
+    left: room.endsAt === null ? room.left : Math.max(0, room.endsAt - now),
+  };
+  if (room.phase === 'memo' && room.settings.memo === 'free') v.free = true; // read for as long as you like
+  if (!r) return v;
+  v.dish = r.task.dish; v.level = r.task.level; v.peeks = r.peeks;
+  if (room.phase === 'cook' || room.phase === 'result') { v.task = r.task; v.work = r.work; v.seq = r.seq; }
+  if (room.phase === 'result') { v.result = r.result; v.task = r.task; }
+  if (seat === room.holder && !paused && (room.phase === 'memo' || (room.phase === 'cook' && r.peekEnds > now))) {
+    v.recipe = { task: r.task, answer: r.answer };
+    if (room.phase === 'cook') v.peekLeft = r.peekEnds - now;
+  }
+  return v;
+}
