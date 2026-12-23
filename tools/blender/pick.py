@@ -1,0 +1,7 @@
+import json
+R=json.load(open('cand.json',encoding='utf-8'))
+P=[('wok','wok',3),('gas_stove','gas stove',6),('spatula','spatula',3),('shrimp','shrimp',4),('shrimp_fried','shrimp',2),('chicken_breast','chicken breast raw',0),('chicken_whole','chicken breast raw',1),('chicken_fried','chicken leg',0),('beef','raw beef steak',1),('egg','egg',6),('egg_fried','fried egg',5),('tomato','tomato',2),('cucumber','cucumber',2),('cucumber_cut','cucumber',5),('chili','bell pepper',2),('bell_red','bell pepper',1),('bell_green','bell pepper',0),('garlic','garlic',1),('mint','mint leaves',1),('mushroom','mushroom food',5),('mushroom_open','mushroom food',4),('carrot','carrot',6),('cabbage','cabbage',2),('broccoli','broccoli',6),('corn','corn cob',0),('papaya','papaya',1),('papaya_cut','papaya',3),('mango','mango',1),('potato','potato',5),('eggplant','eggplant',1),('peanut','peanut',5),('mortar','mortar and pestle',2),('pineapple','pineapple',1),('salmon','salmon',6),('coconut','coconut',3),('banana_leaf','banana leaf',3),('lettuce','lettuce',0),('lettuce_head','lettuce',2),('chopsticks','chopsticks',6),('strawberry','strawberry',5),('lemongrass','lemongrass',0),('cheese','cheese',3),('oil_bottle','olive oil bottle',3)]
+o=[]
+for k,q,i in P:
+    m=dict(R[q][i],key=k); o.append(m); print(k,'|',m['name'][:34].encode('ascii','replace').decode(),'|',m['user'],'|',m['lic'],'|',m['faces'],'|',m['likes'])
+json.dump(o,open('picks.json','w',encoding='utf-8'),ensure_ascii=False,indent=1)

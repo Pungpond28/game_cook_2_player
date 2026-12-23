@@ -21,7 +21,7 @@ const dimAway = (m, old = 0) => { if (old) m.transparent = true; m.onBeforeCompi
   s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAway; varying float vEdge;').replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb *= mix(1., .3, smoothstep(2., 8., length(vec2(vAway.x, vAway.z > 0. ? vAway.z * 1.5 : vAway.z))));' + (old ? '\n{ float l = dot(gl_FragColor.rgb, vec3(.35, .5, .15)); gl_FragColor.rgb = mix(gl_FragColor.rgb, l * vec3(1.07, 1., .94), .62); gl_FragColor.a *= smoothstep(0., .8, vEdge); }' : ''));
 }; m.customProgramCacheKey = () => 'away' + old; };
 // How steeply each station is seen: low over the fire so the market shows, high over the cutting board.
-const PITCH = { chop: 0.8, egg: 0.72, season: 0.7, plate: 0.66, dish: 0.56, pick: 0.78 }, LOW = { wok: 0.74, pan: 0.76, pot: 0.72, fryer: 0.72, oven: 0.66 };
+const PITCH = { chop: 0.8, egg: 0.72, season: 0.7, plate: 0.66, dish: 0.56, pick: 0.78 }, LOW = { wok: 0.64, pan: 0.68, pot: 0.64, fryer: 0.64, mortar: 0.7, oven: 0.6 };
 // What has to be on screen while cooking: half width, bottom, top and half depth of each vessel.
 const FRAME = { wok: [1.93, 0.75, 1.64, 1.93], pan: [1.75, 0.6, 1.2, 1.75], pot: [1.85, 0.5, 2.1, 1.6], fryer: [1.85, 0.5, 2.1, 1.6], grill: [1.7, 0, 0.8, 1.2], mortar: [1.5, 0, 2.7, 1.4], bowl: [1.8, 0, 1.6, 1.8], mat: [1.6, 0, 0.4, 1.5], oven: [2.1, 0, 2.1, 1.5] };
 const DEEP = new THREE.Color();
@@ -72,6 +72,7 @@ function canvasTexture(w, h, draw, repeat) {
 const DRY = ['salt', 'sugar', 'pepper', 'chili_flake', 'curry_powder', 'parmesan', 'oregano', 'cocoa'], BALL = new THREE.SphereGeometry(1, 20, 14), CHIP = new THREE.TetrahedronGeometry(0.06), PUDDLE = raggedDisc(0.62), SHELL = new THREE.SphereGeometry(0.42, 24, 10, 0, TAU, 0, Math.PI / 2);
 const shellMat = () => (shellMat.m ??= new THREE.MeshStandardMaterial({ color: '#e6b48c', roughness: 0.6, side: THREE.DoubleSide }));
 const strands = (b) => ITEMS[b.id]?.[1] === 'noodle' && b.id !== 'sprout';
+const POUR = 1.4; // how far above the rim a bottle is tipped
 export class Kitchen {
   constructor(canvas, layer, onTap) {
     this.warmed = new Map(); // kept, so that their programs stay
@@ -103,6 +104,8 @@ export class Kitchen {
     const soft = canvasTexture(64, 64, (x) => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
     this.steam = [...Array(9)].map((_, i) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, transparent: true, opacity: 0, depthWrite: false })); s.userData.p = i / 9; this.scene.add(s); return s; });
     this.steamAt = null;
+    { const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d'); g.filter = 'blur(5px)'; const q = g.createLinearGradient(0, 122, 0, 6); q.addColorStop(0, 'rgba(255,214,120,0)'); q.addColorStop(0.18, 'rgba(255,205,110,.95)'); q.addColorStop(0.5, 'rgba(255,132,36,.75)'); q.addColorStop(1, 'rgba(220,60,10,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(34, 8); g.bezierCurveTo(30, 44, 54, 62, 50, 92); g.bezierCurveTo(48, 118, 16, 118, 14, 92); g.bezierCurveTo(12, 66, 32, 52, 34, 8); g.fill(); const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
+      this.licks = [...Array(11)].map((_, i) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); s.center.set(0.5, 0.06); s.visible = false; s.userData.a = Math.PI + (i + 0.5) / 11 * Math.PI; this.scene.add(s); return s; }); } // tongues of fire round the far side of the pan
     // The dark line where a thing meets the table: sunlight's shadow alone leaves it hovering.
     this.touch = new THREE.MeshBasicMaterial({ color: '#0a0300', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8, transparent: true, depthWrite: false, map: canvasTexture(128, 128, (x) => { const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); for (const [t, a] of [[0, 0.8], [0.6, 0.72], [0.74, 0.4], [0.87, 0.12], [1, 0]]) g.addColorStop(t, `rgba(255,255,255,${a})`); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }) });
     this.flare = [...Array(7)].map((_, i) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: i % 2 ? '#ff7a1e' : '#ffc04a', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); s.visible = false; this.scene.add(s); return s; });
@@ -208,7 +211,7 @@ export class Kitchen {
   }
 
   // ---- Placing things so they fill the free part of the screen ----
-  layout(rect) { if (rect.w < 40 || rect.h < 40) rect = { x: 0, y: 0, w: this.w, h: this.h }; const o = this.rect; if (rect.x === o.x && rect.y === o.y && rect.w === o.w && rect.h === o.h && !this.stale) return; this.rect = rect; this.stale = false; this.arrange(); }
+  layout(rect) { if (rect.w < 40 || rect.h < 40) rect = { x: 0, y: 0, w: this.w, h: this.h }; const o = this.rect; if (rect.x === o.x && rect.y === o.y && rect.w === o.w && rect.h === o.h && rect.foot === o.foot && !this.stale) return; this.rect = rect; this.stale = false; this.arrange(); }
   resize(w, h) {
     this.w = w; this.h = h; this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75) * this.quality); this.renderer.setSize(w, h, false); this.stale = true;
   }
@@ -236,15 +239,15 @@ export class Kitchen {
   dishRoom() { const R = this.rect, tall = this.h > this.w, up = R.h * 0.13; return { x: tall ? this.w * 0.04 : R.x, w: tall ? this.w * 0.92 : R.w, y: R.y + up, h: R.h - up - 6 }; }
   /** Cooking: the vessel fills the width of the free area, the ingredients sit in rows under it. */
   closeUp() {
-    this.pitch = LOW[this.desc.vessel] ?? 0.78; const R = this.rect, n = this.spots.length, tall = this.h > this.w, small = R.h < 330;
-    const food = this.spots.filter((s) => !s.sauce), shelf = this.spots.filter((s) => s.sauce), min = shelf.length ? (small ? 55 : 58) : small ? 62 : 70, most = Math.max(1, Math.floor(R.w / min)), split = (l) => { const k = Math.ceil(l.length / most) || 1, c = Math.ceil(l.length / k); return [...Array(k)].map((_, i) => l.slice(i * c, i * c + c)).filter((x) => x.length); };
+    this.pitch = LOW[this.desc.vessel] ?? 0.78; const R = this.rect, n = this.spots.length, tall = this.h > this.w, small = R.h - (R.foot ?? 0) < 300, foot = R.foot ?? 0;
+    const food = this.spots.filter((s) => !s.sauce), shelf = this.spots.filter((s) => s.sauce), min = small ? 46 : 50, most = Math.max(1, Math.floor(R.w / min)), split = (l) => { const k = Math.ceil(l.length / most) || 1, c = Math.ceil(l.length / k); return [...Array(k)].map((_, i) => l.slice(i * c, i * c + c)).filter((x) => x.length); };
     let lines = [...split(food), ...split(shelf)]; const one = split([...food, ...shelf]); if (small && one.length < lines.length) lines = one; // on a low screen both share a row
-    const rows = lines.length, cols = Math.max(1, ...lines.map((l) => l.length)), w = Math.min(R.w / cols, small ? 78 : 104), h = small ? 60 : Math.min(rows > 2 ? 70 : shelf.length ? 76 : 92, w + 12), hs = lines.map((l) => !small && l.every((s) => s.sauce) ? h + (rows > 2 ? 14 : 22) : h), sum = hs.reduce((a, x) => a + x, 0); // a shelf is taller, so the bottles can be told apart
-    let y = R.y + R.h - sum; this.tray = { w, lines: lines.map((l, i) => { const o = { l, y, h: hs[i] }; y += hs[i]; return o; }) };
-    const [x, y0, y1, z] = FRAME[this.desc.vessel] ?? [2, 0, 2, 2], pts = [], bleed = tall && ['wok', 'pan'].includes(this.desc.vessel) ? this.w * 0.03 : 0;
+    const rows = lines.length, cols = Math.max(1, ...lines.map((l) => l.length)), big = this.w > 700 && this.h > 700, w = Math.min((R.w - 12) / cols, big ? 88 : 64), h = small ? 52 : Math.min(big ? 88 : 64, w + 14), hs = lines.map((l) => !small && l.every((s) => s.sauce) ? h + 8 : h), sum = hs.reduce((a, x) => a + x, 0); // a shelf is taller, so the bottles can be told apart
+    let y = R.y + R.h - sum - 5; document.body.style.setProperty('--tray', `${sum + 12}px`); this.tray = { w, lines: lines.map((l, i) => { const o = { l, y, h: hs[i] }; y += hs[i]; return o; }) };
+    const [x, y0, y1, z] = FRAME[this.desc.vessel] ?? [2, 0, 2, 2], pts = [], bleed = tall && ['wok', 'pan'].includes(this.desc.vessel) ? this.w * 0.075 : -this.w * 0.05;
     for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; pts.push([Math.cos(a) * x, y1, Math.sin(a) * z], [Math.cos(a) * x * 0.7, y0, Math.sin(a) * z * 0.7]); }
     const free = tall ? { x: -bleed, w: this.w + bleed * 2 } : { x: R.x, w: R.w };
-    this.view = this.fit(pts, { ...free, y: R.y + 4, h: Math.max(60, R.h - sum - 10) }); this.aim();
+    this.view = this.fit(pts, { ...free, y: R.y + 4, h: Math.max(60, R.h - sum - foot - 16) }); this.aim();
   }
   aimAt(t, d) { const c = this.cam; c.position.set(t.x, t.y + Math.sin(this.pitch) * d, t.z + Math.cos(this.pitch) * d); c.lookAt(t); c.updateMatrixWorld(); }
   fit(pts, r = this.rect) {
@@ -259,9 +262,10 @@ export class Kitchen {
     const { d, t, ox, oy, pts } = this.view; this.aimAt(t, d); this.cam.setViewOffset(this.w, this.h, ox, oy, this.w, this.h); this.cam.updateProjectionMatrix();
     const s = this.sun, c = s.shadow.camera, R = Math.max(this.tray && this.desc.kind === 'cook' ? 2.6 : 4, ...pts.map((p) => Math.hypot(p[0] - t.x, p[2] - t.z) + 0.6)); s.position.set(t.x + 3.2, 10.5, t.z - 2.6); s.target.position.copy(t); c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 30; c.updateProjectionMatrix();
     { const ray = new THREE.Raycaster(), at = (y) => { ray.setFromCamera({ x: 0, y: 1 - y / this.h * 2 }, this.cam); const o = ray.ray.origin, k = ray.ray.direction; return k.y < -0.02 ? o.z - o.y / k.y * k.z : -99; }; // the edge shows a little under the top line, but always behind what stands on the table
-      const back = Math.min(...pts.map((p) => p[2])); this.bench.position.z = Math.min(back - 0.35, Math.max(at(this.rect.y + (this.desc.kind === 'dish' ? this.rect.h * 0.3 : Math.min(46, this.rect.h * 0.09))), -14)); }
+      const back = Math.min(...pts.map((p) => p[2])); this.bench.position.z = Math.min(back - 0.35, Math.max(at(this.rect.y + (this.desc.kind === 'dish' ? this.rect.h * 0.3 : this.desc.kind === 'cook' && this.h > this.w ? this.rect.h * 0.2 : Math.min(46, this.rect.h * 0.09))), -14)); }
     if (this.desc.kind === 'cook') {
       const { w, lines } = this.tray, ray = new THREE.Raycaster(), floor = new THREE.Plane(UP, -0.3), R = this.rect;
+      { const bar = this.bar ??= Object.assign(document.createElement('div'), { className: 'shelfbar' }), n = Math.max(0, ...lines.map((x) => x.l.length)), y = lines[0]?.y ?? 0, last = lines.at(-1), bw = Math.min(R.w, n * w + 12); bar.style.cssText = `left:${R.x + (R.w - bw) / 2}px;top:${y - 5}px;width:${bw}px;height:${last ? last.y + last.h - y + 10 : 0}px`; bar.hidden = !n; if (bar.parentNode !== this.layer) this.layer.prepend(bar); }
       for (const { l, y: y0, h } of lines) l.forEach((p, i) => {
         const x0 = R.x + (R.w - l.length * w) / 2 + i * w; p.el.style.cssText = `left:${x0 + 2}px;top:${y0 + 2}px;width:${w - 4}px;height:${h - 4}px`;
         ray.setFromCamera({ x: (x0 + w / 2) / this.w * 2 - 1, y: 1 - (y0 + h / 2) / this.h * 2 }, this.cam); ray.ray.intersectPlane(floor, p.home);
@@ -352,8 +356,8 @@ export class Kitchen {
     const d = this.desc, v = this.vessel; if (!p.model) { p.model = makeBottle(p.sauce); p.model.scale.setScalar(1.1); p.g.add(p.model); p.cap = p.model.userData.lid; const c = new THREE.Group(); c.scale.setScalar(1.1); p.g.add(c); c.add(p.cap); p.lid = c; p.u = p.open = p.tip = 0; p.g.traverse((o) => { if (o.isMesh && !o.material.transparent) o.castShadow = true; }); }
     const want = p.pour > 0, step = (x, on, s) => clamp(x + (on ? dt : -dt) / s); if (want) { p.u = step(p.u, true, 0.28); if (p.u > 0.8) p.open = step(p.open, true, 0.24); if (p.open > 0.7) p.tip = step(p.tip, true, 0.2); if (p.tip > 0.85) { for (const f of p.then.splice(0)) f(); p.pour -= dt; } }
     else { p.tip = step(p.tip, false, 0.18); if (p.tip < 0.3) p.open = step(p.open, false, 0.2); if (p.open < 0.4) p.u = step(p.u, false, 0.3); }
-    const s = p.side, far = 1 - ease(p.u), k = ease(p.tip), len = p.model.userData.spout * 1.1, ang = 2, z = (v.z ?? 0) + 0.1, x = s * (Math.sin(ang * k) * len + 0.05 * k + (1 - k) * 0.95 + far * 2.6), y = v.top + 0.85 - Math.cos(ang * k) * len * k + (1 - k) * 0.1 + far * 0.5;
-    p.g.position.set(0, 0, 0); p.model.position.set(x, y, z); p.model.rotation.z = s * ang * k; const o = ease(p.open); p.lid.position.set(s * (0.95 + far * 2.6) + s * 0.42 * clamp(o * 2 - 1), y * (1 - k) + (v.top + 0.95) * k + 0.34 * Math.min(1, o * 2) - 0.1 * clamp(o * 2 - 1), z + 0.1 * o); if (k < 0.01) p.lid.position.x = x + s * 0.42 * clamp(o * 2 - 1); p.lid.rotation.y = o * 5; p.g.visible = p.u > 0;
+    const s = p.side, far = 1 - ease(p.u), k = ease(p.tip), len = p.model.userData.spout * 1.1, ang = 2, z = (v.z ?? 0) + 0.1, x = s * (Math.sin(ang * k) * len + 0.05 * k + (1 - k) * 0.95 + far * 2.6), y = v.top + POUR - Math.cos(ang * k) * len * k + (1 - k) * 0.1 + far * 0.5;
+    p.g.position.set(0, 0, 0); p.model.position.set(x, y, z); p.model.rotation.z = s * ang * k; const o = ease(p.open); p.lid.position.set(s * (0.95 + far * 2.6) + s * 0.42 * clamp(o * 2 - 1), y * (1 - k) + (v.top + POUR + 0.1) * k + 0.34 * Math.min(1, o * 2) - 0.1 * clamp(o * 2 - 1), z + 0.1 * o); if (k < 0.01) p.lid.position.x = x + s * 0.42 * clamp(o * 2 - 1); p.lid.rotation.y = o * 5; p.g.visible = p.u > 0;
     if (!want && p.u <= 0) { this.pourers = this.pourers.filter((q) => q !== p); if (p.sauce === 'oil') p.g.removeFromParent(); }
   }
   addBits(ref, fly) {
@@ -532,6 +536,8 @@ export class Kitchen {
       if (v.glow) v.glow.emissiveIntensity = (0.3 + (this.heat ?? -0.6) * 0.5) * (1 + 0.1 * Math.sin(T * 13));
       if (v.liquid) v.liquid.position.y = 0.98 + (this.running ? Math.sin(T * 16) * 0.012 : 0);
     }
+    { const on = !!this.stove && ['wok', 'pan'].includes(d?.vessel) && this.heat === 2, up = this.running || this.time < (this.flareT ?? 0) ? 1 : 0.55; this.lick = (this.lick ?? 0) + ((on ? up : 0) - (this.lick ?? 0)) * Math.min(1, dt * 4);
+      const r = (this.vessel?.rim ?? 1.75) + 0.04; this.licks.forEach((s, i) => { s.visible = !!this.stove && this.lick > 0.03; if (!s.visible) return; const a = s.userData.a, f = 0.62 + 0.24 * Math.sin(T * 9 + i * 2.3) + 0.14 * Math.sin(T * 17 + i * 5.1); s.position.set(Math.cos(a) * r, this.vessel.top - 0.42, Math.sin(a) * r); s.scale.set(0.55 + 0.12 * f, (0.5 + 1.05 * f) * this.lick, 1); s.material.opacity = 0.85 * this.lick * f; }); }
     if (this.stove) this.stove.flames.forEach((f, i) => { f.visible = this.heat !== null; const s = [0.5, 0.75, 1][this.heat ?? 0]; f.scale.set(1 + s * 0.2, s * (0.85 + 0.25 * Math.sin(T * 22 + i * 1.9)), 1 + s * 0.2); });
     if (this.vessel?.tool && this.loose) { // the blade is where it pushes; the handle comes towards the cook
       const t = this.vessel.tool, f = this.flowing, k = Math.min(1, dt * 16), on = f && v3.set(...(this.vessel.at ?? [0.72, 0, 0.35])), up = f?.toss >= 0 ? 0.55 : 0.24; if (on) { t.position.x += (on.x - 0.72 - t.position.x) * k; t.position.y += (on.y + up - 0.5 - t.position.y) * k; t.position.z += (on.z - 0.35 - t.position.z) * k; }
@@ -563,7 +569,7 @@ export class Kitchen {
   pourStream() {
     if (!this.grains) return; const pan = this.desc?.kind === 'cook' && this.vessel, s = pan ? this.pourers.find((x) => x.pour > 0 && x.tip > 0.85) : this.spots.find((x) => x.pour > 0 && x.k > 0.75), m = this.streamMesh, g = this.grains; m.visible = g.visible = false; if (!s) return;
     if (pan) {
-      const { kind, inside } = s.model.userData, y = pan.top + 0.85, fall = y - pan.top - pan.floor - 0.06, x = s.side * 0.05, z = (pan.z ?? 0) + 0.1;
+      const { kind, inside } = s.model.userData, y = pan.top + POUR, fall = y - pan.top - pan.floor - 0.06, x = s.side * 0.05, z = (pan.z ?? 0) + 0.1;
       if (kind === 'bottle') { m.visible = true; m.position.set(x, y, z); m.scale.set(-s.side * 0.6 * (1 + 0.08 * Math.sin(this.time * 30)), fall, 0.8); m.material.color.set(inside); return; }
       g.visible = true; g.material.color.set(inside); for (let i = 0; i < 26; i++) { const u = (this.time * 2.4 + i / 26) % 1, q = i * 2.4; tmp.position.set(x - s.side * u * 0.15 + Math.cos(q) * 0.14, y - fall * u * u, z + Math.sin(q) * 0.14); tmp.rotation.set(q, q, 0); tmp.scale.setScalar(0.9); tmp.updateMatrix(); g.setMatrixAt(i, tmp.matrix); } g.instanceMatrix.needsUpdate = true; return;
     }

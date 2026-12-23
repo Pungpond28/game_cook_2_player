@@ -25,10 +25,12 @@ test('dish data only uses things that exist', () => {
   }
 });
 
-test('every dish at every level can reach 100, with the right number of facts', () => {
+test('every dish at every level can reach 100, and everything on the card is up to the cook', () => {
   for (const d of DISHES) for (const level of [0, 1, 2]) for (let seed = 1; seed <= 25; seed++) {
     const { task, answer } = makeRound(d.id, level, rng(seed)), work = newWork(task);
-    assert.equal(answer.facts.filter((f) => f.secret).reduce((t, f) => t + f.w, 0), LEVELS[level].facts, `${d.id} ${level}`);
+    assert.deepEqual(task.given, {}); assert.ok(answer.facts.every((f) => f.secret)); assert.ok(task.steps.every((s) => !('preset' in s)));
+    const shelves = task.steps.flatMap((s) => [...(s.bottles ?? []), ...(s.sauces ?? []).flatMap((g) => g.bottles)]);
+    for (const f of answer.facts) if (f.key.startsWith('sauce:')) assert.ok(shelves.includes(f.key.slice(6)), `${d.id} ${f.key}`);
     for (const a of perfect(task, answer)) assert.ok(apply(task, work, a), `${d.id} ${JSON.stringify(a)}`);
     assert.ok(finished(task, work));
     const r = score(task, answer, work, { left: COOK_MS / 2 });
@@ -91,7 +93,9 @@ test('fire, then oil, then food, then stirring', () => {
   assert.ok(apply(task, w, { k: 'egg', q: 0.4 })); assert.ok(st().added.includes('egg'));
   for (const r of s.items) if (inTray(s, r)) apply(task, w, { k: 'add', ref: r });
   assert.equal(missing(s, st()), ''); assert.equal(ready(task, w), false);
-  assert.ok(apply(task, w, { k: 'count' })); assert.ok(ready(task, w));
+  assert.ok(apply(task, w, { k: 'count' })); assert.equal(ready(task, w), false); // nothing is seasoned yet
+  for (const g of s.sauces) assert.ok(apply(task, w, { k: 'spoon', id: g.bottles[0] }));
+  assert.ok(ready(task, w));
 });
 
 test('a step that waits for a sauce can always go on, even with a wrong bottle', () => {

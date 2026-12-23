@@ -1,5 +1,5 @@
 // One room for two players. Plain functions on a plain object, so the tests need no server.
-import { MODES, dishById, dishesFor } from './dishes.js';
+import { MODES, dishById, dishesFor, readyFor } from './dishes.js';
 import { LEVELS, COOK_MS, MEMO_MS, PEEK_MS, PEEKS, INTRO_MS, FREE_MS, makeRound, newWork, apply, finished, score, shuffle } from './rules.js';
 
 export const IDLE_MS = 2 * 3600 * 1000;
@@ -82,7 +82,7 @@ export function nextAlarm(room) {
 
 function start(room, now, rng) {
   const { mode, level, dish } = room.settings;
-  const pool = dishesFor(mode).map((d) => d.id), fresh = pool.filter((id) => !room.recent.includes(id));
+  const pool = readyFor(mode).map((d) => d.id), fresh = pool.filter((id) => !room.recent.includes(id));
   const id = dish ?? shuffle(fresh.length ? fresh : pool, rng)[0];
   room.recent = [id, ...room.recent.filter((x) => x !== id)].slice(0, 7);
   const { task, answer } = makeRound(id, level, rng);

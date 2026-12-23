@@ -1,6 +1,6 @@
 // The game on one device: what the room says, what the player taps, and what is on screen.
-import { DISHES, MODES, HEATS, VERBS, cookTitle, VESSELS, dishById, dishesFor, HIDDEN } from './dishes.js';
-import { LEVELS, PEEKS, PEEK_MS, MEMO_MS, apply, finished, ready, resolve, itemName, sauceName, refName, describe, fired, missing, inTray, shelfNow } from './rules.js';
+import { DISHES, MODES, HEATS, VERBS, cookTitle, VESSELS, dishById, dishesFor, HIDDEN, READY, readyFor } from './dishes.js';
+import { LEVELS, PEEKS, PEEK_MS, MEMO_MS, apply, finished, ready, resolve, unseasoned, itemName, sauceName, refName, describe, fired, missing, inTray, shelfNow } from './rules.js';
 import { Kitchen } from './kitchen.js';
 import { Net, createRoom } from './net.js';
 import { Solo } from './solo.js';
@@ -19,7 +19,7 @@ const S = {
   v: null, status: 'off', end: null, peekEnd: null, // the room
   task: null, work: null, seq: 0, unacked: [], slot: null, // the cooking, possibly a step ahead of the room
   name: load('cook-name', ''), invited: (new URLSearchParams(location.search).get('r') ?? '').match(/^\d{4}$/)?.[0] ?? '',
-  busy: false, sound: load('cook-sound', '1') === '1', demo: Math.floor(Math.random() * DISHES.length), holding: 0, timing: 0,
+  busy: false, sound: load('cook-sound', '1') === '1', demo: 0, holding: 0, timing: 0,
 };
 const kitchen = new Kitchen($('gl'), $('spots'), tapSpot);
 const on = { message, refused, status(s) { S.status = s; render(); } }, online = new Net(on), alone = new Solo(on);
@@ -149,7 +149,7 @@ const allPicks = () => ({ ...S.task.given, ...S.work.picks });
 
 function stationDesc() {
   const v = S.v, item = (id) => ({ id, item: id, label: itemName(id) });
-  if (!v || v.phase === 'lobby') { const id = v?.settings.dish ?? DISHES[S.demo % DISHES.length].id; return ['dish' + id, () => dishDesc(id)]; }
+  if (!v || v.phase === 'lobby') { const id = v?.settings.dish ?? READY[S.demo % READY.length]; return ['dish' + id, () => dishDesc(id)]; }
   if (v.phase === 'intro' || v.phase === 'memo') return ['dish' + v.dish, () => dishDesc(v.dish)];
   if (v.phase === 'result') return [`result${v.n}`, () => dishDesc(v.dish, allPicks(), allPicks().garnish)];
   const s = step(), w = mine(), k = `${v.n}/${S.work.at}`;
@@ -210,8 +210,8 @@ function lobby() {
     <div class="seats">${seat(v.seat)}<button class="round" data-do="swap" aria-label="สลับหน้าที่"><svg viewBox="0 0 24 24"><path d="M4 9h15l-4-4M20 15H5l4 4"/></svg></button>${seat(1 - v.seat)}</div>`;
   return `${top}
     ${seg('mode', Object.entries(MODES), s.mode)}
-    <div class="strip" id="strip"><button data-do="dish" data-v="" aria-pressed="${!s.dish}"><span class="dice">?</span><b>สุ่มเมนู</b></button>${dishesFor(s.mode).map((d) => `<button data-do="dish" data-v="${d.id}" aria-pressed="${s.dish === d.id}">${pic('d:' + d.id)}<b>${d.name}</b></button>`).join('')}</div>
-    ${seg('level', LEVELS.map((l, i) => [i, `${l.name}<small>จำ ${l.facts} อย่าง</small>`]), s.level)}
+    <div class="strip" id="strip"><button data-do="dish" data-v="" aria-pressed="${!s.dish}"><span class="dice">?</span><b>สุ่มเมนู</b></button>${dishesFor(s.mode).sort((a, b) => READY.includes(b.id) - READY.includes(a.id)).map((d) => { const open = READY.includes(d.id); return `<button data-do="dish" data-v="${d.id}" aria-pressed="${s.dish === d.id}" ${open ? '' : 'disabled'}>${pic('d:' + d.id)}<b>${d.name}</b>${open ? '' : '<small>เร็วๆ นี้</small>'}</button>`; }).join('')}</div>
+    ${seg('level', LEVELS.map((l, i) => [i, `${l.name}<small>${l.note}</small>`]), s.level)}
     ${seg('memo', [['timed', `จับเวลาจำ<small>${MEMO_MS / 1000} วินาที</small>`], ['free', 'จำแบบอิสระ<small>ไม่จำกัดเวลา</small>']], s.memo ?? 'timed')}
     <div class="foot">${btn('start', both ? 'เริ่มทำอาหาร' : 'รออีกคนเข้าห้อง', 'big', both ? '' : 'disabled')}</div>`;
 }
@@ -241,10 +241,11 @@ function card() {
     season: () => raw[i][2].map(sauce),
     plate: () => [fact('garnish', name(answer.garnish), shot(answer.garnish))],
   })[s.kind]().join(' ');
-  const head = (s) => ({ pick: () => 'เลือกของ', chop: () => `หั่น${name(s.item)}`, cook: () => s.title ?? cookTitle(s.verb, s.vessel), season: () => s.title ?? 'ปรุงรส', plate: () => 'แต่งจาน' })[s.kind]();
+  const head = (s) => ({ pick: () => 'เลือกของ', chop: () => `${cutWord(s)}${name(s.item)}`, cook: () => s.title ?? cookTitle(s.verb, s.vessel), season: () => s.title ?? 'ปรุงรส', plate: () => 'แต่งจาน' })[s.kind]();
   const rows = task.steps.map((s, i) => `<li><i>${i + 1}</i><div><h3>${head(s)}</h3><p>${facts(s, i)}</p></div></li>`).join('');
-  return `<div class="card"><div class="cardtop"><h2>${dishById(task.dish).name}</h2><small>${peek ? 'แอบดูได้แป๊บเดียว' : `จำ<b>ตัวเข้ม</b> ${task.ask.length} อย่าง ตัวจางแค่ให้รู้วิธีทำ`}</small></div>${v.free && !peek ? '' : '<div class="bar"><i id="bar"></i></div>'}<ul>${rows}</ul>${peek ? '' : btn('ready', 'จำได้แล้ว เริ่มเลย', 'big')}</div>`;
+  return `<div class="card"><div class="cardtop"><h2>${dishById(task.dish).name}</h2><small>${peek ? 'แอบดูได้แป๊บเดียว' : `จำให้ครบ คนทำต้องทำเองทุกอย่างในนี้`}</small></div>${v.free && !peek ? '' : '<div class="bar"><i id="bar"></i></div>'}<ul>${rows}</ul>${peek ? '' : btn('ready', 'จำได้แล้ว เริ่มเลย', 'big')}</div>`;
 }
+const cutWord = (s) => (s.item === 'papaya' ? 'สับ' : 'หั่น');
 const ASK = { pieces: 'หั่นกี่ชิ้น', eggs: 'กี่ฟอง', heat: 'ใช้ไฟแค่ไหน', order: 'ใส่อะไรก่อนหลัง' };
 /** What the cook has to ask for in this step. The screen never shows a value from the recipe. */
 function hints() {
@@ -266,7 +267,7 @@ function hints() {
 }
 function title(s) {
   const p = S.work.picks;
-  return { pick: () => `เลือก${s.slots.find((x) => x.key === S.slot)?.label ?? 'ของ'}`, chop: () => `หั่น${refName(S.task, p, s.item)}`, cook: () => s.title ?? cookTitle(s.verb, s.vessel), season: () => s.title ?? 'ปรุงรส', plate: () => 'แต่งจาน' }[s.kind]();
+  return { pick: () => `เลือก${s.slots.find((x) => x.key === S.slot)?.label ?? 'ของ'}`, chop: () => `${cutWord(s)}${refName(S.task, p, s.item)}`, cook: () => s.title ?? cookTitle(s.verb, s.vessel), season: () => s.title ?? 'ปรุงรส', plate: () => 'แต่งจาน' }[s.kind]();
 }
 function progress(s, w) { // one line saying how far this step is
   if (s.kind === 'chop') return `${w.cuts.length + 1} ชิ้น`;
@@ -286,9 +287,9 @@ function cooking() {
     const why = t.timed ? { fire: 'เปิดไฟก่อน', oil: 'ใส่น้ำมันก่อน', food: 'ใส่ของให้ครบก่อน' }[need] : food ? '' : 'ใส่ของก่อน';
     ctl = `${fire || oil ? `<div class="go set">${fire}${oil}</div>` : ''}<div class="go">${egg}${btn('work', why || (S.timing ? 'หยุด!' : t.timed ? (w.count ? `${t.do}ใหม่` : `เริ่ม${t.do}`) : need ? `${t.do}<small>ใส่ครบแล้วจะเริ่มนับ</small>` : egg ? `${t.do}<small>${progress(s, w)}</small>` : t.do), `big ${S.timing ? 'stop' : ''}`, why ? 'disabled' : '')}${(need || egg) && !t.timed ? '' : `<output>${progress(s, w)}</output>`}</div>`;
   }
-  return `<h2>${title(s)}</h2>${hints()}${ctl}<div class="row">${btn('reset', 'เริ่มขั้นนี้ใหม่', 'ghost')}${btn('done', S.work.at === S.task.steps.length - 1 ? 'เสิร์ฟ' : 'เสร็จ ไปต่อ', 'next', ready(S.task, S.work) && !S.timing ? '' : 'disabled')}</div>${S.v.solo ? peekBtn('small') : ''}`;
+  return `<h2>${title(s)}</h2>${hints()}${ctl}<div class="row">${btn('reset', 'เริ่มใหม่', 'ghost')}${S.v.solo ? peekBtn('small') : ''}${btn('done', S.work.at === S.task.steps.length - 1 ? 'เสิร์ฟ' : unseasoned(s, w) && (w.count || s.kind === 'season') ? 'ปรุงรสก่อน' : 'เสร็จ ไปต่อ', 'next', ready(S.task, S.work) && !S.timing ? '' : 'disabled')}</div>`;
 }
-const peekBtn = (cls = '', left = PEEKS - S.v.peeks) => btn('peek', left ? `แอบดูสูตร ${PEEK_MS / 1000} วิ<small>เหลือ ${left} ครั้ง ครั้งละ −6 คะแนน</small>` : 'แอบดูครบแล้ว', 'ghost ' + cls, left && !S.timing ? '' : 'disabled');
+const peekBtn = (cls = '', left = PEEKS - S.v.peeks) => btn('peek', left ? `แอบดูสูตร ${PEEK_MS / 1000} วิ<small>เหลือ ${left} ครั้ง −6 คะแนน</small>` : 'แอบดูครบแล้ว', 'ghost ' + cls, left && !S.timing ? '' : 'disabled');
 const did = (s, w) => [w.heat !== null && HEATS[w.heat], w.oil && 'ใส่น้ำมันแล้ว', s.eggs && w.eggs.length && `ไข่ ${w.eggs.length} ฟอง`, ...Object.entries(w.spoons).map(([id, n]) => `${sauceName(id)} ${n} ช้อน`)].filter(Boolean).map((x) => chip(x)).join('');
 function watching() {
   const s = step(), p = s && progress(s, mine());
@@ -451,7 +452,7 @@ function frame(now) {
   for (let img; (img = pics.shift());) if (img.isConnected) { draw(img); drew = true; break; }
   if ((!v || (v.phase === 'lobby' && !v.settings.dish)) && now > demoAt) {
     demoAt = now + 6000;
-    do S.demo = (S.demo + 7) % DISHES.length; while (v && !dishesFor(v.settings.mode).includes(DISHES[S.demo]));
+    S.demo = (S.demo + 1) % READY.length;
     station();
   }
   const left = S.end === null ? v?.left ?? null : Math.max(0, S.end - now), s = left === null ? -1 : Math.ceil(left / 1000);
@@ -465,7 +466,7 @@ function frame(now) {
   const w = v?.phase === 'cook' && S.work && step()?.kind === 'cook' ? mine() : null;
   sizzling(w && fired(step()) && w.heat !== null && (w.added.length || w.oil) && !v.paused ? 0.3 + w.heat * 0.35 : 0);
   if (drew || document.body.dataset.screen !== 'card') {
-    const r = $('stage').getBoundingClientRect(); kitchen.layout({ x: r.x, y: r.y, w: r.width, h: r.height }); kitchen.tick(dt); tune(dt);
+    const r = $('stage').getBoundingClientRect(), close = innerHeight > innerWidth && w && ['cook', 'watch'].includes(document.body.dataset.screen); document.body.classList.toggle('close', !!close); kitchen.layout({ x: r.x, y: r.y, w: r.width, h: r.height, foot: close ? $('panel').offsetHeight + 8 : 0 }); kitchen.tick(dt); tune(dt);
   }
 }
 setSound(S.sound); size(); render();

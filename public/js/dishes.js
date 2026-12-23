@@ -43,7 +43,7 @@ export const ITEMS = {
 
 // id: [Thai name, container, colour of what is inside, label colour]
 export const SAUCES = {
-  fish: ['น้ำปลา', 'bottle', '#8a3f12', '#e9c33a'], soy: ['ซีอิ๊วขาว', 'bottle', '#5c2a10', '#f4f1e6'], dark_soy: ['ซีอิ๊วดำ', 'bottle', '#1e0d08', '#d8321f'], oyster: ['ซอสหอยนางรม', 'bottle', '#3c1a0e', '#2f8a4c'],
+  fish: ['น้ำปลา', 'bottle', '#8a3f12', '#e9c33a'], pla_ra: ['น้ำปลาร้า', 'bottle', '#6b4526', '#b5652a'], msg: ['ผงชูรส', 'jar', '#ffffff'], soy: ['ซีอิ๊วขาว', 'bottle', '#5c2a10', '#f4f1e6'], dark_soy: ['ซีอิ๊วดำ', 'bottle', '#1e0d08', '#d8321f'], oyster: ['ซอสหอยนางรม', 'bottle', '#3c1a0e', '#2f8a4c'],
   sugar: ['น้ำตาลทราย', 'jar', '#ffffff'], palm: ['น้ำตาลปี๊บ', 'jar', '#c98a42'], salt: ['เกลือ', 'jar', '#f1f4f8'], pepper: ['พริกไทย', 'jar', '#5a5048'], chili_flake: ['พริกป่น', 'jar', '#b32a16'],
   lime_juice: ['น้ำมะนาว', 'bottle', '#d8e48a', '#5fa83a'], tamarind: ['น้ำมะขาม', 'bottle', '#7a3f1c', '#e8a04a'], vinegar: ['น้ำส้มสายชู', 'bottle', '#f3f1e2', '#4a7fd0'], chili_sauce: ['ซอสพริก', 'bottle', '#d8281a', '#ffffff'],
   coconut: ['กะทิ', 'can', '#ffffff', '#3b8f58'], curry_green: ['พริกแกงเขียว', 'jar', '#6f9a3a'], curry_mas: ['พริกแกงมัสมั่น', 'jar', '#9a4a1e'], curry_sour: ['พริกแกงส้ม', 'jar', '#d8541e'], chili_paste: ['น้ำพริกเผา', 'jar', '#7c1c10'], curry_powder: ['ผงกะหรี่', 'jar', '#dc9a1e'],
@@ -63,7 +63,7 @@ export const MODES = { th: 'อาหารไทย', world: 'อาหาร�
 
 // How many spoons of each sauce a recipe may ask for. A dish can override one with `spoons`.
 export const SPOONS = {
-  fish: [1, 3], soy: [1, 3], dark_soy: [1, 2], oyster: [1, 3], sugar: [1, 2], palm: [1, 3], salt: [1, 2], pepper: [1, 2], chili_flake: [1, 3],
+  fish: [1, 3], pla_ra: [1, 3], msg: [1, 2], soy: [1, 3], dark_soy: [1, 2], oyster: [1, 3], sugar: [1, 2], palm: [1, 3], salt: [1, 2], pepper: [1, 2], chili_flake: [1, 3],
   lime_juice: [2, 4], tamarind: [2, 4], vinegar: [2, 3], chili_sauce: [1, 3], coconut: [3, 5], curry_green: [2, 4], curry_mas: [2, 4], curry_sour: [2, 4],
   chili_paste: [1, 3], curry_powder: [1, 3], sesame_oil: [1, 2], mirin: [1, 2], miso: [2, 3], gochujang: [2, 3], doubanjiang: [1, 3], cream: [2, 4], milk: [2, 4],
   parmesan: [2, 4], olive_oil: [1, 2], ketchup: [1, 3], mayo: [1, 3], mustard: [1, 2], honey: [1, 2], syrup: [2, 4], butter_melt: [1, 2], oregano: [1, 2], cocoa: [1, 2],
@@ -108,11 +108,11 @@ export const DISHES = [
     steps: [pick('noodle', 'meat'), chop('shallot'), chop('tofu'),
       cook('wok', ['shallot', 'tofu', '@meat'], 'toss', { as: 'ผัดเครื่อง', oil: true, swap: ['tofu', '@meat'] }),
       cook('wok', ['@noodle', 'sauce_mix', 'egg', 'sprout'], 'toss', { as: 'ผัดเส้น', eggs: [1, 3], sauces: [sauce('ซอสผัดไทย', ['tamarind', 'fish', 'palm'], { ref: 'sauce_mix' })] }), plate('peanut', 'lime', 'fried_chili', 'spring_onion', 'sprout')] },
-  { id: 'somtam', mode: 'th', name: 'ส้มตำ', look: ['somtam', '#e6d08a'], avoid: ['tamarind', 'sugar'],
-    slots: { main: ['ตัวหลัก', 'papaya', 'cucumber', 'corn', 'carrot'], crunch: ['ของกรุบ', 'peanut', 'cashew', 'dried_shrimp'] },
-    steps: [pick('main', 'crunch'), chop('@main'), chop('long_bean'), chop('tomato'),
-      cook('mortar', ['garlic', 'chili', '@crunch'], 'pound', { as: 'โขลกเครื่อง', swap: ['garlic', 'chili'] }),
-      cook('mortar', ['long_bean', 'tomato', '@main'], 'pound', { as: 'ตำเคล้า', swap: ['long_bean', 'tomato'], sauces: [sauce('ปรุงน้ำส้มตำ', ['palm', 'fish', 'lime_juice'])] }), plate('sticky_rice', 'cabbage', 'pork_rind', 'boiled_egg', 'morning_glory')] },
+  { id: 'somtam', mode: 'th', name: 'ส้มตำปลาร้า', look: ['somtam', '#e6d08a'], avoid: ['tamarind', 'sugar'],
+    slots: { extra: ['ของใส่เพิ่ม', 'carrot', 'crab', 'dried_shrimp', 'peanut', 'eggplant'] },
+    steps: [pick('extra'), chop('papaya'), chop('long_bean'), chop('tomato'),
+      cook('mortar', ['garlic', 'chili'], 'pound', { as: 'โขลกเครื่อง', swap: ['garlic', 'chili'] }),
+      cook('mortar', ['long_bean', 'tomato', '@extra', 'papaya'], 'pound', { as: 'ตำเคล้า', swap: ['long_bean', 'tomato', '@extra'], sauces: [sauce('ปรุงน้ำส้มตำ', ['palm', 'fish', 'pla_ra', 'lime_juice', 'msg'])] }), plate('sticky_rice', 'cabbage', 'pork_rind', 'boiled_egg', 'morning_glory')] },
   { id: 'green_curry', mode: 'th', name: 'แกงเขียวหวาน', look: ['soup', '#a9c66a'],
     slots: { meat: ['เนื้อสัตว์', 'chicken', 'beef', 'pork', 'fish_ball', 'shrimp'], veg: ['ผัก', 'eggplant', 'purple_eggplant', 'baby_corn', 'long_bean'] },
     steps: [pick('meat', 'veg'), chop('@veg'), chop('chili'),
@@ -214,4 +214,7 @@ export const DISHES = [
 ];
 
 export const dishById = (id) => DISHES.find((d) => d.id === id);
+/** The dishes that are finished and can be chosen. The others wait in the list until they have been checked one by one. */
+export const READY = ['somtam'];
+export const readyFor = (mode) => { const l = dishesFor(mode).filter((d) => READY.includes(d.id)); return l.length ? l : READY.map(dishById); };
 export const dishesFor = (mode) => (mode === 'mix' ? DISHES : DISHES.filter((d) => d.mode === mode));

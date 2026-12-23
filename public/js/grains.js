@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { heightAt, topAt, raise } from './settle.js';
 
-const MOST = 130, TAU = Math.PI * 2, UP = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), q = new THREE.Quaternion(), lean = new THREE.Quaternion(), ax = new THREE.Vector3();
+const MOST = 190, TAU = Math.PI * 2, UP = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), q = new THREE.Quaternion(), lean = new THREE.Quaternion(), ax = new THREE.Vector3();
 export const fine = (b) => !b.pool && b.list.length > 150;
 
 const len = (x, y) => Math.sqrt(x * x + y * y);
@@ -14,7 +14,7 @@ export function sprinkle(G, room, b, p, at) {
 }
 /** Makes the clumps out of the grains as they lie. */
 export function gather(b, G) {
-  let size = 0.17, map; for (const p of b.list) if (!(p.blend < 1)) { p.x = p.tx; p.y = p.ty; p.z = p.tz; }
+  let size = 0.14, map; for (const p of b.list) if (!(p.blend < 1)) { p.x = p.tx; p.y = p.ty; p.z = p.tz; }
   for (;; size *= 1.14) {
     map = new Map(); for (const p of b.list) { const k = (Math.floor(p.x / size) + 64) * 16384 + (Math.floor(p.y / size) + 64) * 128 + Math.floor(p.z / size) + 64; let c = map.get(k); if (!c) map.set(k, (c = { x: 0, y: 0, z: 0, n: 0 })); c.x += p.x; c.y += p.y; c.z += p.z; c.n++; p.c = c; }
     if (map.size <= MOST) break;
@@ -26,9 +26,9 @@ export function gather(b, G) {
 }
 /** The grains go after their clumps, each a little later than the next. */
 export function carry(b, G, room, dt) {
-  const cs = b.clumps, swap = dt * 1.6, low = b.rad * 0.3; for (const c of cs) c.open += ((c.fly > 0 ? 1.9 : 1) - c.open) * Math.min(1, dt * 9);
+  const cs = b.clumps, swap = dt * 6, low = b.rad * 0.3; for (const c of cs) c.open += ((c.fly > 0 ? 2.3 : 1.3) - c.open) * Math.min(1, dt * 9);
   for (const p of b.list) {
-    let c = p.c; if (Math.random() < swap) { const d = cs[Math.floor(Math.random() * cs.length)], dx = p.x - d.x, dy = p.y - d.y, dz = p.z - d.z; if (d !== c && dx * dx + dy * dy + dz * dz < 0.05) { q.copy(d.q).invert(); v.set(dx, dy, dz).applyQuaternion(q); p.ax = v.x; p.ay = v.y; p.az = v.z; p.q0.copy(p.q).premultiply(q); p.c = c = d; } }
+    let c = p.c; if (Math.random() < swap) { const d = cs[Math.floor(Math.random() * cs.length)], dx = p.x - d.x, dy = p.y - d.y, dz = p.z - d.z; if (d !== c && dx * dx + dy * dy + dz * dz < 0.08) { q.copy(d.q).invert(); v.set(dx, dy, dz).applyQuaternion(q); p.ax = v.x; p.ay = v.y; p.az = v.z; p.q0.copy(p.q).premultiply(q); p.c = c = d; } }
     v.set(p.ax, p.ay, p.az).applyQuaternion(c.q).multiplyScalar(c.open); const k = 1 - Math.exp(-dt * (14 + p.lag * 30)); p.x += (c.x + v.x - p.x) * k; p.y += (c.y + v.y - p.y) * k; p.z += (c.z + v.z - p.z) * k;
     const w = room.wide ?? 1, X = (p.x - room.x) / w, Z = p.z - room.z, d = len(X, Z); if (d > room.edge) { p.x = room.x + X / d * room.edge * w; p.z = room.z + Z / d * room.edge; }
     const y = heightAt(G, p.x, p.z) + low; if (p.y < y) p.y = y; p.q.multiplyQuaternions(c.q, p.q0); p.up = c.up * (0.86 + 0.14 * Math.min(1, Math.max(-1, (p.y - c.y) / c.r)));

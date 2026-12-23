@@ -2,9 +2,9 @@
 import { ITEMS, SAUCES, SPOONS, HEATS, VERBS, VESSELS, cookTitle, dishById } from './dishes.js';
 
 export const LEVELS = [
-  { name: 'ง่าย', facts: 5, options: 3, decoys: 2, sweep: 6.5 },
-  { name: 'กลาง', facts: 8, options: 4, decoys: 3, sweep: 5.4 },
-  { name: 'ยาก', facts: 11, options: 5, decoys: 4, sweep: 4.4 },
+  { name: 'ง่าย', note: 'คลาดได้นิดหน่อย', options: 3, decoys: 1, sweep: 6.5 },
+  { name: 'กลาง', note: 'ขวดหลอก 2 ขวด', options: 4, decoys: 2, sweep: 5.4 },
+  { name: 'ยาก', note: 'ขวดหลอก 3 ขวด', options: 5, decoys: 3, sweep: 4.4 },
 ];
 export const COOK_MS = 180000, MEMO_MS = 40000, FREE_MS = 3600000, PEEK_MS = 5000, PEEKS = 2, INTRO_MS = 4000;
 const PIECES = [3, 8], MAX_CUTS = 11;
@@ -58,27 +58,9 @@ export function makeRound(dishId, level, rng = Math.random) {
     }
   });
 
-  // Choose which facts have to be remembered: always one ingredient, one sauce from every seasoning step, then a random mix.
-  // An order counts for several facts, so reshuffle if the last one did not fit.
-  const secret = new Set();
-  for (let left = -1, tries = 0; left !== 0 && tries < 200; tries++) {
-    const mixed = shuffle(facts, rng);
-    secret.clear(); left = lv.facts;
-    const take = (f) => { if (f && !secret.has(f.key) && f.w <= left) { secret.add(f.key); left -= f.w; } };
-    take(mixed.find((f) => f.key.startsWith('slot:')));
-    for (const ids of seasons) take(mixed.find((f) => ids.some((id) => f.key === `sauce:${id}`)));
-    mixed.forEach(take);
-  }
-
-  // What is not secret and can be done for the cook is done: ingredients, sauces and the fire. The rest is up to the cook and is not scored.
-  const given = {};
-  for (const { key } of facts) if (!secret.has(key) && /^slot:|^sauce:|:heat$/.test(key)) given[key] = answer[key];
-  for (const s of steps) if (s.heat in given) { s.preset = given[s.heat]; delete s.heat; }
-  for (const s of steps) if (s.kind === 'pick') s.slots = s.slots.filter((x) => secret.has(x.key));
-  // Bottles that are not secret are already in the bowl, so the cook only sees the rest.
-  for (const s of steps) for (const g of s.kind === 'season' ? [s] : s.sauces ?? []) g.bottles = g.bottles.filter((id) => !(`sauce:${id}` in given));
-  const task = { dish: dishId, level, steps, given, ask: [...secret], sweep: lv.sweep };
-  answer.facts = facts.map((f) => ({ ...f, secret: secret.has(f.key) }));
+  // Everything on the card is left to the cook, so the card and the kitchen always match.
+  const task = { dish: dishId, level, steps, given: {}, ask: facts.map((f) => f.key), sweep: lv.sweep };
+  answer.facts = facts.map((f) => ({ ...f, secret: true }));
   return { task, answer };
 }
 
@@ -97,16 +79,19 @@ const groupOf = (s, id) => s.sauces?.find((g) => g.bottles.includes(id));
 /** Eggs and sauces are cracked and poured, not put in from the tray. */
 export const inTray = (s, ref) => !(s.eggs && ref === 'egg') && !s.sauces.some((g) => g.ref === ref);
 /** The bottles that stand by the stove now. */
-export const shelfNow = (s, w) => { const late = s.sauces.filter((g) => g.late), now = s.sauces.filter((g) => !g.late); return w.count > 0 && late.length ? late : now; };
+export const shelfNow = (s, w) => { const late = s.sauces.filter((g) => g.late), now = s.sauces.filter((g) => !g.late); return w.count > 0 && late.length && now.every((g) => poured(g, w)) ? late : now; };
+const poured = (g, w) => g.bottles.some((id) => w.spoons[id]);
+/** Something still has to be seasoned here before the cook may go on. */
+export const unseasoned = (s, w) => (s.kind === 'season' ? !poured(s, w) : s.kind === 'cook' && !s.sauces.every((g) => poured(g, w)));
 
 export function ready(task, work) {
   const s = task.steps[work.at], w = work.st[work.at];
   if (!s) return false;
   if (s.kind === 'pick') return s.slots.every((x) => work.picks[x.key]);
   if (s.kind === 'chop') return w.cuts.length > 0;
-  if (s.kind === 'cook') return !missing(s, w) && w.count > 0;
+  if (s.kind === 'cook') return !missing(s, w) && w.count > 0 && !unseasoned(s, w);
   if (s.kind === 'plate') return !!work.picks.garnish;
-  return true;
+  return !unseasoned(s, w);
 }
 export const finished = (task, work) => work.at >= task.steps.length;
 
@@ -195,7 +180,7 @@ export function score(task, answer, work, { left = 0, peeks = 0 } = {}) {
   const timed = new Set(task.steps.filter((s) => s.kind === 'cook' && VERBS[s.verb].timed).map((s) => s.count));
   let sum = 0, got = 0;
   const lines = answer.facts.filter((f) => f.secret).map(({ key, w }) => {
-    const g = grade(key, answer[key], m[key], timed.has(key));
+    let g = grade(key, answer[key], m[key], timed.has(key)); if (task.level === 0 && g === 0.5 && typeof answer[key] === 'number') g = 1; // easy forgives being off by one
     sum += w; got += g * w;
     return { key, want: answer[key], got: m[key] ?? null, g };
   });
