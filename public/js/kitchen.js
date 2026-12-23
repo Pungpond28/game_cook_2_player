@@ -160,7 +160,7 @@ export class Kitchen {
     for (const d of desc.spots ?? []) this.addSpot(d);
     if (!desc.spots?.length || k === 'pick') this.hero.visible = k !== 'pick';
     this.arrange();
-    if (k === 'cook') { for (const [ref] of desc.stays ?? []) this.addBits(ref, false); for (const ref of desc.added) this.addBits(ref, false); for (const [id, n] of Object.entries(desc.spoons ?? {})) if (n) this.seep(id, n, true); }
+    if (k === 'cook') { for (const [ref] of desc.stays ?? []) this.addBits(ref, false); for (const [id, n] of desc.before ?? []) if (n) this.seep(id, n, true); for (const ref of desc.added) this.addBits(ref, false); for (const [id, n] of Object.entries(desc.spoons ?? {})) if (n) this.seep(id, n, true); }
     this.mark(); this.pop();
   }
   /** What pours out of a bottle: a stream, or grains. */
@@ -387,7 +387,8 @@ export class Kitchen {
     const egg = b.id === 'egg', [geo, m, n, s, lie = LIE(b.id)] = egg ? flakes() : bitsOf(b.id), im = new THREE.InstancedMesh(geo, living(m, b.id, this.desc.vessel === 'pot', this.soy), n); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; this.vessel.group.add(im);
     if (b.im) { b.im.removeFromParent(); b.im.material.dispose(); b.im.dispose(); }
     Object.assign(b, { im, lie, S: Array.isArray(s) ? s : [s, s, s], rad: girth(geo, s) * (ITEMS[b.id]?.[1] === 'noodle' && b.id !== 'sprout' ? 0.5 : 1), reach: egg ? 0 : reachOf(geo, Array.isArray(s) ? s : [s, s, s]), soak: soak(b.id) }); this.flowing = null; const old = b.heat === 1, sauced = old && this.desc.done.some((r) => r === 'sauce_mix');
-    b.list = [...Array(n)].map(() => ({ wait: Math.random() * 0.25, ph: Math.random() * 6, size: 0.84 + Math.random() * 0.32, hue: (Math.random() - 0.5) * 0.12, light: 0.8 + Math.random() * 0.3, up: 1, s: Math.random(), lag: Math.random(), sauce: sauced ? 1 : 0, fly: 0, roll: ITEMS[b.id]?.[1] === 'noodle' ? (b.id === 'sprout' ? 0.3 : 0.06) : lie.soft ? 0.3 : 1 }));
+    const had = b.list; b.list = [...Array(n)].map(() => ({ wait: Math.random() * 0.25, ph: Math.random() * 6, size: 0.84 + Math.random() * 0.32, hue: (Math.random() - 0.5) * 0.12, light: 0.8 + Math.random() * 0.3, up: 1, s: Math.random(), lag: Math.random(), sauce: sauced ? 1 : 0, fly: 0, roll: ITEMS[b.id]?.[1] === 'noodle' ? (b.id === 'sprout' ? 0.3 : 0.06) : lie.soft ? 0.3 : 1 }));
+    if (had?.length) b.list.forEach((p, i) => { const q = had[i % had.length]; p.sauce = q.sauce; p.soak = q.soak; });
     if (egg) for (const p of b.list) { p.yolk = Math.random() < 0.45 ? 0.75 + Math.random() * 0.25 : Math.random() * 0.12; p.size *= old ? 0.66 : 1; }
   }
   /** Height map of the bare vessel, and where food may lie in it. */
@@ -421,9 +422,11 @@ export class Kitchen {
   }
   /** Every piece differs a little, and the ones deep in the heap get less light. */
   shade(live) { for (const b of this.bits) { b.list.forEach((p, i) => { if (!b.pool && !live) p.up = lightAt(this.ground().G, { x: p.tx, y: p.ty, z: p.tz }); const k = p.light * (0.45 + 0.55 * p.up); b.im.setColorAt(i, b.pool ? tint.setRGB(k * (1 + p.hue), k, k * (1 - p.hue)) : tint.setRGB(k, p.yolk ?? ease(clamp(b.heat * 1.5 - p.lag * 0.5)), p.sauce * b.soak)); }); b.im.instanceColor.needsUpdate = true; } }
+  /** Every stroke works a little more of the sauce into the food, also into what went in after it. */
+  absorb() { if (this.coat) for (const b of this.bits) if (!b.pool) for (const p of b.list) p.soak = Math.max(p.soak ?? p.sauce, Math.min(this.coat * (0.75 + p.lag * 0.35), (p.soak ?? p.sauce) + this.coat * (0.12 + p.lag * 0.3))); }
   stir(forceToss = false) {
     const d = this.desc; this.swing = 0; if (d.vessel === 'wok' && this.heat === 2) this.flareT = 0;
-    if (this.loose) return this.move(undefined, forceToss);
+    if (this.loose) return this.move(undefined, forceToss); this.absorb(); this.stain = 0.9;
     for (const b of this.bits) { if (b.pool && d.verb !== 'flip') continue; b.hop = 0; for (const p of b.list) { p.x0 = p.tx; p.y0 = p.ty; p.z0 = p.tz; p.h = b.pool ? 0.9 : (d.verb === 'toss' ? 1.05 : d.verb === 'flip' ? 0.24 + 0.4 * Math.max(...b.S) : 0.25) * (0.6 + Math.random() * 0.6); if (!b.pool) p.wait = Math.random() * 0.2; } }
     this.layAll();
   }
@@ -436,7 +439,7 @@ export class Kitchen {
     this.strokes++; const sauce = this.bits.find((b) => b.pool && !b.firm && this.desc.vessel !== 'bowl' && b.t > 0.8), coat = this.bits.find((b) => b.pool && !b.firm); if (coat) this.soy.set(ITEMS[coat.id][2]).lerp(AMBER, 0.42);
     if (coat) for (const b of this.bits) if (!b.pool) for (const p of b.list) p.soak = Math.min(0.9, (p.soak ?? p.sauce) + 0.1 + p.lag * 0.32);
     this.seasoned();
-    if (this.coat) for (const b of this.bits) if (!b.pool) for (const p of b.list) p.soak = Math.max(p.soak ?? p.sauce, Math.min(this.coat * (0.75 + p.lag * 0.35), (p.soak ?? p.sauce) + this.coat * (0.12 + p.lag * 0.3)));
+    this.absorb();
     for (const b of this.bits) if (!b.pool) { let m = 0; for (const p of b.list) m += p.soak ?? p.sauce; m = m / b.list.length + 0.15; for (const p of b.list) { const s = p.soak ?? p.sauce; if (s > m) p.soak = m + (s - m) * 0.45; } } // what the sauce fell on shares it with the rest
     if (this.puddle?.size) { const o = this.puddle, a = o.size, b = o.size = Math.max(0, a - 0.4); this.tween(0.4, (u) => { o.scale.setScalar(Math.max(0.01, a + (b - a) * u)); if (u === 1 && !o.size) o.visible = false; }); }
     for (const o of this.shells.splice(0)) this.tween(0.5, (u) => { o.position.y += 0.02; o.scale.setScalar(1 - u * 0.99); if (u === 1) o.removeFromParent(); });

@@ -7,7 +7,7 @@ import { ITEMS } from './dishes.js';
 const RAW = { shrimp: [0.8, '#d9d6d8'], squid: [0.5, '#f1ecec'], noodle: [0.35, '#fffdf6'] };
 // How strongly sauce takes to each kind of food.
 const SOAK = { noodle: 0.86, rice: 0.72, cube: 0.6, slab: 0.45, mince: 0.55, shroom: 0.55, shrimp: 0.3, squid: 0.62, egg: 0.45, leaf: 0.2, stalk: 0.34 };
-export const soak = (id) => SOAK[ITEMS[id][1]] ?? 0.25;
+export const soak = (id) => (id === 'papaya' ? 0.6 : SOAK[ITEMS[id][1]] ?? 0.25); // thin shreds take the dressing up
 
 /** The material of `id` with its look driven per piece: instance colour = (light, cooked 0-1, sauce 0-1). */
 export function living(m, id, wet, sauce) {

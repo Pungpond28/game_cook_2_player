@@ -88,6 +88,7 @@ const season = (title, ...ids) => ['season', title, ids];
 const plate = (...opts) => ['plate', ...opts];
 
 // `fresh` goes on the plate without being cooked. `avoid` are bottles that must not turn up as decoys, because a real cook might well use them.
+// `decoys`: the only bottles that may turn up as wrong ones, all from the same kitchen. Every dish gets its list when it is opened.
 export const DISHES = [
   // ---- Thai ----
   { id: 'khao_pad', mode: 'th', name: 'ข้าวผัดไข่', look: ['rice', '#ffd05c', ['cucumber', 'tomato']], avoid: ['dark_soy', 'palm', 'pla_ra', 'coconut', 'tamarind', 'chili_paste', 'curry_powder'],
@@ -108,11 +109,14 @@ export const DISHES = [
     steps: [pick('noodle', 'meat'), chop('shallot'), chop('tofu'),
       cook('wok', ['shallot', 'tofu', '@meat'], 'toss', { as: 'ผัดเครื่อง', oil: true, swap: ['tofu', '@meat'] }),
       cook('wok', ['@noodle', 'sauce_mix', 'egg', 'sprout'], 'toss', { as: 'ผัดเส้น', eggs: [1, 3], sauces: [sauce('ซอสผัดไทย', ['tamarind', 'fish', 'palm'], { ref: 'sauce_mix' })] }), plate('peanut', 'lime', 'fried_chili', 'spring_onion', 'sprout')] },
-  { id: 'somtam', mode: 'th', name: 'ส้มตำปลาร้า', look: ['somtam', '#e6d08a'], avoid: ['tamarind', 'sugar', 'dark_soy', 'oyster', 'coconut'],
-    slots: { extra: ['ของใส่เพิ่ม', 'carrot', 'crab', 'dried_shrimp', 'peanut', 'eggplant'] },
-    steps: [pick('extra'), chop('papaya'), chop('long_bean'), chop('tomato'),
-      cook('mortar', ['garlic', 'chili'], 'pound', { as: 'โขลกเครื่อง', swap: ['garlic', 'chili'] }),
-      cook('mortar', ['long_bean', 'tomato', '@extra', 'papaya'], 'pound', { as: 'ตำเคล้า', swap: ['long_bean', 'tomato', '@extra'], sauces: [sauce('ปรุงน้ำส้มตำ', ['palm', 'fish', 'pla_ra', 'lime_juice', 'msg'])] }), plate('sticky_rice', 'cabbage', 'pork_rind', 'boiled_egg', 'morning_glory')] },
+  { id: 'somtam', mode: 'th', name: 'ส้มตำไทยใส่ปลาร้า', look: ['somtam', '#e6d08a'], avoid: ['tamarind', 'sugar'], decoys: ['salt', 'vinegar', 'soy', 'pepper', 'chili_flake'],
+    slots: {},
+    steps: [chop('papaya'), chop('long_bean'), chop('tomato'),
+      cook('mortar', ['garlic', 'chili'], 'pound', { as: 'โขลกพอแหลก', n: [5, 9], swap: ['garlic', 'chili'] }),
+      cook('mortar', ['long_bean', 'dried_shrimp'], 'pound', { as: 'ตำพอช้ำ', n: [3, 6], swap: ['long_bean', 'dried_shrimp'] }),
+      cook('mortar', ['tomato'], 'pound', { as: 'บี้ให้น้ำปรุงเข้ากัน', n: [2, 5], sauces: [sauce('ปรุงน้ำส้มตำ', ['palm', 'fish', 'pla_ra', 'lime_juice', 'msg'])] }),
+      cook('mortar', ['papaya'], 'pound', { as: 'ตำเคล้าเบาๆ', n: [3, 7] }),
+      cook('mortar', ['peanut'], 'pound', { as: 'โรยแล้วเคล้า', n: [1, 3] }), plate('sticky_rice', 'cabbage', 'pork_rind')] },
   { id: 'green_curry', mode: 'th', name: 'แกงเขียวหวาน', look: ['soup', '#a9c66a'],
     slots: { meat: ['เนื้อสัตว์', 'chicken', 'beef', 'pork', 'fish_ball', 'shrimp'], veg: ['ผัก', 'eggplant', 'purple_eggplant', 'baby_corn', 'long_bean'] },
     steps: [pick('meat', 'veg'), chop('@veg'), chop('chili'),

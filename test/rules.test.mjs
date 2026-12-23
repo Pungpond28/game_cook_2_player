@@ -132,7 +132,7 @@ test('everything that is picked, chopped, cracked or mixed is used later', () =>
       if (k === 'chop') assert.ok(usedAfter(i, a[0]), `${d.id} ${a[0]}`);
       if (k === 'cook' && a[0] === 'mortar' && d.id !== 'somtam') assert.ok(makes.mortar.some((p) => usedAfter(i, p)), `${d.id} pounded`);
     });
-    assert.deepEqual(steps(d, 'pick')[0].slice(1).sort(), Object.keys(d.slots).sort(), d.id);
+    assert.deepEqual((steps(d, 'pick')[0] ?? ['pick']).slice(1).sort(), Object.keys(d.slots).sort(), d.id);
     for (const [, , add, , , , { swap }] of steps(d, 'cook')) for (const x of swap) assert.ok(add.includes(x), `${d.id} ${x}`);
     for (const x of d.fresh ?? []) assert.ok(x[0] === '@' ? d.slots[x.slice(1)] : ITEMS[x], x);
     const sauces = groups(d).flatMap((g) => g.ids);
@@ -143,6 +143,22 @@ test('everything that is picked, chopped, cracked or mixed is used later', () =>
     for (const o of [...Object.values(d.slots).flatMap(([, ...o]) => o), ...d.steps.at(-1).slice(1)]) assert.ok(!HIDDEN.has(o) || o === 'butter', o);
   }
   assert.deepEqual(Object.keys(SPOONS).sort(), Object.keys(SAUCES).sort());
+});
+
+test('wrong bottles come from the same kitchen', () => {
+  for (const d of DISHES.filter((x) => x.decoys)) {
+    const own = groups(d).flatMap((g) => g.ids);
+    for (const x of d.decoys) assert.ok(SAUCES[x] && !own.includes(x) && !d.avoid?.includes(x), `${d.id} ${x}`);
+    assert.ok(new Set(d.decoys).size >= groups(d).length * LEVELS.at(-1).decoys, d.id);
+    for (let seed = 1; seed <= 60; seed++) for (const s of makeRound(d.id, 2, rng(seed)).task.steps) for (const g of [...(s.bottles ? [s] : []), ...(s.sauces ?? [])]) for (const id of g.bottles) assert.ok(own.includes(id) || d.decoys.includes(id), `${d.id} ${id}`);
+  }
+});
+
+test('som tam is made in the real order', () => {
+  const d = DISHES.find((x) => x.id === 'somtam');
+  assert.deepEqual(steps(d, 'cook').map((s) => s[2]), [['garlic', 'chili'], ['long_bean', 'dried_shrimp'], ['tomato'], ['papaya'], ['peanut']]);
+  assert.deepEqual(steps(d, 'cook').map((s) => s[6].sauces.flatMap((g) => g.ids)), [[], [], ['palm', 'fish', 'pla_ra', 'lime_juice', 'msg'], [], []]);
+  for (const x of ['dark_soy', 'oyster', 'coconut', 'ketchup']) assert.ok(!d.decoys.includes(x));
 });
 
 test('every round follows the real recipe', () => {

@@ -32,8 +32,8 @@ export function makeRound(dishId, level, rng = Math.random) {
   };
   const preferred = dish.look[0] === 'dessert' || dish.look[0] === 'pancake' ? POOL.sweet : dish.mode === 'th' ? POOL.th_savory : POOL.world;
   const shelf = (ids) => { // the right bottles among plausible ones that do not belong; no wrong one turns up twice
-    const primary = shuffle(preferred.filter((x) => !noDecoy.has(x)), rng);
-    const rest = shuffle(Object.keys(SAUCES).filter((x) => !noDecoy.has(x) && !preferred.includes(x)), rng);
+    const primary = shuffle((dish.decoys ?? preferred).filter((x) => !noDecoy.has(x)), rng);
+    const rest = dish.decoys ? [] : shuffle(Object.keys(SAUCES).filter((x) => !noDecoy.has(x) && !preferred.includes(x)), rng);
     const decoys = [...primary, ...rest].slice(0, lv.decoys);
     for (const id of decoys) noDecoy.add(id);
     for (const id of ids) { answer[`sauce:${id}`] = between(rng, ...(dish.spoons?.[id] ?? SPOONS[id])); fact(`sauce:${id}`); }

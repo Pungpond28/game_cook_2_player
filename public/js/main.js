@@ -164,11 +164,12 @@ function stationDesc() {
   const ref = (r) => resolve(S.task, S.work.picks, r);
   const done = S.task.steps.slice(0, S.work.at).filter((x) => x.kind === 'cook' && ('heat' in x || 'preset' in x)).flatMap((x) => x.items.filter((i) => inTray(x, i)));
   // the same wok or mortar goes on with what is in it already
-  const last = S.task.steps[S.work.at - 1], stays = last && last.kind === 'cook' && last.vessel === s.vessel && last.verb === s.verb && ['toss', 'pound'].includes(s.verb) ? last.items.filter((r) => ref(r) && !r.startsWith('sauce')).map((r) => ['old:' + r, ref(r)]) : [];
+  const past = []; if (['toss', 'pound'].includes(s.verb)) for (let i = S.work.at - 1; i >= 0; i--) { const x = S.task.steps[i]; if (x.kind !== 'cook' || x.vessel !== s.vessel || x.verb !== s.verb) break; past.unshift(i); }
+  const stays = past.flatMap((i) => S.task.steps[i].items).filter((r) => ref(r) && !r.startsWith('sauce')).map((r) => ['old:' + r, ref(r)]), before = past.flatMap((i) => Object.entries(S.work.st[i].spoons));
   return [k, () => ({
     chop: () => ({ kind: 'chop', item: ref(s.item), cuts: w.cuts }),
     cook: () => ({ kind: 'cook', given: w.count ? [] : (dishById(v.dish).steps[S.work.at][6]?.sauces ?? []).filter((g) => !g.late).flatMap((g) => g.ids).map((id) => [id, S.task.given[`sauce:${id}`]]).filter((x) => x[1]), vessel: s.vessel, verb: s.verb, spots: [...s.items.filter((r) => inTray(s, r)).map((r) => ({ id: r, item: ref(r), label: itemName(ref(r)) })), ...shelfNow(s, w).flatMap((g) => g.bottles).map((id) => ({ id, sauce: id, label: sauceName(id) }))],
-      items: Object.fromEntries([...s.items.map((r) => [r, ref(r)]), ...stays]), added: w.added, stays, done: [...done, ...(s.verb === 'toss' ? stays.map((x) => x[0]) : [])], heat: w.heat, count: w.count, needsOil: !!s.oil, oil: w.oil, eggs: w.eggs, spoons: w.spoons }),
+      items: Object.fromEntries([...s.items.map((r) => [r, ref(r)]), ...stays]), added: w.added, stays, before, done: [...done, ...(s.verb === 'toss' ? stays.map((x) => x[0]) : [])], heat: w.heat, count: w.count, needsOil: !!s.oil, oil: w.oil, eggs: w.eggs, spoons: w.spoons }),
     season: () => ({ kind: 'season', spots: s.bottles.map((id) => ({ id, sauce: id, label: sauceName(id) })), spoons: w.spoons }),
     plate: () => ({ kind: 'plate', look: dishById(v.dish).look, foods: foodsOf(dishById(v.dish), allPicks()), spots: s.slot.opts.map(item), garnish: S.work.picks.garnish, extra: { soy: soyOf(S.work) } }),
   })[s.kind]()];
