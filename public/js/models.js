@@ -29,7 +29,10 @@ const G = {};
 const geo = (key, make) => (G[key] ??= make());
 const sphere = () => geo('sphere', () => new THREE.SphereGeometry(1, 28, 20));
 const lump = () => geo('lump', () => { const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.13 * Math.sin(x * 5 + y * 3) * Math.cos(z * 6 - y * 2); p.setXYZ(i, x * k, y * k, z * k); } g.computeVertexNormals(); return g; });
-const grain = () => geo('grain', () => { const g = new THREE.CapsuleGeometry(0.03, 0.1, 1, 6), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = 1 - (y / 0.09) ** 2 * 0.35; p.setXYZ(i, p.getX(i) * k + y * y * 1.6, y, p.getZ(i) * k * 0.85); } g.computeVertexNormals(); return g; });
+const GRAIN = [[-1, 0], [-0.94, 0.42], [-0.68, 0.8], [0.02, 1], [0.6, 0.88], [0.92, 0.5], [1, 0]]; // cooked long grain: plump in the middle, rounding off to a narrow tip at both ends, one end a little fuller
+/** No two grains are equally long, and one in ten is broken. */
+export const lengthOf = (u) => (u < 0.1 ? 0.55 + u * 2 : 0.76 + (u - 0.1) * 0.5);
+const grain = () => geo('grain', () => { const g = new THREE.LatheGeometry(GRAIN.map(([y, r]) => new THREE.Vector2(r * 0.0265, y * 0.08)), 6), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setXYZ(i, p.getX(i) + y * y * 1.9, y, p.getZ(i) * 0.86); } g.computeVertexNormals(); return g; });
 const leafGeo = () => geo('leaf', () => {
   const s = new THREE.Shape(); s.moveTo(0, 0); s.bezierCurveTo(0.34, 0.2, 0.34, 0.7, 0, 1); s.bezierCurveTo(-0.34, 0.7, -0.34, 0.2, 0, 0);
   const g = new THREE.ShapeGeometry(s, 10), p = g.attributes.position;
@@ -210,7 +213,7 @@ function shapeOf(id) {
     case 'stalk': return [sliceGeo(id, a, b, b, 0.3), vegMat(0.36), 24, ['long_bean', 'asparagus'].includes(id) ? [0.055, 0.42, 0.055] : [0.055, 0.14, 0.055], lying(1.3, 1)];
     case 'chili': return [sliceGeo(id, a, new THREE.Color(a).lerp(new THREE.Color('#ffd9a8'), 0.35).getStyle(), '#ffe9b8', 0.25), vegMat(0.2), 18, [0.075, 0.05, 0.075]];
     case 'leaf': return [greenGeo(id), leafMat(id), id === 'morning_glory' ? 18 : 16, { morning_glory: 0.95, kale: 0.72, lettuce: 0.6, spinach: 0.62, kimchi: 0.55, seaweed: 0.5 }[id] ?? 0.46, lying(-1.35, id === 'morning_glory' ? 0.5 : 0.9)];
-    case 'rice': return [geo('lyinggrain', () => grain().clone().rotateZ(Math.PI / 2)), mat(a, { roughness: 0.36 }), 1300, [0.92, 1.2, 1.12]]; // lies on its side, so that a turn shows
+    case 'rice': return [geo('lyinggrain', () => grain().clone().rotateZ(Math.PI / 2)), mat(a, { roughness: 0.36 }), 2500, [0.78, 0.84, 0.84]]; // lies on its side, so that a turn shows
     case 'noodle': return [noodleGeo(id), noodleMat(id), { wide_noodle: 60, sprout: 26, udon: 60, fettuccine: 80 }[id] ?? 110, id === 'sprout' ? 0.8 : 0.95, { ...lying(-Math.PI / 2, 0.6), soft: id === 'sprout' ? undefined : 0.6 }];
     case 'shrimp': return [shrimpGeo(), mat(a, { roughness: 0.35 }), 7, 0.72];
     case 'squid': return [geo('ring', () => new THREE.TorusGeometry(0.25, 0.085, 10, 26)), mat(a), 9, 0.7];
@@ -541,9 +544,9 @@ function dome(g, id, R, h, shade, x = 0, z = 0, bits = [], y0 = 0.09) {
   const under = geo('ricedome', () => { const p = []; for (let i = 0; i <= 20; i++) { const q = domeAt(1, 1, i / 20, 0); p.push([q[0], q[1]]); } p[0][0] = 0; p[20][1] = 0; return lathe(p.reverse(), 48); });
   scaled(mesh(under, mat('#' + col.clone().multiplyScalar(sticky ? 0.86 : 0.9).getHexString(), { roughness: 0.75, side: THREE.DoubleSide }), 0, 0, 0, G), R - 0.012, h - 0.012, R - 0.012);
   const place = (u, a, sink) => { const [px, py, pz] = domeAt(R, h, u, a); n.set(px / (R * R), py / (h * h), pz / (R * R)).normalize(); o.position.set(px, py, pz).addScaledVector(n, -sink); X.set(r() - 0.5, r() - 0.5, r() - 0.5).cross(n).normalize(); Z.crossVectors(X, n); o.quaternion.setFromRotationMatrix(M.makeBasis(X, n, Z)); };
-  const L = sticky ? 0.044 : 0.064, W = sticky ? 0.024 : 0.0205, N = Math.round(1.55 * 2 * Math.PI * R * (R + h) / 2 / (4 * L * W * 0.8)), tone = new THREE.Color();
-  const im = new THREE.InstancedMesh(geo('ricegrain', () => new THREE.SphereGeometry(1, 6, 4).rotateZ(Math.PI / 2)), mat('#ffffff', { roughness: 0.32, emissive: '#' + col.clone().multiplyScalar(sticky ? 0.1 : 0.16).getHexString() }), N); im.name = 'grains'; im.receiveShadow = true;
-  for (let i = 0; i < N; i++) { place((i + r()) / N, i * 2.39996 + r() * 0.4, W * (r() * 0.9 - 0.25)); o.rotateZ((r() - 0.5) * 0.5); const k = 0.85 + r() * 0.3; o.scale.set(L * k, W * (0.9 + r() * 0.2), W * 1.05); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, tone.copy(col).multiplyScalar((sticky ? 0.93 : 1.06) + 0.2 * r())); }
+  const L = sticky ? 0.044 : 0.064, W = sticky ? 0.024 : 0.0205, N = Math.round(1.55 * 2 * Math.PI * R * (R + h) / 2 / (4 * L * W * 0.72)), tone = new THREE.Color();
+  const im = new THREE.InstancedMesh(geo('ricegrain', () => grain().clone().rotateZ(Math.PI / 2).scale(12.5, 37.7, 37.7)), mat('#ffffff', { roughness: 0.32, emissive: '#' + col.clone().multiplyScalar(sticky ? 0.1 : 0.16).getHexString() }), N); im.name = 'grains'; im.receiveShadow = true;
+  for (let i = 0; i < N; i++) { place((i + r()) / N, i * 2.39996 + r() * 0.4, W * (r() * 0.9 - 0.25)); o.rotateZ((r() - 0.5) * 0.5); const k = lengthOf(r()), w = W * (0.88 + r() * 0.26); o.scale.set(L * k, w, w * 1.05); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, tone.copy(col).multiplyScalar((sticky ? 0.93 : 1.06) + 0.2 * r())); }
   G.add(im);
   bits.forEach(([b, c, wide, meat], q) => { // meat: `wide` is how wide a piece is on the plate, it lies proud of the rice and a little browned
     const [ge, mt, , s] = bitsOf(b); ge.computeBoundingBox(); const bb = ge.boundingBox.getSize(new THREE.Vector3()), s3 = Array.isArray(s) ? s : [s, s, s], size = meat ? wide / Math.max(bb.x * s3[0], bb.z * s3[2]) : wide, S = s3.map((k) => k * size), skin = cooked(b, mt), B = new THREE.InstancedMesh(ge, meat && ['pork', 'chicken'].includes(b) ? tinted(skin, new THREE.Color(b === 'pork' ? '#c4c0b4' : '#a37f62')) : meat && b === 'egg' ? tinted(skin, new THREE.Color('#fff0b8')) : skin, c); const mid = ge.boundingBox.getCenter(new THREE.Vector3()), th = (ge.boundingBox.max.y - ge.boundingBox.min.y) * S[1]; B.name = 'grains'; B.castShadow = B.receiveShadow = true;

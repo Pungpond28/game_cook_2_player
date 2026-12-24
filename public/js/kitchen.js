@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { onArrival, loadWood, WOODS } from './assets.js';
-import { mat, mesh, makeItem, bitsOf, poolOf, cutBody, cutLength, dishOf, makeBottle, spoutOf, makeKnife, makeBoard, makeVessel, makeStove, makePlate, makeSetting, LIE, doneTint, ripple, spin as yaw } from './models.js';
+import { lengthOf, mat, mesh, makeItem, bitsOf, poolOf, cutBody, cutLength, dishOf, makeBottle, spoutOf, makeKnife, makeBoard, makeVessel, makeStove, makePlate, makeSetting, LIE, doneTint, ripple, spin as yaw } from './models.js';
 import { groundOf, cleared, levelled, drop, lightAt, heightAt, topAt, raise } from './settle.js';
 import { flow, lights } from './flow.js';
 import { fine, sprinkle, gather, carry, paint } from './grains.js';
@@ -417,9 +417,9 @@ export class Kitchen {
   /** The pieces themselves; again when their scanned model comes in. They hang on the vessel, so they tilt with it. */
   fill(b) {
     const egg = b.id === 'egg', [geo, m, n, s, lie = LIE(b.id)] = egg ? flakes() : bitsOf(b.id), im = new THREE.InstancedMesh(geo, living(m, b.id, this.desc.vessel === 'pot', this.soy), n); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; this.vessel.group.add(im);
-    if (b.im) { b.im.removeFromParent(); b.im.material.dispose(); b.im.dispose(); }
-    Object.assign(b, { im, lie, S: Array.isArray(s) ? s : [s, s, s], rad: girth(geo, s) * (ITEMS[b.id]?.[1] === 'noodle' && b.id !== 'sprout' ? 0.5 : 1), reach: egg ? 0 : reachOf(geo, Array.isArray(s) ? s : [s, s, s]), soak: soak(b.id) }); if (this.desc.vessel === 'wok' && !b.pool && !egg && b.reach > 0.13 && n < 60 && !strands(b)) { b.S = b.S.map((x) => x * 0.8); b.rad *= 0.8; b.reach *= 0.8; } this.flowing = null; const old = b.heat === 1, sauced = old && this.desc.done.some((r) => r === 'sauce_mix');
-    const had = b.list; b.list = [...Array(n)].map(() => ({ wait: Math.random() * 0.25, ph: Math.random() * 6, size: 0.84 + Math.random() * 0.32, hue: (Math.random() - 0.5) * 0.12, light: 0.8 + Math.random() * 0.3, up: 1, s: Math.random(), lag: Math.random(), sauce: sauced ? 1 : 0, fly: 0, roll: ITEMS[b.id]?.[1] === 'noodle' ? (b.id === 'sprout' ? 0.3 : 0.06) : lie.soft ? 0.3 : 1 }));
+    const rice = ITEMS[b.id]?.[1] === 'rice'; if (b.im) { b.im.removeFromParent(); b.im.material.dispose(); b.im.dispose(); }
+    Object.assign(b, { im, lie, S: Array.isArray(s) ? s : [s, s, s], rad: rice ? 0.024 : girth(geo, s) * (ITEMS[b.id]?.[1] === 'noodle' && b.id !== 'sprout' ? 0.5 : 1), reach: egg ? 0 : reachOf(geo, Array.isArray(s) ? s : [s, s, s]), soak: soak(b.id) }); if (this.desc.vessel === 'wok' && !b.pool && !egg && b.reach > 0.13 && n < 60 && !strands(b)) { b.S = b.S.map((x) => x * 0.8); b.rad *= 0.8; b.reach *= 0.8; } this.flowing = null; const old = b.heat === 1, sauced = old && this.desc.done.some((r) => r === 'sauce_mix');
+    const had = b.list; b.list = [...Array(n)].map(() => ({ wait: Math.random() * 0.25, ph: Math.random() * 6, size: 0.84 + Math.random() * 0.32, long: rice ? lengthOf(Math.random()) : 1, hue: (Math.random() - 0.5) * 0.12, light: 0.8 + Math.random() * 0.3, up: 1, s: Math.random(), lag: Math.random(), sauce: sauced ? 1 : 0, fly: 0, roll: ITEMS[b.id]?.[1] === 'noodle' ? (b.id === 'sprout' ? 0.3 : 0.06) : lie.soft ? 0.3 : 1 }));
     if (had?.length) b.list.forEach((p, i) => { const q = had[i % had.length]; p.sauce = q.sauce; p.soak = q.soak; });
     if (egg) for (const p of b.list) { p.yolk = Math.random() < 0.62 ? 0.75 + Math.random() * 0.25 : Math.random() * 0.12; p.size *= old ? 0.66 : 1; }
   }
@@ -559,7 +559,7 @@ export class Kitchen {
       else if (p.blend < 1) { const u = fall(p.blend); x = p.sx + (x - p.sx) * u; y = p.sy + (y - p.sy) * u; z = p.sz + (z - p.sz) * u; tq4.slerpQuaternions(p.sq, p.q, u); turned = tq4; p.x = x; p.y = y; p.z = z; }
       else if (b.hop < 1) { const u = clamp((b.hop - p.wait) / 0.75); x = p.x0 + (p.tx - p.x0) * u; z = p.z0 + (p.tz - p.z0) * u; y = p.y0 + (p.ty - p.y0) * u + 4 * u * (1 - u) * p.h; spin = u * TAU; }
       else if (boil) { if (this.vessel.float) y += Math.sin(this.time * 6 + p.ph) * 0.03; else y += Math.max(0, Math.sin(this.time * 11 + p.ph)) * 0.012; } // bobbing in water, only trembling on metal
-      tmp.position.set(x, y - (1 - melt) * 0.09, z); if (spin) tmp.quaternion.setFromEuler(new THREE.Euler(spin, 0, 0)).multiply(p.q); else tmp.quaternion.copy(turned); tmp.scale.set(b.S[0] * grow * (b.dry ?? 1), b.S[1], b.S[2] * grow * (b.dry ?? 1)).multiplyScalar(p.big * melt); if (b.reach && !spin && b.t >= 1 && !this.vessel.rim[2]) keepIn(tmp, b.im.geometry, this.ground().G, this.vessel.rim[0] - 0.06, this.vessel.z ?? 0); tmp.updateMatrix(); b.im.setMatrixAt(i, tmp.matrix);
+      tmp.position.set(x, y - (1 - melt) * 0.09, z); if (spin) tmp.quaternion.setFromEuler(new THREE.Euler(spin, 0, 0)).multiply(p.q); else tmp.quaternion.copy(turned); tmp.scale.set(b.S[0] * (p.long ?? 1) * grow * (b.dry ?? 1), b.S[1], b.S[2] * grow * (b.dry ?? 1)).multiplyScalar(p.big * melt); if (b.reach && !spin && b.t >= 1 && !this.vessel.rim[2]) keepIn(tmp, b.im.geometry, this.ground().G, this.vessel.rim[0] - 0.06, this.vessel.z ?? 0); tmp.updateMatrix(); b.im.setMatrixAt(i, tmp.matrix);
     });
     b.im.instanceMatrix.needsUpdate = true;
   }
