@@ -131,7 +131,7 @@ export function apply(task, work, act) {
       if (s.kind !== 'cook' || !s.items.includes(act.ref) || w.added.includes(act.ref) || !inTray(s, act.ref) || (s.oil && !w.oil)) return false;
       w.added.push(act.ref); return true;
     case 'count': // one more toss / stir / flip / pound
-      if (s.kind !== 'cook' || VERBS[s.verb].timed || missing(s, w) || w.count >= 30) return false;
+      if (s.kind !== 'cook' || VERBS[s.verb].timed || missing(s, w) || w.count >= 30 || (s.verb === 'toss' && act.mode === 'stir')) return false; // in a wok only a toss counts
       w.count++; return true;
     case 'time':
       if (s.kind !== 'cook' || !VERBS[s.verb].timed || missing(s, w) || !num(act.s, 0.1, 60)) return false;

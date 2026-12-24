@@ -98,6 +98,14 @@ test('fire, then oil, then food, then stirring', () => {
   assert.ok(apply(task, w, { k: 'count' })); assert.ok(ready(task, w));
 });
 
+test('stirring a wok is free, only a toss counts; a bowl is stirred', () => {
+  const at = (id, verb) => { const { task, answer } = makeRound(id, 2, rng(3)), w = newWork(task), i = task.steps.findIndex((s) => s.kind === 'cook' && s.verb === verb); for (const a of perfect(task, answer)) { if (w.at === i && a.k === 'count') break; apply(task, w, a); } assert.equal(missing(task.steps[i], w.st[i]), ''); return { task, w, n: () => w.st[i].count }; };
+  const wok = at('khao_pad', 'toss'), bowl = at('pancake', 'stir');
+  assert.equal(apply(wok.task, wok.w, { k: 'count', mode: 'stir' }), false); assert.equal(wok.n(), 0);
+  assert.ok(apply(wok.task, wok.w, { k: 'count', mode: 'toss' })); assert.equal(wok.n(), 1);
+  assert.ok(apply(bowl.task, bowl.w, { k: 'count', mode: 'stir' })); assert.equal(bowl.n(), 1);
+});
+
 test('a sauce that may go in at any time is still needed', () => {
   const { task, answer } = makeRound('taco', 2, rng(3)), at = task.steps.findIndex((s) => s.kind === 'cook'), s = task.steps[at], w = newWork(task);
   for (const a of perfect(task, answer)) { if (w.at === at) break; apply(task, w, a); }

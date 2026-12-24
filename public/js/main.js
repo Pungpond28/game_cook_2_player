@@ -123,7 +123,7 @@ function work(mode) { // the big button of a cooking or chopping step; mode is '
   if (s.kind === 'chop') return act({ k: 'cut', at: kitchen.knifeAt() });
   if (s.kind !== 'cook') return;
   const m = mode === true ? 'toss' : (mode === 'stir' || mode === 'toss' ? mode : undefined);
-  if (missing(s, mine())) { // stirring or tossing early is fine and looks the same, it just does not count yet
+  if (missing(s, mine()) || (s.verb === 'toss' && m === 'stir')) { // stirring a wok never counts, tossing it early does not count yet; both look the same
     if (!VERBS[s.verb].timed && mine().added.length) {
       kitchen.stir(m);
       if (s.verb === 'pound') sfx.pound();
@@ -148,7 +148,8 @@ function foodsOf(dish, picks = {}) {
   const refs = [...Object.keys(dish.slots).map((k) => '@' + k), ...cooked, ...(dish.fresh ?? [])];
   return [...new Set(refs.map((r) => (r[0] === '@' ? picks[`slot:${r.slice(1)}`] ?? dish.slots[r.slice(1)][1] : r)))].filter((id) => !HIDDEN.has(id));
 }
-const dishDesc = (id, picks, garnish, extra) => { const d = dishById(id); return { kind: 'dish', look: d.look, foods: foodsOf(d, picks), garnish: garnish ?? d.steps.at(-1)[1], extra, steam: true, leaf: d.mode === 'th', sticks: ['padthai', 'padseeew', 'yum_woonsen', 'ramen', 'sushi', 'bibimbap', 'mapo'].includes(id) }; };
+const hotDish = (d) => d.steps.some((s) => s[0] === 'cook' && !['mortar', 'bowl', 'mat'].includes(s[1])); // a som tam does not steam
+const dishDesc = (id, picks, garnish, extra) => { const d = dishById(id); return { kind: 'dish', look: d.look, foods: foodsOf(d, picks), garnish: garnish ?? d.steps.at(-1)[1], extra, steam: hotDish(d), leaf: d.mode === 'th', sticks: ['padthai', 'padseeew', 'yum_woonsen', 'ramen', 'sushi', 'bibimbap', 'mapo'].includes(id) }; };
 const allPicks = () => ({ ...S.task.given, ...S.work.picks });
 
 function stationDesc() {
@@ -173,7 +174,7 @@ function stationDesc() {
     cook: () => ({ kind: 'cook', given: w.count ? [] : (dishById(v.dish).steps[S.work.at][6]?.sauces ?? []).filter((g) => !g.late).flatMap((g) => g.ids).map((id) => [id, S.task.given[`sauce:${id}`]]).filter((x) => x[1]), vessel: s.vessel, verb: s.verb, cracks: !!s.eggs, spots: [...s.items.filter((r) => inTray(s, r) || (s.eggs && r === 'egg')).map((r) => ({ id: r, item: ref(r), label: itemName(ref(r)) })), ...shelfNow(s, w).flatMap((g) => g.bottles).map((id) => ({ id, sauce: id, label: sauceName(id) }))],
       items: Object.fromEntries([...s.items.map((r) => [r, ref(r)]), ...stays]), added: w.added, stays, before, done: [...done, ...(s.verb === 'toss' ? stays.map((x) => x[0]) : [])], heat: w.heat, count: w.count, needsOil: !!s.oil, oil: w.oil, eggs: w.eggs, spoons: w.spoons }),
     season: () => ({ kind: 'season', spots: s.bottles.map((id) => ({ id, sauce: id, label: sauceName(id) })), spoons: w.spoons }),
-    plate: () => ({ kind: 'plate', look: dishById(v.dish).look, foods: foodsOf(dishById(v.dish), allPicks()), spots: s.slot.opts.map(item), garnish: S.work.picks.garnish, extra: { soy: soyOf(S.work) } }),
+    plate: () => ({ kind: 'plate', look: dishById(v.dish).look, foods: foodsOf(dishById(v.dish), allPicks()), spots: s.slot.opts.map(item), garnish: S.work.picks.garnish, steam: hotDish(dishById(v.dish)), extra: { soy: soyOf(S.work) }, from: S.task.steps.slice(0, S.work.at).findLast((x) => x.kind === 'cook')?.vessel }),
   })[s.kind]()];
 }
 function station() {
@@ -181,7 +182,7 @@ function station() {
   if (key === station.key) return;
   station.key = key;
   kitchen.live = isCook(); kitchen.sweep = S.task?.sweep ?? 6;
-  kitchen.show(make());
+  kitchen.show(make()); if (kitchen.serving) sfx.scrape();
   if (S.v?.phase === 'cook') kitchen.warm([...new Set(S.task.steps.filter((x) => x.kind === 'cook').flatMap((x) => [...x.items.map((r) => resolve(S.task, S.work.picks, r)), ...(x.sauces ?? []).flatMap((g) => g.bottles.map((id) => `#${id}`))]))].filter(Boolean));
 }
 
@@ -297,7 +298,7 @@ function cooking() {
     const oil = s.oil && !w.oil ? btn('oil', 'ใส่น้ำมัน', 'oil') : '';
     const why = t.timed ? { fire: 'เปิดไฟก่อน', oil: 'ใส่น้ำมันก่อน', food: 'ใส่ของให้ครบก่อน' }[need] : food ? '' : 'ใส่ของก่อน';
     const actBtn = s.verb === 'toss'
-      ? `${btn('stir', 'คน', 'big stir', why ? 'disabled' : '')}${btn('work', why || (need ? 'โยนกระทะ<small>ใส่ครบจะเริ่มนับ</small>' : 'โยนกระทะ'), 'big', why ? 'disabled' : 'data-v="toss"')}`
+      ? `${btn('stir', 'คน<small>ไม่นับ</small>', 'big stir', why ? 'disabled' : '')}${btn('work', why || (need ? 'โยนกระทะ<small>ใส่ครบจะเริ่มนับ</small>' : 'โยนกระทะ'), 'big', why ? 'disabled' : 'data-v="toss"')}`
       : btn('work', why || (S.timing ? 'หยุด!' : t.timed ? (w.count ? `${t.do}ใหม่` : `เริ่ม${t.do}`) : need ? `${t.do}<small>ใส่ครบแล้วจะเริ่มนับ</small>` : t.do), `big ${S.timing ? 'stop' : ''}`, why ? 'disabled' : '');
     ctl = `${fire || oil ? `<div class="go set">${fire}${oil}</div>` : ''}<div class="go">${actBtn}${need && !t.timed ? '' : `<output>${progress(s, w)}</output>`}</div>`;
   }
