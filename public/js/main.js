@@ -486,7 +486,7 @@ document.addEventListener('pointermove', (e) => {
   swipe.last = a;
 });
 document.addEventListener('pointerup', (e) => {
-  if (swipe) echo.up();
+  if (swipe) echo.up(); kitchen.gripped = false;
   if (swipe && swipe.went < 0.8 && canCook()) {
     const up = swipe.y - e.clientY, s = step(), flick = up > 40 && performance.now() - swipe.at < 320 && swipe.path < up * 1.35, tap = swipe.path < 10; // a quick straight flick tosses; anything slower was stirring
     if (s.kind === 'chop') work();
@@ -494,7 +494,7 @@ document.addEventListener('pointerup', (e) => {
   }
   swipe = null;
 });
-document.addEventListener('pointercancel', () => { echo.up(); swipe = null; });
+document.addEventListener('pointercancel', () => { echo.up(); kitchen.gripped = false; swipe = null; });
 document.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') return;
   if (e.key >= '1' && e.key <= '5' && !$('views')?.hidden) { kitchen.setView(Number(e.key) - 1); const el = $('cam-name'); if (el) el.textContent = CAM_VIEWS[kitchen.camView].name; }

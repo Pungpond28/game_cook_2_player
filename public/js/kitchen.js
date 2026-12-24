@@ -63,6 +63,7 @@ function keepIn(o, g, G, R, cz) {
 }
 const reachOf = (g, S) => { if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox, l = Math.max((b.max.x - b.min.x) * S[0], (b.max.y - b.min.y) * S[1], (b.max.z - b.min.z) * S[2]); return l > 0.35 ? l * 0.4 : 0; };
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ease = (t) => t * t * (3 - 2 * t);
+const HAND = [3.4, 1.45, 0.35], REST = [0.98, -0.45], hx = new THREE.Vector3(), hy = new THREE.Vector3(), hz = new THREE.Vector3(), hm = new THREE.Matrix4(); // where the hand is that holds the spatula, and where the blade rests
 const UP = new THREE.Vector3(0, 1, 0), tint = new THREE.Color(), tmp = new THREE.Object3D(), v3 = new THREE.Vector3(), tq = new THREE.Vector3(), tq4 = new THREE.Quaternion();
 /** How big a piece is to its neighbours: half its middle measure. */
 const fall = (u) => u * (2 - u); // the last bit down: at once, then softly
@@ -539,7 +540,17 @@ export class Kitchen {
   follow(px, py) {
     const v = this.vessel, { G } = this.ground(), cz = v.z ?? 0, lim = v.rim[0] * 0.8, o = this.cam.position, d = v3.set(px / this.w * 2 - 1, 1 - py / this.h * 2, 0.5).unproject(this.cam).sub(o).clone(); let y = 0.3, x = 0, z = 0; if (d.y > -1e-3) return;
     for (let i = 0; i < 3; i++) { const t = (v.top + y - o.y) / d.y; x = o.x + d.x * t; z = o.z + d.z * t - cz; const r = Math.hypot(x, z), k = r > lim ? lim / r : 1; x *= k; z = z * k + cz; y = heightAt(G, x, z) + 0.1; }
-    const to = { x, z: z - cz }; this.lead(to); return to;
+    const to = { x, z: z - cz }; this.gripped = true; this.lead(to); return to;
+  }
+  /** The spatula is held by a hand that stays to the right of the vessel, so its slant changes with where the blade is: at the back the blade
+   *  stands and shows its face, in front it lies flatter. Left alone it goes to lean at the right of the food. */
+  holdTool(dt) {
+    const v = this.vessel, h = v.tool.children[0], f = this.flowing, cz = v.z ?? 0, { G } = this.ground(), busy = this.gripped || (f && (f.held > 0 || f.left > 0)); this.idle = busy ? 0 : (this.idle ?? 9) + dt;
+    const p = this.toolAt?.of === v ? this.toolAt : (this.toolAt = { of: v, x: REST[0], z: REST[1] + cz, y: 0.2 }), away = this.idle > 0.6 || (!f && !busy), to = away ? { x: REST[0], z: REST[1] + cz } : f ?? { x: p.x, z: p.z }, k = 1 - Math.exp(-dt * (away ? 5 : 22));
+    p.x += (to.x - p.x) * k; p.z += (to.z - p.z) * k; if (away) { this.blade = { x: p.x, z: p.z }; if (f) { f.to = null; f.x = p.x; f.z = p.z; } }
+    const far = away ? Math.hypot(to.x - p.x, to.z - p.z) : 0, ground = !away && v.at ? v.at[1] : Math.max(0, heightAt(G, p.x, p.z)), y = ground + Math.min(0.4, far * 0.8); p.y += (y - p.y) * Math.min(1, dt * 14);
+    const a = clamp((p.z - cz) / 0.9, -1, 1), Y = hy.set(HAND[0] - p.x, HAND[1] - p.y, HAND[2] + cz - p.z).normalize(), Z = hz.set(0, 1, Math.max(-0.35, 0.05 - 1.1 * a)); Z.addScaledVector(Y, -Z.dot(Y)).normalize(); const X = hx.crossVectors(Y, Z);
+    h.quaternion.setFromRotationMatrix(hm.makeBasis(X, Y, Z)); h.position.set(p.x, p.y + 0.3 * Math.abs(X.y) + 0.34 * Math.abs(Y.y), p.z); v.tool.position.set(0, 0, 0); v.tool.rotation.y = 0; // its lowest edge is on the metal
   }
   /** The blade goes there, as seen from the middle of the vessel. */
   lead(to) { if (this.loose) this.move({ x: to.x, z: to.z + (this.vessel.z ?? 0) }); }
@@ -624,9 +635,7 @@ export class Kitchen {
       if (this.stove.ring) { this.stove.ring.visible = lit; if (lit) { this.stove.ring.material.opacity = ([0.34, 0.5, 0.6][this.heat ?? 0]) * (0.9 + 0.1 * Math.sin(T * 18)); this.stove.ring.scale.setScalar(0.95 + s * 0.08); } }
       this.stove.flames.forEach((f, i) => { f.visible = lit; if (!lit) return; f.scale.set(0.9 + s * 0.26, s * (0.85 + 0.25 * Math.sin(T * 22 + i * 1.9)), 0.9 + s * 0.26); });
     }
-    if (this.vessel?.tool && this.loose) { // the blade is where it pushes; the handle comes towards the cook
-      const t = this.vessel.tool, f = this.flowing, k = Math.min(1, dt * 16), on = f && v3.set(...(this.vessel.at ?? [0.72, 0, 0.35])), up = f?.toss >= 0 ? 0.55 : 0.24; if (on) { t.position.x += (on.x - 0.72 - t.position.x) * k; t.position.y += (on.y + up - 0.5 - t.position.y) * k; t.position.z += (on.z - 0.35 - t.position.z) * k; }
-      t.rotation.y = 0;
+    if (this.vessel?.tool && this.loose) { this.holdTool(dt);
     } else if (this.vessel?.tool) { const k = this.swing < 1 ? Math.sin(this.swing * TAU) : 0, t = this.vessel.tool; t.rotation.y = this.turn * 0.25 % 0.5 + k * 0.5; t.position.x = -Math.abs(k) * 0.35; t.position.y = d.verb === 'toss' && this.swing < 1 ? 0.5 * Math.sin(this.swing * Math.PI) : 0; }
     const bare = this.spots.find((s) => s.el.classList.contains('tray') && !s.el.firstChild.getAttribute('src')); if (bare) bare.el.firstChild.src = bare.sauce ? this.saucePic(bare.sauce) : this.itemPic(bare.item); // one a frame, before the scene is drawn
     if (d?.kind === 'cook') for (const p of [...this.pourers]) this.carry(p, dt);
