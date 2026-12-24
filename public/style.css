@@ -123,7 +123,6 @@ dialog{margin:auto;color:inherit}dialog:not([open]){display:none}dialog::backdro
 @media (orientation: landscape) and (max-width: 700px) { [data-screen=lobby] #frame { grid-template-columns: minmax(0, 1fr) 64vw; } [data-screen=lobby] .seg small { font-size: 10px; letter-spacing: -.02em; } }
 @media (max-height: 720px) and (max-width: 700px) { .tray b { font-size: 11px; line-height: 1.05; } .spot.shelf b { font-size: 10.5px; } }
 
-
 /* Locked dishes in the list */
 .strip button:disabled{opacity:.45;cursor:default}.strip button:disabled img{filter:grayscale(.7)}.strip small{font-size:11px;line-height:1.1}
 
@@ -150,6 +149,8 @@ dialog{margin:auto;color:inherit}dialog:not([open]){display:none}dialog::backdro
 [data-screen=cook] .seg{padding:3px;border-radius:20px}[data-screen=cook] .seg button{min-height:34px;font-size:13px;border-radius:17px}
 [data-screen=cook] .go{gap:8px}[data-screen=cook] .go output{min-width:52px;font-size:15px}
 [data-screen=cook] .go.set{margin-bottom:0}
+[data-screen=cook] .row{gap:6px}[data-screen=cook] .row .btn{padding:4px 10px;white-space:nowrap}[data-screen=cook] .row .btn.small{font-size:12.5px;padding:4px 9px}
+
 @media (orientation:portrait){
 .close #stage{grid-area:2/1/4/2}
 .close #panel{grid-area:2/1/4/2;align-self:end;margin-bottom:var(--tray,80px);background:none!important;border:0;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;padding:0 2px;gap:7px;pointer-events:none;overflow:visible;max-height:none}
@@ -158,7 +159,8 @@ dialog{margin:auto;color:inherit}dialog:not([open]){display:none}dialog::backdro
 .close #panel h2:before,.close #panel h2:after{content:'';height:1px;flex:1;background:linear-gradient(90deg,#0000,#ffc65c99)}.close #panel h2:after{transform:scaleX(-1)}
 .close .hints{justify-content:center}.close .chip,.close .chip.ask{background:#120a07a6}
 .close .go,.close .row{justify-content:center;gap:6px}
-.close .go .btn{flex:0 1 auto;min-width:86px}
+.close .go .btn{flex:0 1 auto;min-width:82px}.close .go .btn.stir{min-width:60px;padding-inline:12px}
+
 .close .go.set .seg{flex:0 1 230px;background:#120a07b3}
 .close .btn:not(.next,.fire,.oil,.stop){background:#120a07bf;color:var(--cream);box-shadow:inset 0 0 0 1px #ffd58a66}
 .close [data-do=work]:not(:disabled){color:var(--amber);box-shadow:inset 0 0 0 1.5px var(--amber)}
@@ -269,7 +271,62 @@ dialog{margin:auto;color:inherit}dialog:not([open]){display:none}dialog::backdro
   [data-screen=result] .foot .btn{min-height:36px;font-size:13px}
 }
 
+/* Wok Hei–style full-bleed landscape cooking HUD (centered wok, floating edge pills, single bottom dock) */
+@media (orientation:landscape){
+  .close #frame{grid-template:auto minmax(0,1fr)/minmax(0,1fr);column-gap:0;row-gap:4px}
+  .close #top{grid-column:1}
+  .close #stage{grid-area:2/1/3/2}
+  .close #panel{
+    grid-area:2/1/3/2;position:relative;max-width:none;width:100%;height:100%;max-height:none;
+    background:none!important;border:0;box-shadow:none;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+    padding:0 4px var(--tray,64px);pointer-events:none;overflow:visible;
+    flex-direction:row;align-items:flex-end;justify-content:flex-end;gap:8px
+  }
+  .close #panel :is(button,.seg,output){pointer-events:auto}
+  .close #panel h2{
+    position:absolute;top:0;left:4px;font-size:15px;line-height:1.25;
+    text-shadow:0 1px 8px #000,0 0 14px #000c
+  }
+  .close #panel .hints{
+    position:absolute;top:22px;left:4px;max-width:min(275px,33vw);gap:4px
+  }
+  .close #panel .chip,.close #panel .chip.ask{
+    background:#120a078c;font-size:11px;padding:1px 7px;border-radius:10px;
+    -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)
+  }
+  .close .go{flex:0 0 auto;align-items:center;gap:7px}
+  .close .go.set{margin-right:auto}
+  .close .go.set .seg{flex:0 0 auto;background:#120a07c4;border:1px solid var(--line);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);padding:2px;border-radius:19px}
+  .close .go.set .seg button{min-height:32px;padding:2px 10px;font-size:12.5px;border-radius:16px}
+  .close .btn,.close .btn.big{width:auto;flex:0 0 auto;min-height:36px;padding:3px 13px;font-size:13px;border-radius:18px;white-space:nowrap}
+  .close .btn small{font-size:9.5px;line-height:1.05}
+  .close .btn:not(.next,.fire,.oil,.stop){background:#120a07c4;color:var(--cream);box-shadow:inset 0 0 0 1px #ffd58a59;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  .close [data-do=work]:not(:disabled){color:var(--amber);box-shadow:inset 0 0 0 1.5px var(--amber),0 0 14px #ffc65c29}
+  .close .btn:disabled,.close .btn.next:disabled{background:#120a0799;color:#bfae9c;box-shadow:inset 0 0 0 1px #ffffff1c}
+  .close .row{display:contents}
+  .close [data-do=reset]{position:absolute;top:0;right:4px;min-height:32px;padding:2px 11px;font-size:12px}
+  .close [data-do=peek]{position:absolute;top:0;right:78px;min-height:32px;padding:2px 10px;font-size:11.5px}
+  .close [data-do=peek] small{font-size:9px}
+  .close .next{background:var(--gold);color:var(--ink);min-width:92px}
 
+  .close .go output{min-width:44px;font-size:13.5px;background:#120a07c4;border:1px solid var(--line);border-radius:16px;padding:4px 9px}
+  .close .shelfbar{border-radius:15px;background:#120a07c4}
+  .close .tray b,.close .spot.shelf b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;font-size:10px}
+  .close[data-screen=watch] #panel{justify-content:flex-end}
+  .close[data-screen=watch] #panel>small{position:absolute;top:0;left:4px;font-size:11px;text-shadow:0 1px 6px #000}
+  .close[data-screen=watch] #panel h2{top:16px}
+  .close[data-screen=watch] #panel .hints{top:38px}
+  .close[data-screen=watch] #panel>p{margin-right:auto;font-size:12px;background:#120a0799;padding:5px 10px;border-radius:14px;text-shadow:0 1px 6px #000}
+  .close[data-screen=watch] [data-do=peek]{position:static;min-height:36px;padding:3px 12px;font-size:12.5px}
+}
+@media (orientation:landscape) and (max-width:740px){
+  .close #panel{gap:5px}
+  .close .go{gap:5px}
+  .close .go.set .seg button{padding:2px 7px;font-size:11.5px}
+  .close .btn,.close .btn.big{padding:3px 10px;font-size:12px}
+
+  .close .next{min-width:78px}
+}
 
 /* The finished dish on its own: no bars, one button */
 [data-screen=dish] #frame{grid-template:minmax(0,1fr) auto/minmax(0,1fr)}
@@ -277,3 +334,6 @@ dialog{margin:auto;color:inherit}dialog:not([open]){display:none}dialog::backdro
 [data-screen=dish] #stage{grid-area:1/1}
 [data-screen=dish] #panel{grid-area:2/1;justify-self:center;align-self:end;width:min(100%,340px);max-height:none;padding:0;background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 [data-screen=dish] #panel .btn{width:100%}
+
+/* Three buttons in the narrow side panel */
+@media (orientation:landscape){[data-screen=cook]:not(.close) .row .btn{padding:4px 7px;font-size:13px;flex:1 1 auto;min-width:max-content}[data-screen=cook]:not(.close) .row .btn.small{font-size:11.5px;padding:4px 7px}}

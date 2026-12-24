@@ -95,7 +95,7 @@ function shown(a) {
   else {
     if (a.k === 'pick' && s.kind === 'pick' && S.slot !== a.slot) { S.slot = a.slot; station(); }
     kitchen.play(a);
-    ({ pick: sfx.pick, cut: sfx.cut, egg: sfx.egg, heat: sfx.fire, add: sfx.add, time: sfx.done, spoon: sfx.pour, oil: sfx.pour, count: () => (s.verb === 'pound' ? sfx.pound() : sfx.toss(mine()?.heat === 2)) })[a.k]?.();
+    ({ pick: sfx.pick, cut: sfx.cut, egg: sfx.egg, heat: sfx.fire, add: sfx.add, time: sfx.done, spoon: sfx.pour, oil: sfx.pour, count: () => (s.verb === 'pound' ? sfx.pound() : a.mode === 'stir' ? sfx.scrape() : sfx.toss(mine()?.heat === 2)) })[a.k]?.();
     if (s.kind === 'cook' && (a.k === 'count' || a.k === 'time')) kitchen.restock(stationDesc()[1]().spots); // some sauces only go in at the end
     if (a.k === 'pick' && s.kind === 'pick') {
       const next = s.slots.find((x) => !S.work.picks[x.key]), at = S.work.at;
@@ -118,15 +118,21 @@ function tapSpot(id) {
   }
   if (s.kind === 'season') act({ k: 'spoon', id });
 }
-function work(forceToss = false) { // the big button of a cooking or chopping step
+function work(mode) { // the big button of a cooking or chopping step; mode is 'stir' | 'toss' on wok steps
   if (!canCook()) return; const s = step();
   if (s.kind === 'chop') return act({ k: 'cut', at: kitchen.knifeAt() });
   if (s.kind !== 'cook') return;
-  if (missing(s, mine())) { // stirring early is fine and looks the same, it just does not count yet
-    if (!VERBS[s.verb].timed && mine().added.length) { kitchen.stir(forceToss === true); s.verb === 'pound' ? sfx.pound() : sfx.toss(mine().heat === 2); }
+  const m = mode === true ? 'toss' : (mode === 'stir' || mode === 'toss' ? mode : undefined);
+  if (missing(s, mine())) { // stirring or tossing early is fine and looks the same, it just does not count yet
+    if (!VERBS[s.verb].timed && mine().added.length) {
+      kitchen.stir(m);
+      if (s.verb === 'pound') sfx.pound();
+      else if (m === 'stir') sfx.scrape();
+      else sfx.toss(mine().heat === 2);
+    }
     return;
   }
-  if (!VERBS[s.verb].timed) { const ok = act({ k: 'count' }); if (ok && forceToss === true && s.verb === 'toss') kitchen.stir(true); return; }
+  if (!VERBS[s.verb].timed) return act(m ? { k: 'count', mode: m } : { k: 'count' });
   if (S.timing) return stopTimer();
   S.timing = performance.now(); kitchen.running = true; sfx.fire(); render();
 }
@@ -284,7 +290,10 @@ function cooking() {
     const fire = s.heat ? seg('heat', HEATS.map((h, i) => [i, h]), w.heat) : 'preset' in s && w.heat === null ? btn('heat', `${ICON.heat} เปิดไฟ<small>${HEATS[s.preset]}</small>`, 'fire', `data-v="${s.preset}"`) : '';
     const oil = s.oil && !w.oil ? btn('oil', 'ใส่น้ำมัน', 'oil') : '';
     const why = t.timed ? { fire: 'เปิดไฟก่อน', oil: 'ใส่น้ำมันก่อน', food: 'ใส่ของให้ครบก่อน' }[need] : food ? '' : 'ใส่ของก่อน';
-    ctl = `${fire || oil ? `<div class="go set">${fire}${oil}</div>` : ''}<div class="go">${btn('work', why || (S.timing ? 'หยุด!' : t.timed ? (w.count ? `${t.do}ใหม่` : `เริ่ม${t.do}`) : need ? `${t.do}<small>ใส่ครบแล้วจะเริ่มนับ</small>` : t.do), `big ${S.timing ? 'stop' : ''}`, why ? 'disabled' : '')}${need && !t.timed ? '' : `<output>${progress(s, w)}</output>`}</div>`;
+    const actBtn = s.verb === 'toss'
+      ? `${btn('stir', 'คน', 'big stir', why ? 'disabled' : '')}${btn('work', why || (need ? 'โยนกระทะ<small>ใส่ครบจะเริ่มนับ</small>' : 'โยนกระทะ'), 'big', why ? 'disabled' : 'data-v="toss"')}`
+      : btn('work', why || (S.timing ? 'หยุด!' : t.timed ? (w.count ? `${t.do}ใหม่` : `เริ่ม${t.do}`) : need ? `${t.do}<small>ใส่ครบแล้วจะเริ่มนับ</small>` : t.do), `big ${S.timing ? 'stop' : ''}`, why ? 'disabled' : '');
+    ctl = `${fire || oil ? `<div class="go set">${fire}${oil}</div>` : ''}<div class="go">${actBtn}${need && !t.timed ? '' : `<output>${progress(s, w)}</output>`}</div>`;
   }
   return `<h2>${title(s)}</h2>${hints()}${ctl}<div class="row">${btn('reset', 'เริ่มใหม่', 'ghost')}${S.v.solo ? peekBtn('small') : ''}${btn('done', S.work.at === S.task.steps.length - 1 ? 'เสิร์ฟ' : unseasoned(s, w) && (w.count || s.kind === 'season') ? 'ปรุงรสก่อน' : 'เสร็จ ไปต่อ', 'next', ready(S.task, S.work) && !S.timing ? '' : 'disabled')}</div>`;
 }
@@ -372,7 +381,7 @@ const DO = {
   join() { saveName(); enter(S.invited); },
   solo() { saveName(); net = alone; net.join(S.name); },
   uninvite() { saveName(); S.invited = ''; history.replaceState(null, '', location.pathname + location.hash); render(); },
-  share, work,
+  share, work, stir() { work('stir'); },
   swap() { net.send({ t: 'set', holder: 1 - S.v.holder }); },
   mode(v) { net.send({ t: 'set', mode: v }); },
   level(v) { net.send({ t: 'set', level: Number(v) }); },
@@ -408,7 +417,7 @@ const DO = {
 // ---- Touch, mouse and keyboard ----
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-do]'); if (!b || b.disabled) return;
-  if (!['work', 'done', 'reset', 'heat', 'oil'].includes(b.dataset.do)) sfx.tap();
+  if (!['work', 'stir', 'done', 'reset', 'heat', 'oil'].includes(b.dataset.do)) sfx.tap();
   DO[b.dataset.do]?.(b.dataset.v);
 });
 document.addEventListener('submit', (e) => {
@@ -438,7 +447,7 @@ document.addEventListener('pointermove', (e) => {
     kitchen.swirl(-d, a);
     const now = performance.now();
     if (s.verb === 'toss' && Math.abs(d) > 0.12 && now - swipe.scrapeAt > 140) { swipe.scrapeAt = now; sfx.scrape(); }
-    if (Math.abs(swipe.turn) >= Math.PI * 2) { swipe.turn -= Math.sign(swipe.turn) * Math.PI * 2; work(); }
+    if (Math.abs(swipe.turn) >= Math.PI * 2) { swipe.turn -= Math.sign(swipe.turn) * Math.PI * 2; work('stir'); }
   }
   swipe.last = a;
 });
@@ -446,7 +455,7 @@ document.addEventListener('pointerup', (e) => {
   if (swipe && swipe.went < 0.8 && canCook()) {
     const up = swipe.y - e.clientY, s = step();
     if (s.kind === 'chop') work();
-    else if (s.kind === 'cook' && !VERBS[s.verb].timed && (up > 24 || Math.abs(up) < 8)) work(up > 24);
+    else if (s.kind === 'cook' && !VERBS[s.verb].timed && (up > 24 || Math.abs(up) < 8)) work(up > 24 ? 'toss' : s.verb === 'toss' ? 'stir' : undefined);
   }
   swipe = null;
 });
@@ -457,7 +466,8 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowLeft' && !$('views')?.hidden) DO['cam-l']();
   if (e.key === 'ArrowRight' && !$('views')?.hidden) DO['cam-r']();
   if (e.key === 'Home' && !$('views')?.hidden) { kitchen.resetView(); const el = $('cam-name'); if (el) el.textContent = CAM_VIEWS[0].name; }
-  if ((e.key === 't' || e.key === 'T') && canCook() && step()?.kind === 'cook' && !VERBS[step().verb].timed) work(true);
+  if ((e.key === 's' || e.key === 'S') && canCook() && step()?.kind === 'cook' && !VERBS[step().verb].timed) work('stir');
+  if ((e.key === 't' || e.key === 'T') && canCook() && step()?.kind === 'cook' && !VERBS[step().verb].timed) work('toss');
 });
 for (const t of ['pointerup', 'touchend', 'click', 'keydown']) document.addEventListener(t, unlock, { capture: true, passive: true });
 for (const t of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(t, (e) => { if (!e.target.closest('input')) e.preventDefault(); }, { passive: false });
@@ -497,7 +507,10 @@ function frame(now) {
   const burnerHeat = w && fired(step()) && w.heat !== null && !v.paused ? w.heat : null;
   sizzling(burnerHeat !== null && (w.added.length || w.oil) ? 0.3 + burnerHeat * 0.35 : 0, burnerHeat);
   if (drew || document.body.dataset.screen !== 'card') {
-    const r = $('stage').getBoundingClientRect(), close = innerHeight > innerWidth && w && ['cook', 'watch'].includes(document.body.dataset.screen); document.body.classList.toggle('close', !!close); kitchen.layout({ x: r.x, y: r.y, w: r.width, h: r.height, foot: close ? $('panel').offsetHeight + 8 : 0 }); kitchen.tick(dt); tune(dt);
+    const r = $('stage').getBoundingClientRect(), land = innerWidth > innerHeight, close = !!w && ['cook', 'watch'].includes(document.body.dataset.screen);
+    document.body.classList.toggle('close', close);
+    kitchen.layout({ x: r.x, y: r.y, w: r.width, h: r.height, foot: !close ? 0 : land ? 48 : $('panel').offsetHeight + 8 });
+    kitchen.tick(dt); tune(dt);
   }
 }
 setSound(S.sound); size(); render();

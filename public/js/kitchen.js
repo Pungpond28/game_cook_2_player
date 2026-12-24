@@ -248,15 +248,18 @@ export class Kitchen {
   dishRoom() { const R = this.rect, tall = this.h > this.w, up = R.h * 0.13; return { x: tall ? this.w * 0.04 : R.x, w: tall ? this.w * 0.92 : R.w, y: R.y + up, h: R.h - up - 6 }; }
   /** Cooking: the vessel fills the width of the free area, the ingredients sit in rows under it. */
   closeUp() {
-    this.pitch = LOW[this.desc.vessel] ?? 0.78; const R = this.rect, n = this.spots.length, tall = this.h > this.w, small = R.h - (R.foot ?? 0) < 300, foot = R.foot ?? 0;
-    const food = this.spots.filter((s) => !s.sauce), shelf = this.spots.filter((s) => s.sauce), min = small ? 46 : 50, most = Math.max(1, Math.floor(R.w / min)), split = (l) => { const k = Math.ceil(l.length / most) || 1, c = Math.ceil(l.length / k); return [...Array(k)].map((_, i) => l.slice(i * c, i * c + c)).filter((x) => x.length); };
-    let lines = [...split(food), ...split(shelf)]; const one = split([...food, ...shelf]); if (small && one.length < lines.length) lines = one; // on a low screen both share a row
-    const rows = lines.length, cols = Math.max(1, ...lines.map((l) => l.length)), big = this.w > 700 && this.h > 700, w = Math.min((R.w - 12) / cols, big ? 88 : 64), h = small ? 52 : Math.min(big ? 88 : 64, w + 14), hs = lines.map((l) => !small && l.every((s) => s.sauce) ? h + 8 : h), sum = hs.reduce((a, x) => a + x, 0); // a shelf is taller, so the bottles can be told apart
-    let y = R.y + R.h - sum - 5; document.body.style.setProperty('--tray', `${sum + 12}px`); this.tray = { w, lines: lines.map((l, i) => { const o = { l, y, h: hs[i] }; y += hs[i]; return o; }) };
+    this.pitch = LOW[this.desc.vessel] ?? 0.78; const R = this.rect, n = this.spots.length, tall = this.h > this.w, land = !tall, small = land || R.h - (R.foot ?? 0) < 300, foot = R.foot ?? 0;
+    const food = this.spots.filter((s) => !s.sauce), shelf = this.spots.filter((s) => s.sauce), min = land ? 54 : small ? 46 : 50, most = Math.max(1, Math.floor((R.w - 12) / min)), split = (l) => { const k = Math.ceil(l.length / most) || 1, c = Math.ceil(l.length / k); return [...Array(k)].map((_, i) => l.slice(i * c, i * c + c)).filter((x) => x.length); };
+    let lines = [...split(food), ...split(shelf)]; const one = split([...food, ...shelf]); if ((land || small) && one.length < lines.length) lines = one; // single horizontal bottom dock in landscape and short screens
+    const rows = lines.length, cols = Math.max(1, ...lines.map((l) => l.length)), big = this.w > 700 && this.h > 700;
+    const w = Math.min((R.w - 16) / cols, land ? (this.h < 480 ? 80 : 92) : big ? 88 : 64);
+    const h = land ? (this.h < 480 ? 54 : 64) : small ? 52 : Math.min(big ? 88 : 64, w + 14);
+    const hs = lines.map((l) => !land && !small && l.every((s) => s.sauce) ? h + 8 : h), sum = hs.reduce((a, x) => a + x, 0); // a shelf is taller in portrait, so bottles stand out
+    let y = R.y + R.h - sum - (land ? 4 : 5); document.body.style.setProperty('--tray', `${sum + (land ? 10 : 12)}px`); this.tray = { w, lines: lines.map((l, i) => { const o = { l, y, h: hs[i] }; y += hs[i]; return o; }) };
     const [x, y0, y1, z] = FRAME[this.desc.vessel] ?? [2, 0, 2, 2], pts = [], bleed = tall && ['wok', 'pan'].includes(this.desc.vessel) ? this.w * 0.075 : -this.w * 0.05;
     for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; pts.push([Math.cos(a) * x, y1, Math.sin(a) * z], [Math.cos(a) * x * 0.7, y0, Math.sin(a) * z * 0.7]); }
     const free = tall ? { x: -bleed, w: this.w + bleed * 2 } : { x: R.x, w: R.w };
-    this.view = this.fit(pts, { ...free, y: R.y + 4, h: Math.max(60, R.h - sum - foot - 16) }); this.aim();
+    this.view = this.fit(pts, { ...free, y: R.y + (land ? 0 : 4), h: Math.max(60, R.h - sum - foot - (land ? 6 : 16)) }); this.aim();
   }
   setView(idx) { const v = CAM_VIEWS[idx] ?? CAM_VIEWS[0]; this.camView = idx % CAM_VIEWS.length; this.targetYaw = v.yaw; this.targetPitch = v.pitch; this.targetDist = v.dist; }
   nudgeYaw(delta) { this.targetYaw = clamp(this.targetYaw + delta, -1.15, 1.15); }
@@ -301,7 +304,7 @@ export class Kitchen {
     if (a.k === 'heat') { this.heat = d.heat = a.v; this.flareT = 0; }
     if (a.k === 'oil') this.pourOil();
     if (a.k === 'add') this.addBits(a.ref, true);
-    if (a.k === 'count') { d.count = (d.count || 0) + 1; this.stir(); }
+    if (a.k === 'count') { d.count = (d.count || 0) + 1; this.stir(a.mode); }
     if (a.k === 'time') { d.count = a.s; this.running = false; }
     if (a.k === 'spoon') { const s = this.spots.find((x) => x.id === a.id); if (d.kind === 'cook') this.season(s, a.id); else { if (s) s.pour = 0.75; this.addSauce(a.id); } }
     this.mark();
@@ -429,15 +432,16 @@ export class Kitchen {
   shade(live) { for (const b of this.bits) { b.list.forEach((p, i) => { if (!b.pool && !live) p.up = lightAt(this.ground().G, { x: p.tx, y: p.ty, z: p.tz }); const k = p.light * (0.45 + 0.55 * p.up); b.im.setColorAt(i, b.pool ? tint.setRGB(k * (1 + p.hue), k, k * (1 - p.hue)) : tint.setRGB(k, p.yolk ?? ease(clamp(b.heat * 1.5 - p.lag * 0.5)), p.sauce * b.soak)); }); b.im.instanceColor.needsUpdate = true; } }
   /** Every stroke works a little more of the sauce into the food, also into what went in after it. */
   absorb() { if (this.coat) for (const b of this.bits) if (!b.pool) for (const p of b.list) p.soak = Math.max(p.soak ?? p.sauce, Math.min(this.coat * (0.75 + p.lag * 0.35), (p.soak ?? p.sauce) + this.coat * (0.12 + p.lag * 0.3))); }
-  stir(forceToss = false) {
-    const d = this.desc; this.swing = 0; if (d.vessel === 'wok' && this.heat === 2) this.flareT = 0;
-    if (this.loose) return this.move(undefined, forceToss); this.absorb(); this.stain = 0.9;
-    for (const b of this.bits) { if (b.pool && d.verb !== 'flip') continue; b.hop = 0; for (const p of b.list) { p.x0 = p.tx; p.y0 = p.ty; p.z0 = p.tz; p.h = b.pool ? 0.9 : (d.verb === 'toss' ? 1.05 : d.verb === 'flip' ? 0.24 + 0.4 * Math.max(...b.S) : 0.25) * (0.6 + Math.random() * 0.6); if (!b.pool) p.wait = Math.random() * 0.2; } }
+  stir(mode) {
+    const d = this.desc, tossing = mode === true || mode === 'toss' || (mode === undefined && d.verb === 'toss' && (this.strokes + 1) % 2 === 0);
+    this.swing = 0; if (d.vessel === 'wok' && this.heat === 2 && tossing) this.flareT = 0;
+    if (this.loose) return this.move(undefined, mode); this.absorb(); this.stain = 0.9;
+    for (const b of this.bits) { if (b.pool && d.verb !== 'flip') continue; b.hop = 0; for (const p of b.list) { p.x0 = p.tx; p.y0 = p.ty; p.z0 = p.tz; p.h = b.pool ? 0.9 : (tossing ? 1.05 : d.verb === 'flip' ? 0.24 + 0.4 * Math.max(...b.S) : 0.25) * (0.6 + Math.random() * 0.6); if (!b.pool) p.wait = Math.random() * 0.2; } }
     this.layAll();
   }
   wake() { this.queue = null; this.flowing ??= { t: 0, ps: [], a: this.blade ?? 0.4, left: 0, toss: -1, n: 0, x: null, dir: 1, quiet: 0 }; }
-  /** Sets the food going: the tool sweeps round once, and when tossing every other time (or on upward swipe) the wok throws it. */
-  move(finger, forceToss = false) {
+  /** Sets the food going: mode 'stir' sweeps the spatula smoothly; 'toss' flicks the wok and launches ingredients airborne. */
+  move(finger, mode) {
     const v = this.vessel; this.wake(); const f = this.flowing; f.quiet = 0;
     for (const b of this.bits) { if (b.pool || b.t < 1) continue; if (b.sheet) this.tearEgg(b); }
     if (finger !== undefined) { f.finger = finger; f.held = 0.12; return; }
@@ -450,7 +454,8 @@ export class Kitchen {
     for (const o of this.shells.splice(0)) this.tween(0.5, (u) => { o.position.y += 0.02; o.scale.setScalar(1 - u * 0.99); if (u === 1) o.removeFromParent(); });
     if (sauce) sauce.shrink = Math.max(0, (sauce.shrink ?? 1) - 0.3);
     for (const b of this.bits) if (b.id === 'egg' && !b.pool) for (const p of b.list) p.size = Math.max(0.5 + p.lag * 0.25, p.size * 0.84);
-    if (this.desc.verb === 'toss' && (forceToss || this.strokes % 2 === 0)) { f.toss = 0; f.left = 0; } else if (!(f.held > 0)) f.left = Math.min(f.left + 5.6, 9);
+    const tossing = this.desc.verb === 'toss' && (mode === true || mode === 'toss' || (mode === undefined && this.strokes % 2 === 0));
+    if (tossing) { f.toss = 0; f.left = 0; } else if (!(f.held > 0)) f.left = Math.min(f.left + 5.6, 9);
   }
   /** One frame of moving food. */
   moving(dt) {
