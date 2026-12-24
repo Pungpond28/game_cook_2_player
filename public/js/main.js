@@ -58,6 +58,7 @@ function onView(v) {
     if (JSON.stringify(w) !== JSON.stringify(S.work)) { S.work = w; station.key = null; S.timing = 0; }
     for (const u of still) net.send({ t: 'act', n: v.n, ...u });
   } else if (v.phase === 'result') { S.task = v.task; S.work = v.work; } else S.task = S.work = null;
+  if (fresh) S.admire = false;
   if (fresh && old) {
     station.key = null;
     if (v.phase === 'intro') sfx.begin();
@@ -148,9 +149,9 @@ function stationDesc() {
   const v = S.v, item = (id) => ({ id, item: id, label: itemName(id) });
   if (!v || v.phase === 'lobby') { const id = v?.settings.dish ?? READY[S.demo % READY.length]; return ['dish' + id, () => dishDesc(id)]; }
   if (v.phase === 'intro' || v.phase === 'memo') return ['dish' + v.dish, () => dishDesc(v.dish)];
-  if (v.phase === 'result') return [`result${v.n}`, () => dishDesc(v.dish, allPicks(), allPicks().garnish, { soy: soyOf(S.work) })];
+  if (v.phase === 'result') return [`result${v.n}`, () => ({ ...dishDesc(v.dish, allPicks(), allPicks().garnish, { soy: soyOf(S.work) }), still: true })];
   const s = step(), w = mine(), k = `${v.n}/${S.work.at}`;
-  if (!s) return [k, () => dishDesc(v.dish, allPicks(), allPicks().garnish, { soy: soyOf(S.work) })];
+  if (!s) return [k, () => ({ ...dishDesc(v.dish, allPicks(), allPicks().garnish, { soy: soyOf(S.work) }), still: true })];
   if (s.kind === 'pick') {
     if (!s.slots.some((x) => x.key === S.slot)) S.slot = (s.slots.find((x) => !S.work.picks[x.key]) ?? s.slots[0])?.key;
     const slot = s.slots.find((x) => x.key === S.slot);
@@ -305,8 +306,10 @@ function result() {
   return `<div class="res-head"><div class="score">${stars(r.stars)}<div class="score-main"><strong>${r.total}</strong><div><h2>${dishById(S.v.dish).name}</h2><p>${['ไหม้ไปหน่อย ลองใหม่อีกจาน', 'พอกินได้ คราวหน้าคุยกันอีกนิด', 'อร่อย เกือบเป๊ะแล้ว', 'เป๊ะทุกคำ รู้ใจกันสุดๆ'][r.stars]}</p></div></div></div>
     <div class="parts">${part('ตรงสูตร', r.parts.accuracy, 75)}${part('ฝีมือ', r.parts.skill, 15)}${part('เวลา', r.parts.time, 10)}${r.parts.peeks ? part('แอบดู', r.parts.peeks) : ''}</div></div>
     <div class="res-scroll"><ul class="lines">${lines}</ul>${all > 1 ? `<p class="avg">${S.v.solo ? 'ทำมาแล้ว' : 'ทำด้วยกันมา'} ${all} จาน เฉลี่ย ${avg} คะแนน</p>` : ''}</div>
-    <div class="foot row">${btn('lobby', 'เลือกเมนู', 'ghost')}${btn('start', 'จานต่อไป' + (S.v.solo ? '<small>สุ่มเมนูให้</small>' : '<small>สลับหน้าที่กัน</small>'), '', S.v.players.every((p) => p?.online) ? '' : 'disabled')}</div>`;
+    <div class="foot row">${btn('lobby', 'เลือกเมนู', 'ghost')}${btn('admire', 'ถัดไป')}</div>`;
 }
+/** After the score: only the dish, and one button. If the other player has gone it leads to the menu, so nobody gets stuck here. */
+function dish() { return btn(S.v.players.every((p) => p?.online) ? 'start' : 'lobby', 'ไปต่อ', 'big'); }
 
 // ---- Drawing the page ----
 const last = new Map(), pics = [];
@@ -332,12 +335,12 @@ function fitCard() { // a long recipe on a short screen shrinks a little, so not
 document.fonts?.ready.then(fitCard); document.fonts?.addEventListener?.('loadingdone', fitCard); // Thai fonts arrive in pieces, after the card is first drawn
 function render() {
   const v = S.v, reading = !!v?.recipe;
-  const screen = !v ? 'home' : reading ? 'card' : v.phase === 'cook' ? (isHolder() ? 'watch' : 'cook') : v.phase;
+  const screen = !v ? 'home' : reading ? 'card' : v.phase === 'cook' ? (isHolder() ? 'watch' : 'cook') : v.phase === 'result' && S.admire ? 'dish' : v.phase;
   document.body.dataset.screen = screen;
   document.body.dataset.step = v?.phase === 'cook' && S.work && step() ? step().kind : '';
   if (!['cook', 'watch'].includes(screen) || step()?.kind !== 'cook') document.body.classList.remove('close');
   if (!v || v.phase !== 'cook' || S.work) station();
-  html($('panel'), { home, lobby, intro, card, memo: () => `<div class="hello"><small>เตรียมตัว</small><h1>${dishById(v.dish).name}</h1><p>${who(1 - v.seat)} กำลังจำสูตรอยู่<br>ห้ามแอบดูจอเขานะ</p></div>`, watch: watching, cook: cooking, result }[screen]());
+  html($('panel'), { home, lobby, intro, card, memo: () => `<div class="hello"><small>เตรียมตัว</small><h1>${dishById(v.dish).name}</h1><p>${who(1 - v.seat)} กำลังจำสูตรอยู่<br>ห้ามแอบดูจอเขานะ</p></div>`, watch: watching, cook: cooking, result, dish }[screen]());
   fitCard();
   html($('where'), !v ? '' : v.phase === 'cook' && S.work ? `<b>${dishById(v.dish).name}</b><span class="dots">${S.task.steps.map((_, i) => `<i class="${i < S.work.at ? 'did' : i === S.work.at ? 'now' : ''}"></i>`).join('')}</span>` : v.phase === 'lobby' ? '<b>ครัวสองใจ</b>' : v.solo ? '<b>เล่นคนเดียว</b>' : `<b>ห้อง ${v.code}</b>`);
   const views = $('views');
@@ -387,6 +390,7 @@ const DO = {
   'cam-l'() { if (document.body.dataset.screen === 'result') kitchen.spinPlate(-0.55); else kitchen.nudgeYaw(-0.34); },
   'cam-r'() { if (document.body.dataset.screen === 'result') kitchen.spinPlate(0.55); else kitchen.nudgeYaw(0.34); },
   'cam-next'() { kitchen.setView((kitchen.camView + 1) % CAM_VIEWS.length); const el = $('cam-name'); if (el) el.textContent = CAM_VIEWS[kitchen.camView].name; },
+  admire() { S.admire = true; render(); },
   sound() { S.sound = !S.sound; keep('cook-sound', S.sound ? '1' : '0'); setSound(S.sound); render(); },
   leave() {
     if (playing() && !S.v.paused) ask('เลิกทำจานนี้แล้วกลับไปเลือกเมนูไหม', 'ทำต่อ', 'เลิกจานนี้', () => net.send({ t: 'lobby', n: S.v.n }));
@@ -420,7 +424,7 @@ let swipe = null;
 document.addEventListener('pointermove', (e) => {
   if (!swipe || e.pointerId !== swipe.id) return;
   const screen = document.body.dataset.screen;
-  if (['result', 'lobby', 'home'].includes(screen) || (screen === 'cook' && step()?.kind === 'plate')) {
+  if (['result', 'dish', 'lobby', 'home'].includes(screen) || (screen === 'cook' && step()?.kind === 'plate')) {
     const dx = e.clientX - swipe.lx; swipe.lx = e.clientX;
     if (Math.abs(dx) > 0.5) { swipe.went += Math.abs(dx) * 0.05; kitchen.spinPlate(dx * 0.012); }
     return;

@@ -23,9 +23,10 @@ await p.evaluate(async () => {
     const floor = (x, z) => { if (W) return Math.abs(x) > W[0] || Math.abs(z) > W[1] ? 99 : W[2]; const q = Math.hypot(x, z - cz) / 0.026, i = Math.floor(q); if (q * 0.026 > rimR) return 99; return prof[i] + (prof[Math.min(N - 1, i + 1)] - prof[i]) * (q - i); };
     const pieces = [], cell = new Map(), C = 0.09, key = (x, z) => Math.round(x / C) * 1000 + Math.round(z / C), m = new T.Matrix4(), w = new T.Vector3();
     for (const b of K.bits) { if (b.pool) continue; const P = b.im.geometry.attributes.position, st = Math.max(1, Math.floor(P.count / 260)); for (let i = 0; i < b.im.count; i++) { b.im.getMatrixAt(i, m); m.premultiply(b.im.matrixWorld).premultiply(inv); if (Math.abs(m.elements[0]) + Math.abs(m.elements[1]) + Math.abs(m.elements[2]) < 1e-4) continue; const pts = []; for (let k = 0; k < P.count; k += st) { w.fromBufferAttribute(P, k).applyMatrix4(m); pts.push([w.x, w.y, w.z]); } const id = pieces.push({ pts, who: b.id }) - 1; for (const q of pts) { const c = key(q[0], q[2]); (cell.get(c) ?? cell.set(c, []).get(c)).push(q[1], id, q[0], q[2]); } } }
-    const res = { n: pieces.length, out: 0, over: 0, air: 0, maxOut: 0, maxOver: 0, maxAir: 0, frames: 0 }, water = v.liquid ? 0.98 : null;
+    const res = { n: pieces.length, out: 0, over: 0, air: 0, maxOut: 0, maxOver: 0, maxAir: 0, lost: 0 }, water = v.liquid ? 0.98 : null;
     pieces.forEach(({ pts, who }, id) => {
       let deep = 0, high = 0, gap = 9; for (const [x, y, z] of pts) { const f = floor(x, z); deep = Math.max(deep, f === 99 ? (y < rim + 0.02 ? 1 : 0.5) : f - y); const e = Math.hypot(x, z - cz); high = Math.max(high, y - rim - Math.max(0, 0.45 * (1 - e / rimR))); gap = Math.min(gap, f === 99 ? 9 : y - f); if (water !== null) gap = Math.min(gap, y - water); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const near = cell.get(key(x, z) + i * 1000 + j) ?? []; for (let n = 0; n < near.length; n += 4) if (near[n + 1] !== id) gap = Math.min(gap, Math.hypot(x - near[n + 2], y - near[n], z - near[n + 3]) - 0.04); } }
+      if (pts.some((q) => !q.every(Number.isFinite))) { res.lost++; return; } /* no position at all: the comparisons below would all say fine */
       if (deep > 0.05) res.out++; if (high > 0.03) res.over++; if (gap > 0.05) { res.air++; (res.who ??= []).push(`${who} ${gap.toFixed(2)} @${pts[0].map((x) => x.toFixed(1))}`); } res.maxOut = Math.max(res.maxOut, deep); res.maxOver = Math.max(res.maxOver, high); res.maxAir = Math.max(res.maxAir, gap === 9 ? 0 : gap);
     });
     return res;
@@ -40,12 +41,12 @@ for (const d of DISHES.filter((x) => !only || only.split(',').includes(x.id))) {
       cook.S.status = 'open'; cook.net.on.message({ t: 'view', v: x }); const K = cook.kitchen; await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame); await cook.ready?.(); if (K.desc?.kind !== 'cook') return null;
       K.show({ ...K.desc, added: refs }); K.spots.forEach((s) => s.el.remove()); K.spots = []; K.stale = true; K.layout({ x: 0, y: 0, w: K.w, h: K.h }); step(1.2); const a = measure(); K.play({ k: 'count' }); step(0.35); const swing = 1; step(1.2); return { vessel: K.desc.vessel, verb: K.desc.verb, a, b: measure() };
     }, [vw, refs]); if (!res) return;
-    for (const k of ['a', 'b']) { const q = res[k], s = (sum[res.vessel] ??= { n: 0, out: 0, over: 0, air: 0, maxOut: 0, maxOver: 0, maxAir: 0 }); for (const f in s) s[f] = f.startsWith('max') ? Math.max(s[f], q[f]) : s[f] + q[f]; if (q.out + q.over + q.air) { worst++; console.log('  ', d.id, at, k, res.vessel, (q.who ?? []).slice(0, 4).join(' | ')); } }
+    for (const k of ['a', 'b']) { const q = res[k], s = (sum[res.vessel] ??= { n: 0, out: 0, over: 0, air: 0, maxOut: 0, maxOver: 0, maxAir: 0, lost: 0 }); for (const f in s) s[f] = f.startsWith('max') ? Math.max(s[f], q[f]) : s[f] + q[f]; if (q.out + q.over + q.air + q.lost) { worst++; console.log('  ', d.id, at, k, res.vessel, (q.who ?? []).slice(0, 4).join(' | ')); } }
     if (process.env.V) console.log(d.id, at, res.vessel, res.verb, JSON.stringify(res.b)); if (out) await p.screenshot({ path: `${out}/${d.id}-${at}.png` });
   };
   let vw = null;
   for (const act of acts) { const at = r.round.work.at; if (at !== last) { if (vw) await show(last, vw, adds); vw = structuredClone(view(r, me, 60000)); last = at; adds = []; } if (act.k === 'add') adds.push(act.ref); handle(r, me, { t: 'act', n: r.n, seq: ++seq, a: act }, 60000); }
   await show(last, vw, adds);
 }
-for (const [k, s] of Object.entries(sum)) console.log(k.padEnd(7), `pieces ${s.n}, through wall ${s.out} (${s.maxOut.toFixed(2)}), over rim ${s.over} (${s.maxOver.toFixed(2)}), in the air ${s.air} (${s.maxAir.toFixed(2)})`);
+for (const [k, s] of Object.entries(sum)) console.log(k.padEnd(7), `pieces ${s.n}, through wall ${s.out} (${s.maxOut.toFixed(2)}), over rim ${s.over} (${s.maxOver.toFixed(2)}), in the air ${s.air} (${s.maxAir.toFixed(2)}), without a position ${s.lost}`);
 if (bad.length) console.log(bad.slice(0, 5).join('\n')); console.log(worst, 'checks with a problem'); await browser.close(); process.exit(bad.length || worst ? 1 : 0);

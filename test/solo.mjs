@@ -24,6 +24,9 @@ await hide(true); await p.waitForTimeout(200); const a = await get('S.v.left'); 
 check(!(await get('S.v.paused')) && Math.abs(await get('S.v.left') - a) < 300, 'the clock did not carry on from where it was');
 for (const x of acts) { const before = await get('JSON.stringify(S.work)'); await p.evaluate((x) => cook.act(x), x); await p.waitForTimeout(60); if (x.k !== 'done' && before === await get('JSON.stringify(S.work)')) errors.push(`nothing happened: ${JSON.stringify(x)}`); if (x.k === 'done' && await get('S.v.phase') === 'cook') await hides(x.at); }
 await screen('result'); await shot('result'); console.log(dish, 'score', await get('S.v.result.total')); check(await get('S.v.result.total===94'), 'a perfect dish with one peek should be 94');
-await p.tap('[data-do=start]'); await screen('intro'); await screen('card'); await screen('cook'); await hides('second dish'); // the reading time runs out by itself
+const turn = await p.evaluate(() => cook.kitchen.plate.rotation.y); await p.waitForTimeout(1000); if (await p.evaluate(() => cook.kitchen.plate.rotation.y) !== turn) errors.push('the finished plate turns by itself');
+await p.tap('[data-do=admire]'); await screen('dish'); await p.waitForTimeout(900);
+{ const seen = await p.evaluate(() => [...document.querySelectorAll('button,#where,#clock,.score,.lines')].filter((e) => e.checkVisibility() && e.getClientRects().length && !e.closest('#spots')).map((e) => e.textContent.trim())); if (seen.join() !== 'ไปต่อ') errors.push('the dish page shows ' + seen.join()); }
+await shot('dish'); await p.tap('[data-do=start]'); await screen('intro'); await screen('card'); await screen('cook'); await hides('second dish'); // the reading time runs out by itself
 await p.tap('#leave'); await p.tap('[data-do=ask-yes]'); await screen('lobby'); await p.tap('#leave'); await screen('home'); check(await p.locator('[data-do=join]').count() === 1, 'the invitation is gone from the home page');
 check(!calls, `${calls} calls to the server`); console.log(errors.length ? errors.join('\n') : 'no errors'); await browser.close(); process.exit(errors.length ? 1 : 0);

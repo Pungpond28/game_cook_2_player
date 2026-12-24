@@ -8,7 +8,7 @@ export const fine = (b) => !b.pool && b.list.length > 150;
 const len = (x, y) => Math.sqrt(x * x + y * y);
 /** A grain falls on whatever lies there already. */
 export function sprinkle(G, room, b, p, at) {
-  const a = Math.random() * TAU, d = Math.random() ** 0.68 * room.r * 0.95, x = at ? at.x : room.x + Math.cos(a) * d * (room.wide ?? 1), z = at ? at.z : room.z + Math.sin(a) * d, low = Math.max(heightAt(G, x, z), topAt(G, x, z)) + b.rad * 0.35;
+  const a = Math.random() * TAU, d = Math.random() ** (room.heap ? 0.6 : 0.68) * room.r * (room.heap ? 0.66 : 0.95), x = at ? at.x : room.x + Math.cos(a) * d * (room.wide ?? 1), z = at ? at.z : room.z + Math.sin(a) * d, low = Math.max(heightAt(G, x, z), topAt(G, x, z)) + b.rad * 0.35;
   p.tx = x; p.tz = z; p.ty = at ? Math.min(at.y, low) : low; raise(G, x, z, p.ty + b.rad * 0.12); p.big = p.size;
   if (!at) p.q = new THREE.Quaternion().setFromAxisAngle(UP, Math.random() * TAU).premultiply(lean.setFromAxisAngle(ax.set(Math.cos(a), 0, Math.sin(a)), (Math.random() - 0.5) * 1.1));
 }
@@ -20,18 +20,18 @@ export function gather(b, G) {
     if (map.size <= MOST) break;
   }
   const mean = b.list.length / map.size; b.clumps = [...map.values()];
-  for (const c of b.clumps) { const r = size * 0.5 * Math.min(1.15, Math.max(0.55, Math.cbrt(c.n / mean))), x = c.x / c.n, z = c.z / c.n; Object.assign(c, { x, z, y: Math.max(c.y / c.n, heightAt(G, x, z) + r * 0.9), r, vx: 0, vy: 0, vz: 0, wx: 0, wz: 0, reach: 0, q: new THREE.Quaternion(), b, fly: 0, s: Math.random(), lag: Math.random(), roll: 0.55, up: 1, open: 1 }); }
+  for (const c of b.clumps) { const r = size * 0.5 * Math.min(1.15, Math.max(0.55, Math.cbrt(c.n / mean))), x = c.x / c.n, z = c.z / c.n; Object.assign(c, { x, z, y: Math.max(c.y / c.n, heightAt(G, x, z) + r * 0.9), r, vx: 0, vy: 0, vz: 0, wx: 0, wz: 0, reach: 0, q: new THREE.Quaternion(), b, fly: 0, s: Math.random(), lag: Math.random(), roll: 0.55, up: 1, open: 1, sink: 0 }); }
   for (const p of b.list) { p.ax = p.x - p.c.x; p.ay = p.y - p.c.y; p.az = p.z - p.c.z; p.q0 = p.q.clone(); }
   return b.clumps;
 }
 /** The grains go after their clumps, each a little later than the next. */
 export function carry(b, G, room, dt) {
-  const cs = b.clumps, swap = dt * 6, low = b.rad * 0.3; for (const c of cs) c.open += ((c.fly > 0 ? 2.3 : 1.3) - c.open) * Math.min(1, dt * 9);
+  const cs = b.clumps, swap = dt * 6, low = b.rad * 0.3; for (const c of cs) { const up = c.fly > 0 && c.vy > 0, e = Math.min(1, dt * 9); c.open += ((up ? 1.5 : 1) - c.open) * e; c.sink += ((c.fly > 0 ? 0 : c.r * 0.8) - c.sink) * e; } // a clump rolls on its round edge, its grains lie on the metal
   for (const p of b.list) {
-    let c = p.c; if (Math.random() < swap) { const d = cs[Math.floor(Math.random() * cs.length)], dx = p.x - d.x, dy = p.y - d.y, dz = p.z - d.z; if (d !== c && dx * dx + dy * dy + dz * dz < 0.08) { q.copy(d.q).invert(); v.set(dx, dy, dz).applyQuaternion(q); p.ax = v.x; p.ay = v.y; p.az = v.z; p.q0.copy(p.q).premultiply(q); p.c = c = d; } }
-    v.set(p.ax, p.ay, p.az).applyQuaternion(c.q).multiplyScalar(c.open); const k = 1 - Math.exp(-dt * (14 + p.lag * 30)); p.x += (c.x + v.x - p.x) * k; p.y += (c.y + v.y - p.y) * k; p.z += (c.z + v.z - p.z) * k;
+    let c = p.c; if (Math.random() < swap) { const d = cs[Math.floor(Math.random() * cs.length)], dx = p.x - d.x, dy = p.y + d.sink - d.y, dz = p.z - d.z; if (d !== c && dx * dx + dy * dy + dz * dz < 0.08) { q.copy(d.q).invert(); v.set(dx, dy, dz).applyQuaternion(q).divideScalar(d.open); p.ax = v.x; p.ay = v.y; p.az = v.z; p.q0.copy(p.q).premultiply(q); p.c = c = d; } }
+    v.set(p.ax, p.ay, p.az).applyQuaternion(c.q).multiplyScalar(c.open); const k = 1 - Math.exp(-dt * (14 + p.lag * 30)); p.x += (c.x + v.x - p.x) * k; p.y += (c.y - c.sink + v.y - p.y) * k; p.z += (c.z + v.z - p.z) * k;
     const w = room.wide ?? 1, X = (p.x - room.x) / w, Z = p.z - room.z, d = len(X, Z); if (d > room.edge) { p.x = room.x + X / d * room.edge * w; p.z = room.z + Z / d * room.edge; }
-    const y = heightAt(G, p.x, p.z) + low; if (p.y < y) p.y = y; p.q.multiplyQuaternions(c.q, p.q0); p.up = c.up * (0.86 + 0.14 * Math.min(1, Math.max(-1, (p.y - c.y) / c.r)));
+    const y = heightAt(G, p.x, p.z) + low; if (p.y < y) p.y = y; p.q.multiplyQuaternions(c.q, p.q0); p.up = c.up * (0.86 + 0.14 * Math.min(1, Math.max(-1, (p.y + c.sink - c.y) / c.r)));
   }
 }
 /** Writes the grains straight into the buffer of the mesh. */

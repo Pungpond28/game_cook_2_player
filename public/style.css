@@ -131,7 +131,7 @@ dialog{margin:auto;color:inherit}dialog:not([open]){display:none}dialog::backdro
 .shelfbar{position:absolute;border-radius:18px;background:#120a07b3;box-shadow:inset 0 0 0 1px #ffffff1f,0 6px 20px #0007;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 .tray,.spot.shelf{background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;border-radius:12px}
 .tray b,.spot.shelf b{font-size:10.5px;line-height:1.1;font-weight:500}
-.tray.on{box-shadow:inset 0 0 0 1.5px var(--amber);background:#ffc65c1f}.tray.used{box-shadow:none;background:none}
+.tray.on{box-shadow:inset 0 0 0 1.5px var(--amber);background:#ffc65c1f}.tray.on b,.spot.shelf.on b{background:none;color:var(--amber)}.tray.used{box-shadow:none;background:none}
 .tray i{min-width:17px;height:17px;line-height:17px;font-size:10.5px;padding:0 4px;top:0;right:0;background:var(--amber);color:var(--ink)}
 :is([data-screen=cook],[data-screen=watch]) #top{min-height:36px;gap:6px}
 :is([data-screen=cook],[data-screen=watch]) .round{width:36px;height:36px}
@@ -270,3 +270,10 @@ dialog{margin:auto;color:inherit}dialog:not([open]){display:none}dialog::backdro
 }
 
 
+
+/* The finished dish on its own: no bars, one button */
+[data-screen=dish] #frame{grid-template:minmax(0,1fr) auto/minmax(0,1fr)}
+[data-screen=dish] #top{display:none}
+[data-screen=dish] #stage{grid-area:1/1}
+[data-screen=dish] #panel{grid-area:2/1;justify-self:center;align-self:end;width:min(100%,340px);max-height:none;padding:0;background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+[data-screen=dish] #panel .btn{width:100%}

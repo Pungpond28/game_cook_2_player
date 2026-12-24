@@ -60,6 +60,10 @@ for (const act of acts) {
 }
 await screen(C, 'result'); await C.waitForTimeout(1200); await shot(C, 'result'); await shot(H, 'result');
 console.log('score', JSON.stringify(await S(C, '({t:S.v.result.total,p:S.v.result.parts})')));
+const turn = await C.evaluate(() => cook.kitchen.plate.rotation.y); await C.waitForTimeout(1000); if (await C.evaluate(() => cook.kitchen.plate.rotation.y) !== turn) errors.push('the finished plate turns by itself');
+await C.tap('[data-do=admire]'); await screen(C, 'dish'); await C.waitForTimeout(900);
+{ const seen = await C.evaluate(() => [...document.querySelectorAll('button,#where,#clock,.score,.lines')].filter((e) => e.checkVisibility() && e.getClientRects().length && !e.closest('#spots')).map((e) => e.textContent.trim())); if (seen.join() !== 'ไปต่อ') errors.push('the dish page shows ' + seen.join()); }
+await shot(C, 'dish'); if (await H.evaluate(() => document.body.dataset.screen) !== 'result') errors.push('the other player was moved on');
 await C.tap('[data-do=start]'); await screen(C, 'intro'); await screen(H, 'intro');
 console.log('holder after swap is', await S(C, 'S.v.holder===S.v.seat') ? 'the old cook' : 'WRONG');
 console.log(errors.length ? errors.join('\n') : 'no errors'); await browser.close(); process.exit(errors.length ? 1 : 0);

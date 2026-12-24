@@ -564,15 +564,15 @@ function drape(o, R, h, x, z, y0) {
     e.setAttribute('position', new THREE.BufferAttribute(p, 3)); e.setAttribute('normal', new THREE.BufferAttribute(q, 3)); e.computeBoundingSphere(); e.computeBoundingBox(); const w = mesh(e, m.material, 0, 0, 0, g); w.castShadow = w.receiveShadow = true;
   }); g.position.set(x, y0, z); return g;
 }
-// A lime is served cut: two halves, one leaning on the plate with its face showing.
+// A lime is served cut: two halves lying on their skin, so that the skin is seen to touch the plate.
 function halves(id) {
   const g = new THREE.Group(), [, , a, b] = ITEMS[id], R = 0.62;
-  for (const [x, z, tilt, turnY] of [[-0.38, 0.08, 0.42, 0.45], [0.4, -0.06, 0.85, -0.35]]) {
+  for (const [x, z, tilt, turnY] of [[-0.5, 0.55, 0.1, 0.45], [0.3, -0.45, 0.2, -0.5]]) {
     const h = new THREE.Group(), q = new THREE.Group(); q.add(h); q.position.set(x, R, z); q.rotation.y = turnY; h.rotation.x = tilt; g.add(q);
     mesh(geo('limehalf', () => new THREE.SphereGeometry(1, 32, 14, 0, TAU, Math.PI / 2, Math.PI / 2)), mat(a, { roughness: 0.35, tex: 'skin' }), 0, 0, 0, h).scale.set(R, R * 1.05, R);
     const face = mesh(geo('halfface', () => flat(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2))), crossMat(id, a, b, "#eef5cf"), 0, 0.004, 0, h); face.scale.setScalar(R);
   }
-  const low = new THREE.Box3().setFromObject(g).min.y;
+  const low = new THREE.Box3().setFromObject(g, true).min.y + 0.1; // the round skin gives a little where it rests
   for (const c of g.children) c.position.y -= low;
   return g;
 }
@@ -658,6 +658,7 @@ export function makePlate(look, foods, garnish, extra = {}) {
   if (brothy); else if (SPRINKLE[garnish]) { const [x, z, R] = { side: [0.62, 0.2, 0.6], dessert: [-0.55, -0.2, 0.5], steak: [-0.35, 0.05, 0.6], burger: [0, 0, 0.5], skewer: [0, -0.2, 0.9] }[kind] ?? [0, 0, 0.85]; heap(g, garnish, SPRINKLE[garnish], R, 0.2, 1.7, 'g', 1, { at: [x, z], over: true }).name = 'garnish'; }
   else if (garnish && kind !== 'taco' && garnish !== 'lime' && !isStaple(garnish) && ITEMS[garnish][1] !== 'fried') { const [x, z] = kind === 'skewer' ? [1.22, 0.72] : ['burger', 'steak', 'sushi'].includes(kind) ? [gx - 0.05, gz] : kind === 'omelette' ? [0.95, 0.95] : [1.02, 0.78]; heap(g, garnish, 0.45, 0.3, 0.14, 0.24, 'g', 0.9, { at: [x, z], over: true }).name = 'garnish'; } // cut, and laid beside the food
   else if (garnish === 'fried_egg' && kind === 'rice' && color !== '#fbf8ef') { const t = makeItem(garnish); t.scale.setScalar(0.66); const w = drape(t, 0.86, 0.64, -0.06, -0.14, 0.09); w.name = 'garnish'; g.add(w); }
-  else if (garnish) { const t = garnish === 'lime' ? halves('lime') : ['sticky_rice', 'rice'].includes(garnish) ? dome(new THREE.Group(), garnish, 0.95, 0.72, RICE[garnish], 0, 0, [], 0) : makeItem(garnish); const side = ['noodle', 'salad', 'somtam', 'pakbung', 'rice', 'side'].includes(kind) && ITEMS[garnish][1] !== 'fried'; if (side) { gx = kind === 'somtam' ? 0.98 : kind === 'rice' && garnish === 'lime' ? 0.96 : 1.06; gz = kind === 'somtam' ? 0.55 : kind === 'rice' && garnish === 'lime' ? 0.44 : 0.58; top = 0.26; } t.scale.setScalar(ITEMS[garnish][1] === 'fried' ? 0.95 : garnish === 'lime' ? 0.4 : side ? (kind === 'somtam' ? 0.42 : 0.5) : 0.56); t.position.set(gx, kind === 'taco' ? top : restOn(groundOf(g), t, gx, gz), gz); t.name = 'garnish'; g.add(t); }
+  else if (garnish) { const t = garnish === 'lime' ? halves('lime') : ['sticky_rice', 'rice'].includes(garnish) ? dome(new THREE.Group(), garnish, 0.95, 0.72, RICE[garnish], 0, 0, [], 0) : makeItem(garnish); const side = ['noodle', 'salad', 'somtam', 'pakbung', 'rice', 'side'].includes(kind) && ITEMS[garnish][1] !== 'fried'; if (side) { gx = kind === 'somtam' ? 0.98 : kind === 'rice' && garnish === 'lime' ? 0.96 : 1.06; gz = kind === 'somtam' ? 0.55 : kind === 'rice' && garnish === 'lime' ? 0.44 : 0.58; top = 0.26; } t.scale.setScalar(ITEMS[garnish][1] === 'fried' ? 0.95 : garnish === 'lime' ? 0.4 : side ? (kind === 'somtam' ? 0.42 : 0.5) : 0.56); if (garnish === 'lime' && kind !== 'taco') { for (const h of [...t.children]) { const x = gx + h.position.x * 0.4, z = gz + h.position.z * 0.4, o = new THREE.Group(); h.position.set(0, h.position.y, 0); o.add(h); o.scale.setScalar(0.4); o.position.set(x, restOn(groundOf(g), o, x, z) + new THREE.Box3().setFromObject(o).min.y, z); t.add(o); } t.scale.setScalar(1); } // each half finds its own rest: one on the rim must not lift the other
+    else t.position.set(gx, kind === 'taco' ? top : restOn(groundOf(g), t, gx, gz), gz); t.name = 'garnish'; g.add(t); }
   return g;
 }

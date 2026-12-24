@@ -48,7 +48,7 @@ function step(G, room, ps, tool, h) {
   }
 }
 /** Moves everything on by `dt` seconds. */
-export function flow(G, room, ps, tool, dt) { const n = dt > 0.02 ? 3 : 2, h = Math.min(dt, 0.04) / n; for (let i = 0; i < n; i++) { if (tool) { tool.x += tool.vx * h; tool.z += tool.vz * h; } step(G, room, ps, tool, h); } }
+export function flow(G, room, ps, tool, dt) { if (!(dt > 0)) return; /* two frames in the same instant: speed is distance / time */ const n = dt > 0.02 ? 3 : 2, h = Math.min(dt, 0.04) / n; for (let i = 0; i < n; i++) { if (tool) { tool.x += tool.vx * h; tool.z += tool.vz * h; } step(G, room, ps, tool, h); } }
 /** The top of the heap at every place, to darken what lies below. */
 const tops = new Float32Array(40 * 40), spot = (x, z) => { const i = Math.floor((x + 2.4) / 0.12), k = Math.floor((z + 2.4) / 0.12); return i < 0 || k < 0 || i > 39 || k > 39 ? 0 : k * 40 + i; };
 export function lights(ps) { tops.fill(-9); for (const p of ps) { const k = spot(p.x, p.z); tops[k] = Math.max(tops[k], p.y); } for (const p of ps) { const d = tops[spot(p.x, p.z)] - p.y - 0.05; p.up = d > 0 ? Math.exp(-d * 5) : 1; } }

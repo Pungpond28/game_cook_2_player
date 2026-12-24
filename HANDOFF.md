@@ -8,7 +8,7 @@
 |---|---|
 | บนเว็บจริง | รอบ 7 = `feat/wok-hei-v2` commit `b5eb3aa` (Cloudflare version `51e132db`) เปิดเล่น 2 เมนู: ส้มตำ ข้าวผัดไข่ · ตัวก่อนหน้า = รอบ 6 tag `live-round6` (`017fbde8`) |
 | branch `backup/v1-original` | สำเนาปลอดภัยก่อนแก้ (tag `v1-original` ที่ commit `5c7865e`, `main` ไม่ถูกแตะ) |
-| branch `feat/wok-hei-v2` | รอบ 7 + อัปเกรดฟีล Wok Hei **ทำครบและตรวจบนเบราว์เซอร์แล้ว ยังไม่ขึ้นเว็บ** |
+| branch `feat/wok-hei-v2` | ใหม่กว่าเว็บจริง: แตะไข่ในถาด 1 ครั้ง = 1 ฟอง (ตัดปุ่มกดค้าง) และข้าวเกาะเป็นกองติดกระทะ **ยังไม่ขึ้นเว็บ รอเจ้าของอนุญาต** |
 | เทสต์กติกา | ผ่าน 44/44 |
 | ยังไม่ได้ตรวจในรอบ 7 | เครื่องจริง (มือถือ/iPad) |
 
@@ -87,6 +87,7 @@ npx wrangler dev --port 8160
 node --test test/rules.test.mjs test/room.test.mjs
 node test/play.mjs out somtam          # เล่นสองจอ (LIMIT=170000 WAIT=20000)
 node test/station.mjs out somtam       # ภาพทุกขั้นของขั้นทำอาหาร
+node test/grains.mjs out khao_pad      # วัดว่าข้าวลอยเหนือกระทะไหมตอนคนและสะบัด
 npx wrangler deploy                    # ขึ้นเว็บจริง ต้องล็อกอิน Cloudflare
 ```
 
