@@ -181,7 +181,7 @@ test('som tam is made in the real order', () => {
 
 /** The order in the pan, the bottles, the choices: written out once more, so that a slip in dishes.js is noticed. */
 const REAL = {
-  khao_pad: { order: [['garlic', '@meat', 'egg', 'rice', 'sauce_mix', 'spring_onion']], bottles: ['soy', 'sugar', 'pepper'], never: ['palm', 'pla_ra', 'coconut', 'ketchup', 'chili_sauce', 'sesame_oil'], meat: ['shrimp', 'pork', 'chicken', 'ham', 'chinese_sausage'] },
+  khao_pad: { order: [['garlic', '@meat', 'egg', 'rice', 'sauce_mix', '@veg']], bottles: ['soy', 'sugar', 'pepper'], never: ['palm', 'pla_ra', 'coconut', 'ketchup', 'chili_sauce', 'sesame_oil'], meat: ['shrimp', 'pork', 'chicken', 'ham', 'chinese_sausage'] },
 };
 for (const [id, real] of Object.entries(REAL)) test(`${id} is made in the real order`, () => {
   const d = DISHES.find((x) => x.id === id), cooks = steps(d, 'cook');
@@ -190,6 +190,44 @@ for (const [id, real] of Object.entries(REAL)) test(`${id} is made in the real o
   assert.deepEqual(d.slots.meat.slice(1), real.meat);
   for (const x of real.never) assert.ok(!d.decoys.includes(x), x);
   for (const x of d.look[2] ?? []) assert.ok(!d.steps.at(-1).includes(x), `${x} is on the plate anyway`);
+});
+
+test('free-chop removes piece-count memorization and scales wok piece sizes', () => {
+  const { task, answer } = makeRound('khao_pad', 2, rng(11));
+  assert.ok(!answer.facts.some((f) => f.key.endsWith(':pieces')));
+  const wCoarse = newWork(task), wFine = newWork(task);
+  for (const a of perfect(task, answer)) {
+    if (a.k === 'cut') { apply(task, wCoarse, { k: 'cut', at: 0.5 }); apply(task, wFine, a); }
+    else { apply(task, wCoarse, a); apply(task, wFine, a); }
+  }
+  const sCoarse = score(task, answer, wCoarse, { left: COOK_MS / 2 }), sFine = score(task, answer, wFine, { left: COOK_MS / 2 });
+  assert.equal(sCoarse.parts.accuracy, sFine.parts.accuracy);
+  assert.ok(sFine.parts.skill > sCoarse.parts.skill);
+});
+
+test('wrong veg pick costs accuracy and flows into chop/cook; shrimp uses 3-step prep', () => {
+  let picked;
+  for (let seed = 1; seed <= 50; seed++) {
+    const r = makeRound('khao_pad', 2, rng(seed));
+    if (r.answer['slot:meat'] === 'shrimp') { picked = r; break; }
+  }
+  assert.ok(picked, 'found a khao_pad round with shrimp');
+  const { task, answer } = picked, w = newWork(task);
+  const wrongVeg = task.steps[0].slots.find((s) => s.key === 'slot:veg').opts.find((id) => id !== answer['slot:veg']);
+  assert.ok(apply(task, w, { k: 'pick', slot: 'slot:meat', id: 'shrimp' }));
+  assert.ok(apply(task, w, { k: 'pick', slot: 'slot:veg', id: wrongVeg }));
+  assert.ok(apply(task, w, { k: 'done', at: 0 }));
+  // On shrimp prep step: knife cut is rejected, out-of-order prep is rejected, head -> peel -> vein works
+  assert.equal(apply(task, w, { k: 'cut', at: 0.5 }), false);
+  assert.equal(apply(task, w, { k: 'prep', step: 'peel' }), false);
+  assert.ok(apply(task, w, { k: 'prep', step: 'head' }));
+  assert.ok(ready(task, w)); // can continue early, but gets teased in prepNotes
+  assert.ok(apply(task, w, { k: 'done', at: 1 }));
+  // Next chop steps use garlic and the wrong veg that the cook actually picked
+  assert.equal(resolve(task, w.picks, task.steps[3].item), wrongVeg);
+  const r = score(task, answer, w, { left: COOK_MS / 2 });
+  assert.deepEqual(r.prepNotes, ['ลืมแกะเปลือกกุ้ง!', 'ลืมเอาขี้กุ้งออก!']);
+  assert.ok(r.lines.find((l) => l.key === 'slot:veg').g === 0);
 });
 
 test('every round follows the real recipe', () => {

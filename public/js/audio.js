@@ -232,6 +232,17 @@ export const sfx = {
     tex(0.04, 0.48, 0.62, 190, 'bandpass', { q: 0.85, to: 620, attack: 0.035 });
     tex(0.18, 0.36, 0.28, 620, 'bandpass', { q: 0.9, to: 240, attack: 0.04 });
   },
+  // ASMR crisp shrimp shell peel & clean dorsal vein pluck
+  peel: () => {
+    const j = jit(0.12);
+    tex(0, 0.15, 0.34, 1150 * j, 'bandpass', { q: 2.2, to: 2900 * j, attack: 0.015 });
+    tex(0.03, 0.08, 0.16, 4400 * j, 'highpass', { attack: 0.008 });
+  },
+  vein: () => {
+    const j = jit(0.1);
+    tone(460 * j, 0, 0.09, { type: 'sine', vol: 0.15, to: 980 * j, attack: 0.006 });
+    tex(0.01, 0.07, 0.14, 2400 * j, 'bandpass', { q: 3, attack: 0.005 });
+  },
   done: () => [523, 659, 784].forEach((f, i) => chime(f, i * 0.075, 0.2, 0.15)),
   tick: () => chime(980, 0, 0.04, 0.06),
   begin: () => [392, 440, 587].forEach((f, i) => chime(f, i * 0.13, 0.2, 0.14)),

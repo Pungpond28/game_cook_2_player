@@ -92,9 +92,9 @@ const plate = (...opts) => ['plate', ...opts];
 export const DISHES = [
   // ---- Thai ----
   { id: 'khao_pad', mode: 'th', name: 'ข้าวผัดไข่', look: ['rice', '#ffd05c', ['cucumber']], avoid: ['dark_soy', 'palm', 'pla_ra', 'coconut', 'tamarind', 'chili_paste', 'curry_powder'], decoys: ['fish', 'oyster', 'salt'],
-    slots: { meat: ['เนื้อสัตว์', 'shrimp', 'pork', 'chicken', 'ham', 'chinese_sausage'] },
-    steps: [pick('meat'), chop('garlic'), chop('spring_onion'),
-      cook('wok', ['garlic', '@meat', 'egg', 'rice', 'sauce_mix', 'spring_onion'], 'toss', { as: 'ผัดข้าว', n: [2, 5], oil: true, eggs: [1, 3], sauces: [sauce('ปรุงรสในกระทะ', ['soy', 'sugar', 'pepper'], { ref: 'sauce_mix' })] }), plate('lime', 'coriander', 'tomato', 'fried_egg', 'chili')] },
+    slots: { meat: ['เนื้อสัตว์', 'shrimp', 'pork', 'chicken', 'ham', 'chinese_sausage'], veg: ['ผักผัดข้าว', 'spring_onion', 'onion', 'carrot', 'kale', 'baby_corn'] },
+    steps: [pick('meat', 'veg'), chop('@meat'), chop('garlic'), chop('@veg'),
+      cook('wok', ['garlic', '@meat', 'egg', 'rice', 'sauce_mix', '@veg'], 'toss', { as: 'ผัดข้าว', n: [2, 5], oil: true, eggs: [1, 3], sauces: [sauce('ปรุงรสในกระทะ', ['soy', 'sugar', 'pepper'], { ref: 'sauce_mix' })] }), plate('lime', 'coriander', 'tomato', 'fried_egg', 'chili')] },
   { id: 'krapao', mode: 'th', name: 'ผัดกะเพรา', look: ['side', '#7a3b22'],
     slots: { meat: ['เนื้อสัตว์', 'pork_mince', 'chicken_mince', 'beef_mince', 'shrimp', 'tofu', 'squid'], veg: ['ผัก', 'long_bean', 'baby_corn', 'onion', 'bell', 'carrot'] },
     steps: [pick('meat', 'veg'), cook('mortar', ['garlic', 'chili'], 'pound', { as: 'โขลกพริกกระเทียม', swap: ['garlic', 'chili'] }), chop('@veg'),

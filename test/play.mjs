@@ -1,4 +1,5 @@
 // Two phones play a whole dish through the real server. Usage: node test/play.mjs <out dir> [dish] [cook size] [holder size]
+// MEAT=shrimp or MEAT=chinese_sausage,ham goes back to the lobby and starts again until the round asks for one of them.
 import { chromium } from 'playwright-core';
 import { perfect } from './perfect.mjs';
 import { mkdirSync } from 'node:fs';
@@ -27,8 +28,14 @@ await C.goto(`${URL_}?r=${code}#debug`); await C.waitForTimeout(1500); await sho
 await C.fill('#name', 'ต้น'); await C.tap('[data-do=join]'); await screen(C, 'lobby');
 if (dish !== 'random') { await H.evaluate(([d, l]) => { cook.net.send({ t: 'set', mode: 'mix' }); cook.net.send({ t: 'set', dish: d, level: l }); }, [dish, Number(process.env.LEVEL ?? 1)]); }
 await H.waitForTimeout(3000); await shot(H, 'lobby'); await shot(C, 'lobby');
-await H.tap('[data-do=start]'); await screen(H, 'intro'); await shot(C, 'intro');
-await screen(H, 'card'); await H.waitForTimeout(900); await shot(H, 'card'); await shot(C, 'memo');
+const want = process.env.MEAT?.split(','); let rounds = 0;
+for (;;) {
+  await H.tap('[data-do=start]'); await screen(H, 'intro'); if (!rounds++) await shot(C, 'intro'); await screen(H, 'card');
+  const got = (await S(H, 'S.v.recipe')).answer; if (!want || want.includes(got['slot:meat'])) { console.log(`round ${rounds}: ${JSON.stringify(got)}`); break; }
+  if (rounds > 30) throw new Error('30 rounds and never ' + want);
+  await H.evaluate(() => cook.net.send({ t: 'lobby', n: cook.S.v.n })); await screen(H, 'lobby'); await screen(C, 'lobby');
+}
+await H.waitForTimeout(900); await shot(H, 'card'); await shot(C, 'memo');
 const { task, answer } = await S(H, 'S.v.recipe'); const acts = perfect(task, answer);
 await H.tap('[data-do=ready]'); await screen(C, 'cook');
 let at = -1, spoiled = false;
@@ -40,6 +47,7 @@ for (const act of acts) {
   if (act.k === 'done' && now >= at) { await shot(C, `${at}-${kind}-full`); if (at < 4) await shot(H, `${at}-watch`); }
   if (act.k === 'done') { if (await S(C, `S.work.at===${act.at}`)) await C.tap('[data-do=done]'); }
   else if (act.k === 'heat') await C.tap(`[data-do=heat][data-v="${act.v}"]`);
+  else if (act.k === 'prep') { await C.tap('[data-do=work]'); await C.waitForTimeout(350); await shot(C, `${at}-${act.step}`); } // a shrimp: head, shell, vein
   else if (act.k === 'count') await C.tap('[data-do=work]');
   else if (['pick', 'add', 'egg', 'spoon'].includes(act.k)) {
     if (act.k === 'pick' && kind === 'pick') { const s = await S(C, 'S.slot'); if (s !== act.slot) await C.tap(`[data-do=slot][data-v="${act.slot}"]`); await C.waitForTimeout(250); }
