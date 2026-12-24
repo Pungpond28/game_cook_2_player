@@ -35,6 +35,7 @@ let at = -1, spoiled = false;
 for (const act of acts) {
   const now = await S(C, 'S.work.at'), kind = await S(C, 'S.task.steps[S.work.at]?.kind');
   if (now !== at) { at = now; await shot(C, `${at}-${kind}`); if (at === 1) { await H.tap('[data-do=peek]'); await screen(H, 'card'); await shot(H, 'peek'); } }
+  if (kind === 'plate') await C.waitForFunction(() => !document.body.classList.contains('tipping'), null, { timeout: 8000 }); // the garnish is hidden while the food is poured
   const before = await S(C, 'JSON.stringify(S.work)');
   if (act.k === 'done' && now >= at) { await shot(C, `${at}-${kind}-full`); if (at < 4) await shot(H, `${at}-watch`); }
   if (act.k === 'done') { if (await S(C, `S.work.at===${act.at}`)) await C.tap('[data-do=done]'); }
