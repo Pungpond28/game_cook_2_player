@@ -315,7 +315,44 @@ function cutBunch(id, cuts, [parts, m, capped]) {
   }
   return g;
 }
-export function cutBody(id, cuts) {
+function shrimpBody(prep = []) {
+  const g = new THREE.Group(), headless = prep.includes('head'), peeled = prep.includes('peel'), deveined = prep.includes('vein');
+  const flesh = mat(peeled ? '#ffb899' : '#e48350', { roughness: peeled ? 0.22 : 0.42, metalness: 0.02 });
+  const shell = mat('#f39c64', { roughness: 0.28, transparent: true, opacity: peeled ? 0.52 : 0.78 });
+  const tailM = mat('#e04b24', { roughness: 0.32 }), headM = mat('#d46030', { roughness: 0.36 });
+  // Curved torso lying along X (from collar x=-0.52 to tail x=0.92)
+  const spine = new THREE.CatmullRomCurve3([new THREE.Vector3(-0.52, 0.24, 0), new THREE.Vector3(-0.08, 0.38, -0.04), new THREE.Vector3(0.45, 0.3, -0.02), new THREE.Vector3(0.92, 0.14, 0.04)]);
+  const bodyG = new THREE.TubeGeometry(spine, 28, 0.23, 16, false), P = bodyG.attributes.position;
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i), u = Math.max(0, Math.min(1, (x + 0.52) / 1.44)), taper = 1.05 - u * 0.62, pt = spine.getPoint(u);
+    P.setXYZ(i, pt.x + (P.getX(i) - pt.x) * taper, pt.y + (P.getY(i) - pt.y) * taper, pt.z + (P.getZ(i) - pt.z) * taper * 0.82);
+  }
+  bodyG.computeVertexNormals();
+  mesh(bodyG, flesh, 0, 0, 0, g);
+  // Tail fan at right end
+  const tail = new THREE.Group(); tail.position.set(0.94, 0.14, 0.04); tail.rotation.set(0, -0.2, -0.25); g.add(tail);
+  for (const a of [-0.28, 0.28]) { const f = scaled(mesh(sphere(), tailM, 0.18, 0, a * 0.38, tail), 0.22, 0.04, 0.11); f.rotation.y = a; }
+  // Head (detaches and slides left-forward when chopped)
+  const head = new THREE.Group(); head.position.set(headless ? -1.12 : -0.58, headless ? 0.2 : 0.24, headless ? 0.32 : 0); head.rotation.set(0, headless ? 0.42 : 0, headless ? 0.12 : 0); g.add(head);
+  scaled(mesh(sphere(), headM, -0.22, 0.01, 0, head), 0.38, 0.22, 0.2);
+  const eyeM = mat('#141212', { roughness: 0.12 });
+  for (const s of [-1, 1]) mesh(sphere(), eyeM, -0.45, 0.08, s * 0.12, head).scale.setScalar(0.055);
+  // Translucent shell segments (slide off onto the front-right board when peeled)
+  const shells = new THREE.Group(); shells.position.set(peeled ? 0.26 : 0, peeled ? -0.1 : 0, peeled ? 0.62 : 0); shells.rotation.set(peeled ? 0.35 : 0, peeled ? -0.25 : 0, 0); g.add(shells);
+  for (let i = 0; i < 5; i++) {
+    const u = 0.12 + i * 0.17, pt = spine.getPoint(u), r = 0.255 * (1.05 - u * 0.6);
+    const ring = turn(mesh(new THREE.TorusGeometry(r, 0.026, 8, 18, Math.PI * 1.45), shell, pt.x, pt.y, pt.z, shells), 0, Math.PI / 2, -0.25);
+    ring.scale.set(0.84, 1, 1);
+  }
+  // Dark dorsal vein along the upper spine (clearly visible once peeled; removed on 'vein')
+  if (!deveined) {
+    const vCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(-0.46, 0.45, 0), new THREE.Vector3(-0.06, 0.59, -0.03), new THREE.Vector3(0.42, 0.46, -0.01), new THREE.Vector3(0.82, 0.24, 0.03)]);
+    mesh(new THREE.TubeGeometry(vCurve, 22, peeled ? 0.026 : 0.018, 8, false), mat('#1f1310', { roughness: 0.4 }), 0, 0, 0, g);
+  }
+  return g;
+}
+export function cutBody(id, cuts, prep) {
+  if (id === 'shrimp') return shrimpBody(prep);
   const bunch = bunchOf(id); if (bunch) return cutBunch(id, cuts, bunch);
   const [, shape, a, b = new THREE.Color(a).lerp(new THREE.Color('#fff'), 0.45).getStyle()] = ITEMS[id], d = bodyOf(id), g = new THREE.Group();
   const green = shape === 'leaf', tint = green ? { vertexColors: true, roughness: 0.75 } : { roughness: shape === 'slab' ? 0.62 : 0.5, tex: shape === 'slab' ? 'meat' : 'skin' };

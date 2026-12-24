@@ -7,7 +7,9 @@ export const LEVELS = [
   { name: 'ยาก', note: 'ขวดหลอก 3 ขวด', options: 5, decoys: 3, sweep: 4.4 },
 ];
 export const COOK_MS = 180000, MEMO_MS = 40000, FREE_MS = 3600000, PEEK_MS = 5000, PEEKS = 2, INTRO_MS = 4000;
-const PIECES = [3, 8], MAX_CUTS = 11;
+const MAX_CUTS = 14;
+export const SHRIMP_STEPS = ['head', 'peel', 'vein'];
+export const chopScale = (cuts) => (cuts?.length ? Math.max(0.66, Math.min(1.34, 1.4 - cuts.length * 0.11)) : 1);
 
 export function shuffle(list, rng) {
   const a = [...list];
@@ -44,8 +46,7 @@ export function makeRound(dishId, level, rng = Math.random) {
     if (kind === 'pick') {
       steps.push({ kind, slots: a.map((s) => { const key = `slot:${s}`; const [label, ...opts] = dish.slots[s]; fact(key); return { key, label, opts: slot(key, opts) }; }) });
     } else if (kind === 'chop') {
-      const key = `${p}pieces`; answer[key] = between(rng, ...PIECES); fact(key);
-      steps.push({ kind, item: a[0], key });
+      steps.push({ kind, item: a[0], key: `${p}pieces` });
     } else if (kind === 'cook') {
       const [vessel, add, verb, lo, hi, { as, heat, swap, oil, eggs, sauces }] = a, s = { kind, vessel, verb, items: shuffle(add, rng), count: `${p}count` };
       if (as) s.title = as;
@@ -72,11 +73,12 @@ export function makeRound(dishId, level, rng = Math.random) {
   return { task, answer };
 }
 
-const blank = (step) => ({ chop: { cuts: [] }, cook: { added: [], heat: null, oil: false, count: 0, eggs: [], spoons: {} }, season: { spoons: {} }, pick: {}, plate: {} })[step.kind];
+const blank = (step) => ({ chop: { cuts: [], prep: [] }, cook: { added: [], heat: null, oil: false, count: 0, eggs: [], spoons: {} }, season: { spoons: {} }, pick: {}, plate: {} })[step.kind];
 export const newWork = (task) => ({ at: 0, picks: {}, st: task.steps.map(blank) });
 
 /** What an ingredient reference means right now: '@meat' is whatever the cook picked. */
 export const resolve = (task, picks, ref) => (ref[0] === '@' ? picks[`slot:${ref.slice(1)}`] ?? task.given[`slot:${ref.slice(1)}`] : ref);
+export const isShrimpStep = (task, picks, s) => s?.kind === 'chop' && resolve(task, picks, s.item) === 'shrimp';
 
 /** Needs a fire: one the cook has to choose, or one that only has to be lit. */
 export const fired = (s) => !!s.heat || 'preset' in s;
@@ -96,7 +98,7 @@ export function ready(task, work) {
   const s = task.steps[work.at], w = work.st[work.at];
   if (!s) return false;
   if (s.kind === 'pick') return s.slots.every((x) => work.picks[x.key]);
-  if (s.kind === 'chop') return w.cuts.length > 0;
+  if (s.kind === 'chop') return isShrimpStep(task, work.picks, s) ? (w.prep?.length ?? 0) > 0 : w.cuts.length > 0;
   if (s.kind === 'cook') return !missing(s, w) && w.count > 0 && !unseasoned(s, w);
   if (s.kind === 'plate') return !!work.picks.garnish;
   return !unseasoned(s, w);
@@ -116,8 +118,14 @@ export function apply(task, work, act) {
       work.picks[act.slot] = act.id; return true;
     }
     case 'cut':
-      if (s.kind !== 'chop' || !num(act.at, 0.01, 0.99) || w.cuts.length >= MAX_CUTS || w.cuts.some((c) => Math.abs(c - act.at) < 0.012)) return false;
+      if (s.kind !== 'chop' || isShrimpStep(task, work.picks, s) || !num(act.at, 0.01, 0.99) || w.cuts.length >= MAX_CUTS || w.cuts.some((c) => Math.abs(c - act.at) < 0.012)) return false;
       w.cuts.push(act.at); w.cuts.sort((a, b) => a - b); return true;
+    case 'prep': {
+      if (!isShrimpStep(task, work.picks, s)) return false;
+      const next = SHRIMP_STEPS[w.prep.length];
+      if (!next || act.step !== next) return false;
+      w.prep.push(next); return true;
+    }
     case 'egg':
       if (s.kind !== 'cook' || !s.eggs || (s.oil && !w.oil) || !num(act.q, 0, 1) || w.eggs.length >= 6) return false;
       w.eggs.push(act.q); if (!w.added.includes('egg')) w.added.push('egg'); return true;
@@ -168,7 +176,6 @@ function made(task, work) {
   const m = { ...task.given, ...work.picks };
   task.steps.forEach((s, i) => {
     const w = work.st[i], reached = i < work.at;
-    if (s.kind === 'chop') m[s.key] = reached || w.cuts.length ? w.cuts.length + 1 : undefined;
     if (s.kind === 'cook') { if (s.order) m[s.order] = w.added.length ? w.added : undefined; m[s.count] = w.count || undefined; if (s.heat) m[s.heat] = w.heat ?? undefined; if (s.eggs) m[s.eggs] = w.eggs.length || undefined; }
     for (const id of bottlesOf(s)) m[`sauce:${id}`] = reached || w.spoons[id] ? w.spoons[id] ?? 0 : undefined;
   });
@@ -195,13 +202,28 @@ export function score(task, answer, work, { left = 0, peeks = 0 } = {}) {
   const extra = [];
   task.steps.forEach((s, i) => { for (const [id, n] of Object.entries(work.st[i].spoons ?? {})) if (!(`sauce:${id}` in answer)) extra.push({ id, n }); });
   const accuracy = Math.max(0, got - extra.length * 0.5) / sum;
-  const q = [];
-  task.steps.forEach((s, i) => { const w = work.st[i]; if (s.kind === 'chop') q.push(w.cuts.length ? evenness(w.cuts) : 0); if (s.eggs) q.push(w.eggs.length ? w.eggs.reduce((a, b) => a + b, 0) / w.eggs.length : 0); });
-  const skill = q.reduce((a, b) => a + b, 0) / q.length;
+  const q = [], prepNotes = [];
+  task.steps.forEach((s, i) => {
+    const w = work.st[i];
+    if (s.kind === 'chop') {
+      if (isShrimpStep(task, work.picks, s)) {
+        const p = w.prep ?? [];
+        q.push(p.length / SHRIMP_STEPS.length);
+        if (i < work.at || p.length) {
+          if (!p.includes('peel')) prepNotes.push('ลืมแกะเปลือกกุ้ง!');
+          if (!p.includes('vein')) prepNotes.push('ลืมเอาขี้กุ้งออก!');
+        }
+      } else {
+        q.push(w.cuts.length ? Math.min(1, w.cuts.length / 4) * (0.45 + 0.55 * evenness(w.cuts)) : 0);
+      }
+    }
+    if (s.eggs) q.push(w.eggs.length ? w.eggs.reduce((a, b) => a + b, 0) / w.eggs.length : 0);
+  });
+  const skill = q.length ? q.reduce((a, b) => a + b, 0) / q.length : 1;
   const time = finished(task, work) ? Math.min(1, left / (COOK_MS * 0.2)) : 0;
   const parts = { accuracy: Math.round(accuracy * 75), skill: Math.round(skill * 15), time: Math.round(time * 10), peeks: -6 * peeks };
   const total = Math.max(0, parts.accuracy + parts.skill + parts.time + parts.peeks);
-  return { total, stars: total >= 85 ? 3 : total >= 65 ? 2 : total >= 40 ? 1 : 0, parts, lines, extra };
+  return { total, stars: total >= 85 ? 3 : total >= 65 ? 2 : total >= 40 ? 1 : 0, parts, lines, extra, prepNotes };
 }
 
 // ---- Words ----

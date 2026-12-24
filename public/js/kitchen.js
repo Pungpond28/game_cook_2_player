@@ -142,7 +142,7 @@ export class Kitchen {
   show(desc) {
     this.clear(); this.desc = desc; const s = this.stage, k = desc.kind; this.top.material = this.rail.material = this.woods[k === 'dish' || k === 'plate' ? 'planks' : 'wood']; this.rail.visible = this.brass.visible = k !== 'dish' && k !== 'plate'; this.hero = new THREE.Group(); s.add(this.hero); this.box = null; this.steamAt = null; this.spinning = false;
     if (k === 'chop') {
-      this.board = makeBoard(); this.hero.add(this.board); this.contact(this.board); this.box = [2.7, 1.7, 2.55]; this.food = null; this.setCuts(desc.item, desc.cuts);
+      this.board = makeBoard(); this.hero.add(this.board); this.contact(this.board); this.box = [2.7, 1.7, 2.55]; this.food = null; this.setCuts(desc.item, desc.cuts, desc.prep);
       this.knife = makeKnife(); this.hero.add(this.knife); this.knifeT = this.knifeT0 = 0; this.knifeHit = 0;
     }
     if (k === 'egg') {
@@ -319,7 +319,8 @@ export class Kitchen {
   play(a) {
     const d = this.desc; if (!d) return;
     if (a.k === 'pick') { if (d.kind === 'plate') { d.garnish = a.id; this.served(); this.plate.removeFromParent(); this.plate = makePlate(d.look, d.foods, a.id, d.extra); this.hero.add(this.plate); const on = ['garnish', 'side'].flatMap((n) => this.plate.getObjectsByProperty('name', n)); if (on.length) this.serve(dropOn(on)); } else d.sel = a.id; }
-    if (a.k === 'cut') { this.setCuts(d.item, d.cuts); this.knifeHit = 0.24; if (!this.live) this.knifeT = a.at; }
+    if (a.k === 'cut') { this.setCuts(d.item, d.cuts, d.prep); this.knifeHit = 0.24; if (!this.live) this.knifeT = a.at; }
+    if (a.k === 'prep') { this.setCuts(d.item, d.cuts, d.prep); if (a.step === 'head') this.knifeHit = 0.24; else if (this.food) { const f = this.food; this.tween(0.24, (u) => f.scale.set(1 + 0.08 * Math.sin(u * Math.PI), 1 + 0.14 * Math.sin(u * Math.PI), 1 + 0.08 * Math.sin(u * Math.PI))); } }
     if (a.k === 'egg') { if (d.kind === 'cook') this.crack(a.q); else this.addYolk(a.q, true); }
     if (a.k === 'heat') { this.heat = d.heat = a.v; this.flareT = 0; }
     if (a.k === 'oil') this.pourOil();
@@ -329,7 +330,7 @@ export class Kitchen {
     if (a.k === 'spoon') { const s = this.spots.find((x) => x.id === a.id); if (d.kind === 'cook') this.season(s, a.id); else { if (s) s.pour = 0.75; this.addSauce(a.id); } }
     this.mark();
   }
-  setCuts(item, cuts) { const old = this.food; if (old) this.dropFood(); const f = this.food = cutBody(item, cuts); f.position.y += 0.42; this.hero.add(f); f.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); }
+  setCuts(item, cuts, prep) { const old = this.food; if (old) this.dropFood(); const f = this.food = cutBody(item, cuts, prep); f.position.y += 0.42; this.hero.add(f); f.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); }
   /** Where the knife is along the food, 0 to 1. */
   knifeAt() { return clamp(this.knifeT, 0.011, 0.989); }
   holdEgg() { this.eggInHand = makeItem('egg'); this.eggInHand.children.slice(1).forEach((c) => (c.visible = false)); const e = this.eggInHand.children[0]; e.position.set(0, 0, 0); e.scale.setScalar(1.35); { const b = new THREE.Box3().setFromObject(e), h = b.max.y - b.min.y; e.position.y = -(b.max.y + b.min.y) / 2; this.eggInHand.scale.setScalar(1.24 / h); } this.eggInHand.position.set(0, 1.9, 0.2); this.hero.add(this.eggInHand); }
@@ -420,7 +421,10 @@ export class Kitchen {
   fill(b) {
     const egg = b.id === 'egg', [geo, m, n, s, lie = LIE(b.id)] = egg ? flakes() : bitsOf(b.id), im = new THREE.InstancedMesh(geo, living(m, b.id, this.desc.vessel === 'pot', this.soy), n); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; this.vessel.group.add(im);
     const rice = ITEMS[b.id]?.[1] === 'rice'; if (b.im) { b.im.removeFromParent(); b.im.material.dispose(); b.im.dispose(); }
-    Object.assign(b, { im, lie, S: Array.isArray(s) ? s : [s, s, s], rad: rice ? 0.024 : girth(geo, s) * (ITEMS[b.id]?.[1] === 'noodle' && b.id !== 'sprout' ? 0.5 : 1), reach: egg ? 0 : reachOf(geo, Array.isArray(s) ? s : [s, s, s]), soak: soak(b.id) }); if (this.desc.vessel === 'wok' && !b.pool && !egg && b.reach > 0.13 && n < 60 && !strands(b)) { b.S = b.S.map((x) => x * 0.8); b.rad *= 0.8; b.reach *= 0.8; } this.flowing = null; const old = b.heat === 1, sauced = old && this.desc.done.some((r) => r === 'sauce_mix');
+    Object.assign(b, { im, lie, S: Array.isArray(s) ? s : [s, s, s], rad: rice ? 0.024 : girth(geo, s) * (ITEMS[b.id]?.[1] === 'noodle' && b.id !== 'sprout' ? 0.5 : 1), reach: egg ? 0 : reachOf(geo, Array.isArray(s) ? s : [s, s, s]), soak: soak(b.id) });
+    const cs = this.desc.cutScales?.[b.id] ?? 1;
+    if (cs !== 1 && !b.pool && !egg && !rice && !strands(b)) { b.S = b.S.map((x) => x * cs); b.rad *= cs; b.reach *= cs; }
+    if (this.desc.vessel === 'wok' && !b.pool && !egg && b.reach > 0.13 && n < 60 && !strands(b)) { b.S = b.S.map((x) => x * 0.8); b.rad *= 0.8; b.reach *= 0.8; } this.flowing = null; const old = b.heat === 1, sauced = old && this.desc.done.some((r) => r === 'sauce_mix');
     const had = b.list; b.list = [...Array(n)].map(() => ({ wait: Math.random() * 0.25, ph: Math.random() * 6, size: 0.84 + Math.random() * 0.32, long: rice ? lengthOf(Math.random()) : 1, hue: (Math.random() - 0.5) * 0.12, light: 0.8 + Math.random() * 0.3, up: 1, s: Math.random(), lag: Math.random(), sauce: sauced ? 1 : 0, fly: 0, roll: ITEMS[b.id]?.[1] === 'noodle' ? (b.id === 'sprout' ? 0.3 : 0.06) : lie.soft ? 0.3 : 1 }));
     if (had?.length) b.list.forEach((p, i) => { const q = had[i % had.length]; p.sauce = q.sauce; p.soak = q.soak; });
     if (egg) for (const p of b.list) { p.yolk = Math.random() < 0.62 ? 0.75 + Math.random() * 0.25 : Math.random() * 0.12; p.size *= old ? 0.66 : 1; }
@@ -606,11 +610,19 @@ export class Kitchen {
     }
     if (this.sauce) { const l = Math.min(1, this.spoons / 14), h = 0.115 + l * 0.47, r = this.spoons ? (1.06 + (h - 0.1) * 0.93) * Math.min(1, 0.5 + l * 3.5) : 0.01, /* a puddle first, then up the wall of the bowl */ k = Math.min(1, dt * 6); this.sauce.position.y += (h - this.sauce.position.y) * k; const s = this.sauce.scale.x + (r - this.sauce.scale.x) * k; this.sauce.scale.set(s, s, 1); this.sauce.material.color.lerp(this.sauceColor, k); }
     if (this.knife) {
-      const L = cutLength(d.item), cuts = d.cuts, hit = this.knifeHit;
+      const shrimp = d.item === 'shrimp', hit = this.knifeHit;
       if (hit > 0) this.knifeHit = Math.max(0, hit - dt);
-      else if (this.live) { this.knifeT0 = (this.knifeT0 + dt / this.sweep) % 2; this.knifeT = this.knifeT0 < 1 ? this.knifeT0 : 2 - this.knifeT0; }
-      const i = cuts.filter((c) => c < this.knifeT).length, x = (this.knifeT - 0.5) * L + (i - cuts.length / 2) * 0.09, down = hit > 0 ? Math.sin(hit / 0.24 * Math.PI) : 0;
-      this.knife.position.set(x, 0.42 + (1 - down) * 1.75, 0.25); this.knife.rotation.x = -0.12 * (1 - down);
+      if (shrimp) {
+        const headless = (d.prep ?? []).includes('head'), down = hit > 0 ? Math.sin(hit / 0.24 * Math.PI) : 0;
+        this.knife.visible = !headless || hit > 0;
+        this.knife.position.set(-0.55, 0.48 + (1 - down) * 1.45, 0.22); this.knife.rotation.x = -0.1 * (1 - down);
+      } else {
+        this.knife.visible = true;
+        const L = cutLength(d.item), cuts = d.cuts;
+        if (hit <= 0 && this.live) { this.knifeT0 = (this.knifeT0 + dt / this.sweep) % 2; this.knifeT = this.knifeT0 < 1 ? this.knifeT0 : 2 - this.knifeT0; }
+        const i = cuts.filter((c) => c < this.knifeT).length, x = (this.knifeT - 0.5) * L + (i - cuts.length / 2) * 0.09, down = hit > 0 ? Math.sin(hit / 0.24 * Math.PI) : 0;
+        this.knife.position.set(x, 0.42 + (1 - down) * 1.75, 0.25); this.knife.rotation.x = -0.12 * (1 - down);
+      }
     }
     if (this.flowing) this.moving(Math.min(dt, 0.1)); else { if (this.queue) this.tidy(); if (this.blending < 1) { this.blending = 1; for (const b of this.bits) if (!b.pool) for (const p of b.list) if (p.blend < 1) { p.blend = Math.min(1, p.blend + dt / 0.2); if (p.blend < 1) this.blending = 0; b.dirty = true; } } }
     if (!this.flowing && this.bits.some((b) => b.tumble && b.t >= 1)) this.wake();
@@ -691,7 +703,7 @@ export class Kitchen {
     if (this.vessel) { const old = this.bits.filter((b) => !b.pool && ids.includes(b.id)); for (const b of old) this.fill(b); if (old.length) { this.layAll(); for (const b of this.bits) this.drawBits(b); } }
     if (this.desc?.kind === 'chop') { // the board or the food's surface came after the station was built
       if (ids.includes('board')) { this.board.removeFromParent(); this.board = makeBoard(); this.hero.add(this.board); }
-      if (ids.includes(this.desc.item)) this.setCuts(this.desc.item, this.desc.cuts);
+      if (ids.includes(this.desc.item)) this.setCuts(this.desc.item, this.desc.cuts, this.desc.prep);
     }
     if (this.plate && this.desc) { clearTimeout(this.replate); this.replate = setTimeout(() => { if (this.serving) this.replateLater = true; else this.replated(); }, 80); }
     this.onModels?.();
