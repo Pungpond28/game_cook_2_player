@@ -204,7 +204,7 @@ export class Kitchen {
     for (const b of this.bits) b.im.material.dispose(); for (const o of [this.drops, this.grains, this.oil, this.sauce]) o?.material.dispose(); this.oil?.geometry.dispose(); this.sauce?.geometry.dispose();
     if (this.food) this.dropFood();
     this.stage.clear(); this.layer.replaceChildren(); this.spots = []; this.bits = []; this.floor = null; this.tweens = []; this.stage.scale.setScalar(1);
-    this.flowing = this.knife = this.vessel = this.stove = this.eggInHand = this.sauce = this.plate = this.oil = this.drops = this.grains = this.puddle = null; this.pourers = []; this.shells = []; this.running = false;
+    this.flowing = this.queue = this.knife = this.vessel = this.stove = this.eggInHand = this.sauce = this.plate = this.oil = this.drops = this.grains = this.puddle = null; this.pourers = []; this.shells = []; this.running = false;
   }
   dropFood() { this.food.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); this.food.removeFromParent(); this.food = null; }
 

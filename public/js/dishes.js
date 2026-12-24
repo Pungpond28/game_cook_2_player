@@ -35,7 +35,7 @@ export const ITEMS = {
   fettuccine: ['เฟตตูชินี', 'noodle', '#f3dc96'], penne: ['เพนเน', 'nuts', '#f0cf74'],
   // made earlier in the same recipe
   pounded: ['พริกกระเทียมตำ', 'mince', '#d8674a'], satay_paste: ['เครื่องหมักตำ', 'mince', '#d9b04a'], sour_paste: ['พริกแกงส้มตำ', 'mince', '#cf4a22'],
-  stock: ['น้ำซุป', 'liquid', '#e8c98a'], sauce_mix: ['ซอสที่ผสมไว้', 'liquid', '#5a2a12'], green_mix: ['กะทิพริกแกงเขียว', 'liquid', '#93a84a'], massaman_mix: ['กะทิพริกแกงมัสมั่น', 'liquid', '#c98450'],
+  stock: ['น้ำซุป', 'liquid', '#e8c98a'], sauce_mix: ['เครื่องปรุง', 'liquid', '#5a2a12'], green_mix: ['กะทิพริกแกงเขียว', 'liquid', '#93a84a'], massaman_mix: ['กะทิพริกแกงมัสมั่น', 'liquid', '#c98450'],
   coco_stock: ['หางกะทิ', 'liquid', '#f8f3e4'], coco_sauce: ['น้ำกะทิ', 'liquid', '#fffaf0'], egg_mix: ['ไข่ที่ตีแล้ว', 'liquid', '#f6c044'], pizza_sauce: ['ซอสพิซซ่า', 'liquid', '#c8301c'],
   sushi_vinegar: ['น้ำปรุงข้าว', 'liquid', '#f1ead0'], batter: ['แป้งแพนเค้ก', 'liquid', '#f6e2ae'], flour: ['แป้งสาลี', 'mince', '#fbf6ec'],
   dough: ['แป้งพิซซ่า', 'bread', '#f1ddb0', '#fbf0d2'], tortilla: ['แผ่นแป้งทาโก้', 'bread', '#efc25e', '#f8dc96'], roll: ['ซูชิโรล', 'root', '#1c3a2a', '#fbf8ef'],
