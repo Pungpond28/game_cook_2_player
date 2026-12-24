@@ -92,8 +92,18 @@ test('fire, then oil, then food, then stirring', () => {
   assert.equal(apply(task, w, { k: 'add', ref: 'egg' }), false); // cracked, not added
   assert.ok(apply(task, w, { k: 'egg', q: 0.4 })); assert.ok(st().added.includes('egg'));
   for (const r of s.items) if (inTray(s, r)) apply(task, w, { k: 'add', ref: r });
+  assert.equal(missing(s, st()), 'food'); assert.equal(apply(task, w, { k: 'count' }), false); // the sauce has its place in the order
+  for (const g of s.sauces) assert.ok(apply(task, w, { k: 'spoon', id: g.bottles[0] }));
   assert.equal(missing(s, st()), ''); assert.equal(ready(task, w), false);
-  assert.ok(apply(task, w, { k: 'count' })); assert.equal(ready(task, w), false); // nothing is seasoned yet
+  assert.ok(apply(task, w, { k: 'count' })); assert.ok(ready(task, w));
+});
+
+test('a sauce that may go in at any time is still needed', () => {
+  const { task, answer } = makeRound('taco', 2, rng(3)), at = task.steps.findIndex((s) => s.kind === 'cook'), s = task.steps[at], w = newWork(task);
+  for (const a of perfect(task, answer)) { if (w.at === at) break; apply(task, w, a); }
+  apply(task, w, { k: 'heat', v: s.heat ? 1 : s.preset }); apply(task, w, { k: 'oil' });
+  for (const r of s.items) if (inTray(s, r)) apply(task, w, { k: 'add', ref: r });
+  assert.equal(missing(s, w.st[at]), ''); assert.ok(apply(task, w, { k: 'count' })); assert.equal(ready(task, w), false); // nothing is seasoned yet
   for (const g of s.sauces) assert.ok(apply(task, w, { k: 'spoon', id: g.bottles[0] }));
   assert.ok(ready(task, w));
 });
@@ -159,6 +169,19 @@ test('som tam is made in the real order', () => {
   assert.deepEqual(steps(d, 'cook').map((s) => s[2]), [['garlic', 'chili'], ['long_bean', 'dried_shrimp'], ['tomato'], ['papaya'], ['peanut']]);
   assert.deepEqual(steps(d, 'cook').map((s) => s[6].sauces.flatMap((g) => g.ids)), [[], [], ['palm', 'fish', 'pla_ra', 'lime_juice', 'msg'], [], []]);
   for (const x of ['dark_soy', 'oyster', 'coconut', 'ketchup']) assert.ok(!d.decoys.includes(x));
+});
+
+/** The order in the pan, the bottles, the choices: written out once more, so that a slip in dishes.js is noticed. */
+const REAL = {
+  khao_pad: { order: [['garlic', '@meat', 'egg', 'rice', 'sauce_mix', 'spring_onion']], bottles: ['soy', 'sugar', 'pepper'], never: ['palm', 'pla_ra', 'coconut', 'ketchup', 'chili_sauce', 'sesame_oil'], meat: ['shrimp', 'pork', 'chicken', 'ham', 'chinese_sausage'] },
+};
+for (const [id, real] of Object.entries(REAL)) test(`${id} is made in the real order`, () => {
+  const d = DISHES.find((x) => x.id === id), cooks = steps(d, 'cook');
+  assert.deepEqual(cooks.map((s) => s[2]), real.order); assert.deepEqual(groups(d).flatMap((g) => g.ids).sort(), [...real.bottles].sort());
+  for (const s of cooks) assert.deepEqual(s[6].swap, s[1] === 'mortar' ? s[2] : real.swap ?? []);
+  assert.deepEqual(d.slots.meat.slice(1), real.meat);
+  for (const x of real.never) assert.ok(!d.decoys.includes(x), x);
+  for (const x of d.look[2] ?? []) assert.ok(!d.steps.at(-1).includes(x), `${x} is on the plate anyway`);
 });
 
 test('every round follows the real recipe', () => {
