@@ -480,7 +480,7 @@ export class Kitchen {
     if (sauce) sauce.shrink = Math.max(0, (sauce.shrink ?? 1) - 0.3);
     for (const b of this.bits) if (b.id === 'egg' && !b.pool) for (const p of b.list) p.size = Math.max(0.5 + p.lag * 0.25, p.size * 0.84);
     const tossing = this.desc.verb === 'toss' && (mode === true || mode === 'toss' || (mode === undefined && this.strokes % 2 === 0));
-    if (tossing) { f.toss = 0; f.left = 0; } else if (!(f.held > 0)) { if (!(f.left > 0.1)) f.a = Math.atan2(f.z - (v.z ?? 0), f.x); const wok = this.desc.vessel === 'wok'; f.left = Math.min(f.left + (wok ? 4.2 : 5.6), wok ? 6.3 : 9); } // a stroke by button goes round from where the blade is
+    if (tossing) { f.toss = 0; f.left = 0; } else if (!(f.held > 0)) { if (!(f.left > 0.1)) f.a = Math.atan2(f.z - (v.z ?? 0), f.x); const wok = this.desc.vessel === 'wok'; f.left = Math.min(f.left + (wok ? 6.3 : 5.6), wok ? 8 : 9); } // a stroke by button goes round from where the blade is
   }
   /** One frame of moving food. */
   moving(dt) {
@@ -492,8 +492,8 @@ export class Kitchen {
     const ps = f.ps; for (const p of ps) { p.fly = f.toss > 0.3 && p.touch && p.vy <= 0 ? 0 : Math.max(0, p.fly - dt); if (p.b.id === 'egg') { p.big += (p.size - p.big) * Math.min(1, dt * 5); p.r = p.b.rad * p.big * soft; } }
     // where the blade is
     let tool = null, to = null; f.held = Math.max(0, (f.held ?? 0) - dt); const R = v.rim[0];
-    if (f.to) to = f.to; if (f.left > 0) { f.to = null; const da = Math.min(f.left, (low ? 1.9 : 9.5) * dt), r = R * (0.36 + 0.22 * Math.sin((f.a += da) * 1.7)); f.left -= da; to = { x: Math.cos(f.a) * r, z: cz + Math.sin(f.a) * r }; }
-    const near = 1 - Math.exp(-dt * (low ? 13 : 24)), x = to ? f.x + (to.x - f.x) * near : f.x, z = to ? f.z + (to.z - f.z) * near : f.z, went = Math.hypot(x - f.x, z - f.z);
+    if (f.to) to = f.to; if (f.left > 0) { f.to = null; const da = Math.min(f.left, (low ? 3.2 : 9.5) * dt), r = R * (0.36 + 0.22 * Math.sin((f.a += da) * 1.7)); f.left -= da; to = { x: Math.cos(f.a) * r, z: cz + Math.sin(f.a) * r }; }
+    const near = 1 - Math.exp(-dt * (low ? 20 : 24)), x = to ? f.x + (to.x - f.x) * near : f.x, z = to ? f.z + (to.z - f.z) * near : f.z, went = Math.hypot(x - f.x, z - f.z);
     if (dt > 0 && went > 1e-3) { const s = went / dt, k = Math.min(1, 4.2 / s) / dt; tool = { x: f.x, z: f.z, vx: (x - f.x) * k, vz: (z - f.z) * k, wide: v.spoon ? 0.3 : 0.4, free: !(f.left > 0) }; } // it goes exactly where the finger goes; only its push has a limit
     f.push = tool && { ...tool }; f.x = x; f.z = z; this.blade = { x, z }; v.at = [x, Math.max(0, heightAt(G, x, z)) + (flat ? depth(x, z - cz) * 0.4 : 0), z];
     if (f.toss >= 0) { // up the far side, then through the air and back
