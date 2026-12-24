@@ -95,6 +95,15 @@ function start(room, now, rng) {
  * One message from a player. Returns what to send:
  * 'view' = new state for both, {ack, act} = a cooking step, 'sync' = the sender is out of step, null = nothing.
  */
+/** Stirring that does not count: written out anew for the other player to see, or null when it is not the cook's or makes no sense. */
+export function stirring(room, seat, msg) {
+  if (msg?.t !== 'stir' || room.phase !== 'cook' || room.endsAt === null || seat === room.holder || msg.n !== room.n || !Number.isInteger(msg.at) || msg.at < 0 || msg.at > 20) return null;
+  const out = { t: 'stir', n: msg.n, at: msg.at };
+  if (msg.mode === 'stir' || msg.mode === 'toss') return { ...out, mode: msg.mode };
+  if (!Array.isArray(msg.to) || !msg.to.length || msg.to.length > 16) return null;
+  const near = (v, a, b) => Math.min(b, Math.max(a, v)), to = msg.to.map((p) => (Array.isArray(p) && [0, 1, 2].every((i) => Number.isFinite(p[i])) ? [near(p[0], -3, 3), near(p[1], -3, 3), near(p[2], 0, 0.5)] : null));
+  return to.includes(null) ? null : { ...out, to };
+}
 export function handle(room, seat, msg, now, rng = Math.random) {
   if (!msg || typeof msg !== 'object') return null;
   const ticked = tick(room, now), idle = room.phase === 'lobby' || room.phase === 'result', r = room.round;

@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { newRoom, join, setOnline, handle, tick, nextAlarm, view, IDLE_MS } from '../public/js/room.js';
+import { newRoom, join, setOnline, handle, stirring, tick, nextAlarm, view, IDLE_MS } from '../public/js/room.js';
 
 const SILENT_MS = 25000, CHECK_MS = 12000;
 
@@ -42,6 +42,11 @@ export class Room extends DurableObject {
       this.broadcast(now);
     } else if (me.seat >= 0) {
       if (msg?.t === 'away') { this.drop(ws, now); await this.save(); return; }
+      if (msg?.t === 'stir') { // only passed on, never kept
+        const last = this.stirAt ?? 0, seen = now - last >= 40 || msg.mode ? stirring(this.room, me.seat, msg) : null;
+        if (seen && !(msg.mode && now - (this.modeAt ?? 0) < 60)) { if (msg.mode) this.modeAt = now; else this.stirAt = now; this.each((w, seat) => { if (seat >= 0 && seat !== me.seat) this.send(w, seen); }); }
+        return;
+      }
       const out = handle(this.room, me.seat, msg, now);
       if (!out) return;
       if (out === 'view') this.broadcast(now);

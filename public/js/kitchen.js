@@ -528,8 +528,10 @@ export class Kitchen {
   follow(px, py) {
     const v = this.vessel, { G } = this.ground(), cz = v.z ?? 0, lim = v.rim[0] * 0.8, o = this.cam.position, d = v3.set(px / this.w * 2 - 1, 1 - py / this.h * 2, 0.5).unproject(this.cam).sub(o).clone(); let y = 0.3, x = 0, z = 0; if (d.y > -1e-3) return;
     for (let i = 0; i < 3; i++) { const t = (v.top + y - o.y) / d.y; x = o.x + d.x * t; z = o.z + d.z * t - cz; const r = Math.hypot(x, z), k = r > lim ? lim / r : 1; x *= k; z = z * k + cz; y = heightAt(G, x, z) + 0.1; }
-    this.move({ x, z });
+    const to = { x, z: z - cz }; this.lead(to); return to;
   }
+  /** The blade goes there, as seen from the middle of the vessel. */
+  lead(to) { if (this.loose) this.move({ x: to.x, z: to.z + (this.vessel.z ?? 0) }); }
   /** Middle of the vessel on the screen. */
   middle() { return this.screen(0, (this.vessel?.top ?? 0) + 0.4, 0); }
   drawBits(b) {

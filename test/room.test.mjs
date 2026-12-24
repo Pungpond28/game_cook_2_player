@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newRoom, join, setOnline, handle, tick, nextAlarm, view } from '../public/js/room.js';
+import { newRoom, join, setOnline, handle, stirring, tick, nextAlarm, view } from '../public/js/room.js';
 import { rng, perfect } from './rules.test.mjs';
 
 const A = { token: 'aaaaaaaa', name: 'เอ' }, B = { token: 'bbbbbbbb', name: 'บี' };
@@ -84,4 +84,12 @@ test('memorising can be free: it waits for the holder, also through a break', ()
   setOnline(r, 0, false, 600000); setOnline(r, 0, true, 660000); assert.equal(r.phase, 'memo');
   handle(r, 1, { t: 'ready' }, 660001); assert.equal(r.phase, 'memo');
   handle(r, 0, { t: 'ready' }, 660002); assert.equal(r.phase, 'cook'); assert.equal(view(r, 1, 660002).free, undefined);
+});
+
+test('the stirring is passed on to the holder only as far as it makes sense', () => {
+  const r = playing(), cook = 1 - r.holder, m = { t: 'stir', n: r.n, at: 1, to: [[0.5, -9, 0.1], [1, 1, 7]], extra: 'x' };
+  assert.deepEqual(stirring(r, cook, m), { t: 'stir', n: r.n, at: 1, to: [[0.5, -3, 0.1], [1, 1, 0.5]] });
+  assert.deepEqual(stirring(r, cook, { ...m, mode: 'toss' }), { t: 'stir', n: r.n, at: 1, mode: 'toss' });
+  for (const bad of [{ ...m, n: 9 }, { ...m, at: 'x' }, { ...m, to: [] }, { ...m, to: [[1, NaN, 0]] }, { ...m, to: [[1, '2', 0]] }, { ...m, to: Array(17).fill([0, 0, 0]) }, { ...m, to: 'abc' }, null]) assert.equal(stirring(r, cook, bad), null);
+  assert.equal(stirring(r, r.holder, m), null); assert.equal(stirring(playing('memo'), cook, m), null);
 });

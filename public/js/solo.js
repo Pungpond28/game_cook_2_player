@@ -22,7 +22,7 @@ export class Solo {
   /** The clock stops while the page is out of sight. */
   here(on) { if (this.room && [0, 1].map((i) => setOnline(this.room, i, on, Date.now())).some(Boolean)) this.show(); }
   send(m) {
-    if (!this.room) return false;
+    if (!this.room) return false; if (m.t === 'stir') return true; // nobody else is looking
     const { holder } = this.room, r = handle(this.room, ['ready', 'peek'].includes(m.t) ? holder : 1 - holder, m, Date.now());
     if (r?.ack !== undefined) this.tell({ t: 'ack', seq: r.ack }); else if (r) this.show();
     return true;

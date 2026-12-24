@@ -4,6 +4,7 @@ import { LEVELS, PEEKS, PEEK_MS, MEMO_MS, apply, finished, ready, resolve, unsea
 import { Kitchen, CAM_VIEWS } from './kitchen.js';
 import { Net, createRoom } from './net.js';
 import { Solo } from './solo.js';
+import { Echo } from './echo.js';
 import { loadModels } from './assets.js';
 import { loadBottles } from './models.js';
 import { CREDITS } from './credits.js';
@@ -22,6 +23,7 @@ const S = {
 };
 const kitchen = new Kitchen($('gl'), $('spots'), tapSpot);
 const on = { message, refused, status(s) { S.status = s; render(); } }, online = new Net(on), alone = new Solo(on);
+const echo = new Echo((m) => net.send(m)), here = () => ({ n: S.v.n, at: S.work.at }); // the stirring, for the other player to see
 let net = online; // or `alone`, when one person plays both parts
 
 const playing = () => ['intro', 'memo', 'cook'].includes(S.v?.phase);
@@ -35,6 +37,11 @@ const mine = () => S.work.st[S.work.at];
 function message(m) {
   if (m.t === 'view') return onView(m.v);
   if (m.t === 'ack') S.unacked = S.unacked.filter((x) => x.seq > m.seq);
+  if (m.t === 'stir') {
+    if (!S.work || isCook() || S.v?.phase !== 'cook' || m.n !== S.v.n || m.at !== S.work.at || document.body.dataset.screen !== 'watch') return;
+    if (m.to) echo.take(m.to); else kitchen.stir(m.mode === 'toss' && step().verb !== 'toss' ? undefined : m.mode);
+    return;
+  }
   if (m.t === 'act' && S.v?.phase === 'cook') {
     if (m.seq !== S.seq + 1 || !apply(S.task, S.work, m.a)) return net.send({ t: 'act', n: S.v.n, seq: 0 }); // out of step: ask for everything again
     S.seq = m.seq; shown(m.a);
@@ -125,7 +132,7 @@ function work(mode) { // the big button of a cooking or chopping step; mode is '
   const m = mode === true ? 'toss' : (mode === 'stir' || mode === 'toss' ? mode : undefined);
   if (missing(s, mine()) || (s.verb === 'toss' && m === 'stir')) { // stirring a wok never counts, tossing it early does not count yet; both look the same
     if (!VERBS[s.verb].timed && (mine().added.length || (m === 'stir' && mine().oil))) { // the oil alone can be stirred too
-      kitchen.stir(m);
+      kitchen.stir(m); net.send({ t: 'stir', ...here(), mode: m ?? 'toss' });
       if (s.verb === 'pound') sfx.pound();
       else if (m === 'stir') sfx.scrape();
       else sfx.toss(mine().heat === 2);
@@ -463,7 +470,7 @@ document.addEventListener('pointermove', (e) => {
   }
   if (!canCook()) return; const s = step(); if (s.kind !== 'cook' || !['stir', 'mix', 'toss'].includes(s.verb)) return;
   const moved = Math.hypot(e.clientX - swipe.lx, e.clientY - swipe.ly), now = performance.now(); swipe.lx = e.clientX; swipe.ly = e.clientY; swipe.path += moved; swipe.sweep += moved;
-  const free = kitchen.loose; if (free && swipe.path > 6) kitchen.follow(e.clientX, e.clientY);
+  const free = kitchen.loose; if (free && swipe.path > 6) echo.add(kitchen.follow(e.clientX, e.clientY), here());
   if (s.verb === 'toss') { // any way of stirring will do here, it only works the sauce in
     if (swipe.path > 6 && now - swipe.scrapeAt > 170 && moved > 2) { swipe.scrapeAt = now; sfx.scrape(); }
     if (swipe.sweep > innerWidth * 0.9) { swipe.sweep = 0; work('stir'); } return;
@@ -479,6 +486,7 @@ document.addEventListener('pointermove', (e) => {
   swipe.last = a;
 });
 document.addEventListener('pointerup', (e) => {
+  if (swipe) echo.up();
   if (swipe && swipe.went < 0.8 && canCook()) {
     const up = swipe.y - e.clientY, s = step(), flick = up > 40 && performance.now() - swipe.at < 320 && swipe.path < up * 1.35, tap = swipe.path < 10; // a quick straight flick tosses; anything slower was stirring
     if (s.kind === 'chop') work();
@@ -486,7 +494,7 @@ document.addEventListener('pointerup', (e) => {
   }
   swipe = null;
 });
-document.addEventListener('pointercancel', () => { swipe = null; });
+document.addEventListener('pointercancel', () => { echo.up(); swipe = null; });
 document.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') return;
   if (e.key >= '1' && e.key <= '5' && !$('views')?.hidden) { kitchen.setView(Number(e.key) - 1); const el = $('cam-name'); if (el) el.textContent = CAM_VIEWS[kitchen.camView].name; }
@@ -538,6 +546,7 @@ function frame(now) {
     const r = $('stage').getBoundingClientRect(), land = innerWidth > innerHeight, close = !!w && ['cook', 'watch'].includes(document.body.dataset.screen);
     document.body.classList.toggle('close', close);
     kitchen.layout({ x: r.x, y: r.y, w: r.width, h: r.height, foot: !close ? 0 : land ? 48 : $('panel').offsetHeight + 8 });
+    const led = echo.tick(dt); if (led && w && !isCook()) kitchen.lead(led);
     kitchen.tick(dt); tune(dt);
   }
 }
