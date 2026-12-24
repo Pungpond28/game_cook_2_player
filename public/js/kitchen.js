@@ -708,6 +708,6 @@ export class Kitchen {
     const url = out.toDataURL('image/png'); this.thumbs.set(key, url); return url;
   }
   itemPic(id) { return this.thumb('i' + id, () => makeItem(id), 128); }
-  saucePic(id) { return this.thumb('s' + id, () => makeBottle(id), 128); }
+  saucePic(id) { return this.thumb('s' + id, () => makeBottle(id), 192); }
   dishPic(key, look, foods, garnish) { return this.thumb('d' + key, () => makePlate(look, foods, garnish), 224); }
 }

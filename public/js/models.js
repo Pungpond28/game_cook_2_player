@@ -3,10 +3,10 @@ import { groundOf, levelled, ledge, drop, lightAt, restOn } from './settle.js';
 import * as THREE from 'three';
 import { chinaPlate, leafSquare } from './china.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { ITEMS, SAUCES } from './dishes.js';
+import { ITEMS } from './dishes.js';
 import { mat } from './textures.js';
 import { omeletGeo, omeletMat } from './omelet.js';
-import { real, tileOf, pieceOf, bareOf, loadModels, partsOf, loadShapes } from './assets.js';
+import { real, tileOf, pieceOf, bareOf, loadModels } from './assets.js';
 import { noodleGeo, nestGeo, noodleMat, leafGeo as greenGeo, leafMat, vegMat, wedgeGeo, petalGeo, sliceGeo, shredGeo, cutGeo, crumbGeo, crossMat, flat, made } from './food.js';
 export { mat };
 
@@ -350,42 +350,7 @@ export function dishOf(r, h, rim = true) { // enamel plate or bowl
   if (rim) turn(mesh(new THREE.TorusGeometry(r * 0.98, 0.032, 8, 64), blue(), 0, h, 0, g), Math.PI / 2);
   return g;
 }
-const BOTTLES = { ...SAUCES, oil: ['น้ำมันพืช', 'bottle', '#e2ab3c', '#c98a1e'] };
-// The containers: how high the mouth is, how tall the label is for its width, what the body and the cap are made of.
-const SHAPES = {
-  pet: { spout: 1.56, tall: 0.29, glass: 0.24 }, soy: { spout: 1.62, tall: 0.37, glass: 0.24, cap: 'steel', grow: [1.3, 3.6] }, square: { spout: 1.5, tall: 0.34, glass: 0.24, cap: '#1d1a18', grow: [1, 1.8] },
-  hot: { spout: 1.3, tall: 0.38 }, squeeze: { spout: 1.56, tall: 0.34, tip: true }, jar: { spout: 0.88, tall: 0.19, glass: 0.18, cap: '#1c1a1a' }, jar2: { spout: 0.88, tall: 0.22, glass: 0.18, cap: 'gold' },
-  shaker: { spout: 1.16, tall: 0.29, glass: 0.18, cap: 'steel', shut: true }, can: { spout: 0.98, tall: 0.31, body: 'steel' }, carton: { spout: 1.22, tall: 0.24, body: '#f6f3ea', turn: true },
-};
-const SHAPE = {
-  fish: 'pet', pla_ra: 'pet', msg: 'shaker', vinegar: 'pet', oil: 'pet', lime_juice: 'pet', tamarind: 'pet', soy: 'soy', dark_soy: 'soy', mirin: 'soy', oyster: 'soy', olive_oil: 'square', sesame_oil: 'square', chili_sauce: 'hot', syrup: 'square', ketchup: 'squeeze', mayo: 'squeeze', mustard: 'squeeze',
-  sugar: 'jar', palm: 'jar', curry_green: 'jar', curry_mas: 'jar', curry_sour: 'jar', chili_paste: 'jar2', miso: 'jar', gochujang: 'jar2', doubanjiang: 'jar2', honey: 'jar2', butter_melt: 'jar', cocoa: 'jar', salt: 'shaker', pepper: 'shaker', chili_flake: 'shaker', oregano: 'shaker', curry_powder: 'shaker', parmesan: 'shaker', coconut: 'can', milk: 'carton', cream: 'carton',
-};
-export const loadBottles = () => loadShapes(Object.keys(SHAPES));
-/** How high the mouth of this container is. */
-export const spoutOf = (id) => SHAPES[SHAPE[id]].spout;
-// A printed paper label with the name on the front.
-const labelMat = (id, color, tall) => geo('label' + id, () => {
-  const c = document.createElement('canvas'), x = c.getContext('2d'), h = Math.round(512 * tall), e = h * 0.14, big = h > 130; c.width = 512; c.height = h; x.fillStyle = '#fbf3df'; x.fillRect(0, 0, 512, h); x.fillStyle = color; x.fillRect(0, 0, 512, e); x.fillRect(0, h - e, 512, e); x.fillStyle = '#c9a24a'; x.fillRect(0, e + 2, 512, 3); x.fillRect(0, h - e - 5, 512, 3);
-  if (big) { const r = h * 0.13, y = h * 0.34; x.beginPath(); x.arc(256, y, r + 3, 0, TAU); x.fill(); x.fillStyle = BOTTLES[id][2]; x.beginPath(); x.arc(256, y, r, 0, TAU); x.fill(); x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.ellipse(256 - r * 0.35, y - r * 0.4, r * 0.28, r * 0.16, -0.6, 0, TAU); x.fill(); }
-  const name = BOTTLES[id][0]; let z = 50; do x.font = `700 ${z}px "Noto Sans Thai", Thonburi, "Leelawadee UI", sans-serif`; while (x.measureText(name).width > 190 && --z > 18); x.fillStyle = '#3a1d10'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(name, 256, h * (big ? 0.67 : 0.53));
-  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.flipY = false; return new THREE.MeshStandardMaterial({ map, roughness: 0.55 });
-});
-const glassMat = () => geo('glass', () => new THREE.MeshPhysicalMaterial({ color: '#ffffff', transparent: true, opacity: 0.2, roughness: 0.03, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 2.2, depthWrite: false }));
-/** `userData.lid` is the cap, `userData.spout` how high the mouth is. */
-export function makeBottle(id) {
-  const [, kind, inside, label] = BOTTLES[id], shape = SHAPE[id], S = SHAPES[shape], g = new THREE.Group(), lid = new THREE.Group(), P = partsOf(shape); g.userData = { lid, kind, inside, spout: S.spout }; g.add(lid);
-  const stuff = (c, o) => (c === 'steel' ? steel() : c === 'gold' ? mat('#c99a3c', { metalness: 0.85, roughness: 0.32 }) : mat(c, o));
-  if (!P) { mesh(geo('plain' + shape, () => new THREE.CylinderGeometry(0.12, 0.27, S.spout, 20)), mat(inside, { roughness: 0.3 }), 0, S.spout / 2, 0, g); return g; } // only for the moment before the shapes are here
-  if (S.glass) { mesh(P.fill, mat(inside, { roughness: kind === 'bottle' ? 0.18 : 0.75, side: THREE.DoubleSide }), 0, 0, 0, g); const m = mesh(P.body, glassMat(), 0, 0, 0, g); m.castShadow = false; m.renderOrder = 2; }
-  else mesh(P.body, stuff(S.body ?? inside, { roughness: 0.32, side: THREE.DoubleSide }), 0, 0, 0, g);
-  mesh(P.label, labelMat(id, label ?? COBALT, S.tall), 0, 0, 0, g);
-  if (P.lid) { const c = mesh(P.lid, stuff(S.cap ?? (label === '#ffffff' ? '#3f8a3c' : label), { roughness: 0.35 }), 0, 0, 0, S.shut || S.tip ? g : lid); if (S.grow) { P.lid.computeBoundingBox(); const top = P.lid.boundingBox.max.y; c.scale.set(S.grow[0], S.grow[1], S.grow[0]); c.position.y = top * (1 - S.grow[1]) + 0.01; } }
-  if (S.turn) for (const o of [g.children.at(-2), lid]) o.rotation.y = Math.PI; // the screw cap towards the guest
-  if (S.tip) mesh(geo('tip', () => new THREE.CylinderGeometry(0.045, 0.062, 0.13, 16)), mat(label, { roughness: 0.35 }), 0, 1.55, 0, lid);
-  if (shape === 'can') mesh(geo('canTop', () => new THREE.CylinderGeometry(0.37, 0.37, 0.03, 30)), steel(), 0, 1, 0, lid);
-  return g;
-}
+export { makeBottle, loadBottles, spoutOf } from './bottles.js';
 export function makeKnife() {
   const g = new THREE.Group(), s = new THREE.Shape(); s.moveTo(-1.15, 0); s.lineTo(1.05, 0); s.lineTo(1.12, 0.12); s.lineTo(1.1, 0.72); s.lineTo(-1.1, 0.72); s.closePath();
   const blade = mesh(new THREE.ExtrudeGeometry(s, { depth: 0.045, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 1 }), steel('#dfe5ea'), 0, 0, 0, g); blade.rotation.y = Math.PI / 2;
