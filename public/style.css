@@ -365,7 +365,7 @@ dialog{margin:auto;color:inherit}dialog:not([open]){display:none}dialog::backdro
 [data-screen=cook]:not(.close) .btn.ghost{background:#ffffff14;box-shadow:inset 0 0 0 1px #ffd58a30}
 @media (orientation:landscape){
   [data-screen=home] #frame{grid-template-columns:minmax(0,1fr) clamp(280px,38vw,390px)}
-  :is([data-screen=cook],[data-screen=watch]):not(.close) #frame{grid-template-columns:minmax(0,1fr) clamp(242px,31vw,324px)}
+  :is([data-screen=cook],[data-screen=watch]):not(.close) #frame{grid-template-columns:minmax(0,1fr) clamp(280px,31vw,324px)}
 }
 
 /* 3. Recipe Card: crisp night-market chef order-ticket polish */
@@ -397,6 +397,9 @@ dialog{margin:auto;color:inherit}dialog:not([open]){display:none}dialog::backdro
   background:#ff6b4a1c;color:#ffd0c0;box-shadow:inset 0 0 0 1px #ff856645;text-align:center
 }
 [data-screen=lobby] .room .streak-badge{margin-left:auto;margin-right:6px;white-space:nowrap}
+
+/* On a phone held sideways the menu needs the height, or the start button covers the dish names */
+@media (orientation:landscape) and (max-height:480px){[data-screen=lobby] #panel{max-height:calc(100dvh - 20px)}}
 
 /* Three buttons in the narrow side panel */
 @media (orientation:landscape){[data-screen=cook]:not(.close) .row .btn{padding:4px 7px;font-size:13px;flex:1 1 auto;min-width:max-content}[data-screen=cook]:not(.close) .row .btn.small{font-size:11.5px;padding:4px 7px}}
