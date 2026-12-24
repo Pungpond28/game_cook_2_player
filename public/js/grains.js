@@ -20,7 +20,7 @@ export function gather(b, G) {
     if (map.size <= MOST) break;
   }
   const mean = b.list.length / map.size; b.clumps = [...map.values()];
-  for (const c of b.clumps) { const r = size * 0.5 * Math.min(1.15, Math.max(0.55, Math.cbrt(c.n / mean))), x = c.x / c.n, z = c.z / c.n; Object.assign(c, { x, z, y: Math.max(c.y / c.n, heightAt(G, x, z) + r * 0.9), r, vx: 0, vy: 0, vz: 0, wx: 0, wz: 0, reach: 0, q: new THREE.Quaternion(), b, fly: 0, s: Math.random(), lag: Math.random(), roll: 0.55, up: 1, open: 1, sink: 0 }); }
+  for (const c of b.clumps) { const r = size * 0.42 * Math.min(1.15, Math.max(0.55, Math.cbrt(c.n / mean))), x = c.x / c.n, z = c.z / c.n; Object.assign(c, { x, z, y: Math.max(c.y / c.n, heightAt(G, x, z) + r * 0.9), r, vx: 0, vy: 0, vz: 0, wx: 0, wz: 0, reach: 0, q: new THREE.Quaternion(), b, fly: 0, s: Math.random(), lag: Math.random(), roll: 0.55, up: 1, open: 1, sink: 0 }); }
   for (const p of b.list) { p.ax = p.x - p.c.x; p.ay = p.y - p.c.y; p.az = p.z - p.c.z; p.q0 = p.q.clone(); }
   return b.clumps;
 }

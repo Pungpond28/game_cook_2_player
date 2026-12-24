@@ -61,6 +61,7 @@ const reachOf = (g, S) => { if (!g.boundingBox) g.computeBoundingBox(); const b 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ease = (t) => t * t * (3 - 2 * t);
 const UP = new THREE.Vector3(0, 1, 0), tint = new THREE.Color(), tmp = new THREE.Object3D(), v3 = new THREE.Vector3(), tq = new THREE.Vector3(), tq4 = new THREE.Quaternion();
 /** How big a piece is to its neighbours: half its middle measure. */
+const fall = (u) => u * (2 - u); // the last bit down: at once, then softly
 const girth = (g, s) => { if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox, S = Array.isArray(s) ? s : [s, s, s], d = [(b.max.x - b.min.x) * S[0], (b.max.y - b.min.y) * S[1], (b.max.z - b.min.z) * S[2]].sort((x, y) => x - y); return Math.min(0.15, Math.max(0.035, d[1] * 0.4)); };
 
 function canvasTexture(w, h, draw, repeat) {
@@ -397,7 +398,7 @@ export class Kitchen {
     Object.assign(b, { im, lie, S: Array.isArray(s) ? s : [s, s, s], rad: girth(geo, s) * (ITEMS[b.id]?.[1] === 'noodle' && b.id !== 'sprout' ? 0.5 : 1), reach: egg ? 0 : reachOf(geo, Array.isArray(s) ? s : [s, s, s]), soak: soak(b.id) }); this.flowing = null; const old = b.heat === 1, sauced = old && this.desc.done.some((r) => r === 'sauce_mix');
     const had = b.list; b.list = [...Array(n)].map(() => ({ wait: Math.random() * 0.25, ph: Math.random() * 6, size: 0.84 + Math.random() * 0.32, hue: (Math.random() - 0.5) * 0.12, light: 0.8 + Math.random() * 0.3, up: 1, s: Math.random(), lag: Math.random(), sauce: sauced ? 1 : 0, fly: 0, roll: ITEMS[b.id]?.[1] === 'noodle' ? (b.id === 'sprout' ? 0.3 : 0.06) : lie.soft ? 0.3 : 1 }));
     if (had?.length) b.list.forEach((p, i) => { const q = had[i % had.length]; p.sauce = q.sauce; p.soak = q.soak; });
-    if (egg) for (const p of b.list) { p.yolk = Math.random() < 0.45 ? 0.75 + Math.random() * 0.25 : Math.random() * 0.12; p.size *= old ? 0.66 : 1; }
+    if (egg) for (const p of b.list) { p.yolk = Math.random() < 0.62 ? 0.75 + Math.random() * 0.25 : Math.random() * 0.12; p.size *= old ? 0.66 : 1; }
   }
   /** Height map of the bare vessel, and where food may lie in it. */
   ground() {
@@ -459,9 +460,9 @@ export class Kitchen {
   }
   /** One frame of moving food. */
   moving(dt) {
-    const f = this.flowing, v = this.vessel, { G, room } = this.ground(), cz = v.z ?? 0; room.edge = v.rim[0] - 0.1; const grainy = room.heap && this.bits.some(fine); room.pull = this.desc.vessel === 'wok' ? grainy ? 44 : 26 : this.desc.vessel === 'pan' ? 3 : 0; f.t += dt;
-    for (const b of this.bits) if (!b.pool && !b.sheet && b.t >= 1) if (b.going !== f) { b.going = f; b.tumble = false; if (fine(b)) f.ps.push(...gather(b, G)); else for (const p of b.list) { f.ps.push(p); const live = p.blend < 1; Object.assign(p, { x: live ? p.x : p.tx, y: live ? p.y : p.ty, z: live ? p.z : p.tz, vx: 0, vy: 0, vz: 0, wx: 0, wz: 0, r: b.rad * (p.big || 1), reach: b.reach, q: p.q.clone(), b, fly: 0 }); if (p.big === 0) p.big = p.size; } }
-    const ps = f.ps; for (const p of ps) { p.fly = Math.max(0, p.fly - dt); if (p.b.id === 'egg') { p.big += (p.size - p.big) * Math.min(1, dt * 5); p.r = p.b.rad * p.big; } }
+    const f = this.flowing, v = this.vessel, { G, room } = this.ground(), cz = v.z ?? 0; room.edge = v.rim[0] - 0.1; const grainy = room.heap && this.bits.some(fine), low = room.heap, soft = low ? 0.7 : 1; room.flat = low ? 0.3 : 1; room.up = low ? 0.7 : 2.2; /* among rice the food lies close, it does not pile up like balls */ room.pull = this.desc.vessel === 'wok' ? grainy ? 44 : 26 : this.desc.vessel === 'pan' ? 3 : 0; f.t += dt;
+    for (const b of this.bits) if (!b.pool && !b.sheet && b.t >= 1) if (b.going !== f) { b.going = f; b.tumble = false; if (fine(b)) f.ps.push(...gather(b, G)); else for (const p of b.list) { f.ps.push(p); const live = p.blend < 1; Object.assign(p, { x: live ? p.x : p.tx, y: live ? p.y : p.ty, z: live ? p.z : p.tz, vx: 0, vy: 0, vz: 0, wx: 0, wz: 0, r: b.rad * (p.big || 1) * (b.id === 'egg' ? soft : low ? 0.88 : 1), reach: b.reach, q: p.q.clone(), b, fly: 0 }); if (p.big === 0) p.big = p.size; } }
+    const ps = f.ps; for (const p of ps) { p.fly = f.toss > 0.3 && p.touch && p.vy <= 0 ? 0 : Math.max(0, p.fly - dt); if (p.b.id === 'egg') { p.big += (p.size - p.big) * Math.min(1, dt * 5); p.r = p.b.rad * p.big * soft; } }
     // where the blade is
     let tool = null; f.held = Math.max(0, (f.held ?? 0) - dt); let da = 0;
     if (f.held > 0) { const d = Math.atan2(Math.sin(f.finger - f.a), Math.cos(f.finger - f.a)); da = d * Math.min(1, dt * 22); f.left = 0; } else if (f.left > 0) { da = Math.min(f.left, 9.5 * dt); f.left -= da; }
@@ -470,13 +471,14 @@ export class Kitchen {
     f.x = x; f.z = z; v.at = [x, Math.max(0, heightAt(G, x, z)), z];
     if (f.toss >= 0) { // up the far side, then through the air and back
       const was = f.toss; f.toss += dt; if (f.toss < 0.15) for (const p of ps) p.vz -= 22 * dt; else if (was < 0.15) for (const p of ps) { p.fly = 0.7; p.vy = 4.5 + p.s * 2 - (p.z - cz) * 0.6 + this.lift(p); const air = p.vy / 13; p.vz = ((cz - (p.z - cz) * 0.35) - p.z) / air * 0.9 + (p.s - 0.5) * 0.9; p.vx = -p.x * (grainy ? 1.1 : 0.35) + (p.lag - 0.5) * 1.1; p.wx = 5 + p.s * 5; p.wz = (p.lag - 0.5) * 6; }
-      if (f.toss > 1) f.toss = -1;
+      if (f.toss > 1 || (f.toss > 0.62 && !ps.some((p) => p.fly > 0))) f.toss = -1;
     }
     flow(G, room, ps, tool, dt); this.ride(ps, dt); lights(ps);
     for (const b of this.bits) if (b.going === f && fine(b)) carry(b, G, room, dt);
     for (const b of this.bits) if (!b.pool) for (const p of b.list) if (p.soak > p.sauce) p.sauce = Math.min(p.soak, p.sauce + dt * 0.7); else if (p.soak < p.sauce) p.sauce = Math.max(p.soak, p.sauce - dt * 0.7);
     if (tool || f.toss >= 0 || f.held > 0) f.quiet = 0; else f.quiet += dt;
-    if (f.quiet > 0.6 && this.bits.every((b) => b.t >= 1)) this.rest(ps); else if (++f.n % 3 === 0) this.shade(true);
+    let speed = 0; if (f.quiet > 0.06) for (const p of ps) speed += Math.abs(p.vx) + Math.abs(p.vy) + Math.abs(p.vz); // as soon as it is calm; waiting longer looks as if the food hangs
+    if ((f.quiet > 0.45 || (f.quiet > 0.06 && speed < ps.length * 0.6)) && this.bits.every((b) => b.t >= 1)) this.rest(ps); else if (++f.n % 3 === 0) this.shade(true);
   }
   /** Among noodles most of the meat, egg and greens come up on top; else the strands would bury them all. */
   lift(p) { return p.lag > 0.3 && !strands(p.b) && this.bits.some(strands) ? 1 : 0; }
@@ -489,12 +491,12 @@ export class Kitchen {
   /** Quiet again: every piece finds its place next to where it stopped. */
   rest(ps) {
     this.flowing = null; const { G } = this.ground(); cleared(G); const all = []; for (const p of ps) { if (p.n) continue; p.sx = p.tx = p.x; p.sy = p.ty = p.y; p.sz = p.tz = p.z; p.blend = 1; all.push([p.b, p, p.y + this.lift(p)]); } for (const b of this.bits) if (b.going && fine(b)) { for (const p of b.list) { p.sx = p.tx = p.x; p.sy = p.ty = p.y; p.sz = p.tz = p.z; p.sq = p.q; p.blend = 1; all.push([b, p, p.y]); } b.clumps = null; }
-    for (const b of this.bits) b.going = null; this.queue = all.sort((a, b) => b[2] - a[2]);
+    for (const b of this.bits) b.going = null; this.queue = all.sort((a, b) => b[2] - a[2]); this.batch = Math.ceil(all.length / 8);
   }
   /** A few pieces at a time, so no frame has to wait for all of them. */
   tidy() {
-    const end = performance.now() + 3; this.blending = 0;
-    while (this.queue.length && performance.now() < end) { const [b, p] = this.queue.pop(); p.blend = 0; b.dirty = true; if (fine(b)) { this.layPiece(b, p, p); continue; } p.sq = p.q.clone(); const s = p.size; p.size = p.big || p.size; const e = tq.set(1, 0, 0).applyQuaternion(p.sq); this.layPiece(b, p, { x: p.x, z: p.z, yaw: Math.atan2(-e.z, e.x) }); p.size = s; }
+    const end = performance.now() + 3; let least = this.batch ?? 0; this.blending = 0; // at most eight frames, also on a slow phone
+    while (this.queue.length && (least-- > 0 || performance.now() < end)) { const [b, p] = this.queue.pop(); p.blend = 0; b.dirty = true; if (fine(b)) { this.layPiece(b, p, p); continue; } p.sq = p.q.clone(); const s = p.size; p.size = p.big || p.size; const e = tq.set(1, 0, 0).applyQuaternion(p.sq); this.layPiece(b, p, { x: p.x, z: p.z, yaw: Math.atan2(-e.z, e.x) }); p.size = s; }
     if (!this.queue.length) { this.queue = null; this.shade(); }
   }
   /** Follow a finger going round the pan; `a` is the change of angle in radians. */
@@ -509,13 +511,13 @@ export class Kitchen {
     if (fine(b) && b.hop >= 1 && !boil && this.vessel.float === undefined) {
       const flows = b.going && b.going === this.flowing, y1 = 0.3 - this.vessel.top, o = [0, 0, 0, null];
       return paint(b, b.t < 1 ? (p) => { const u = ease(clamp((b.t - p.wait) / 0.62)); o[0] = b.from.x + (p.tx - b.from.x) * u + (1 - u) * Math.sin(p.ph) * 0.5; o[2] = b.from.z + (p.tz - b.from.z) * u + (1 - u) * Math.cos(p.ph) * 0.5; o[1] = y1 + (p.ty - y1) * u + 4 * u * (1 - u) * 1.9; o[3] = p.q; return o; }
-        : (p) => { if (flows) { o[0] = p.x; o[1] = p.y; o[2] = p.z; } else { const u = p.blend < 1 ? ease(p.blend) : 1; o[0] = p.x = p.tx; o[1] = p.y = p.blend < 1 ? p.sy + (p.ty - p.sy) * u : p.ty; o[2] = p.z = p.tz; } o[3] = p.q; return o; });
+        : (p) => { if (flows) { o[0] = p.x; o[1] = p.y; o[2] = p.z; } else { const u = p.blend < 1 ? fall(p.blend) : 1; o[0] = p.x = p.tx; o[1] = p.y = p.blend < 1 ? p.sy + (p.ty - p.sy) * u : p.ty; o[2] = p.z = p.tz; } o[3] = p.q; return o; });
     }
     b.list.forEach((p, i) => {
       let x = p.tx, y = p.ty, z = p.tz, spin = 0, turned = p.q;
       if (b.t < 1 && !b.pool) { const u = ease(clamp((b.t - p.wait) / 0.62)); x = b.from.x + (p.tx - b.from.x) * u + (1 - u) * Math.sin(p.ph) * 0.5; z = b.from.z + (p.tz - b.from.z) * u + (1 - u) * Math.cos(p.ph) * 0.5; const y1 = 0.3 - this.vessel.top; y = y1 + (p.ty - y1) * u + 4 * u * (1 - u) * 1.9; spin = u * 5; }
       else if (b.going && b.going === this.flowing) { x = p.x; y = p.y; z = p.z; }
-      else if (p.blend < 1) { const u = ease(p.blend); x = p.sx + (x - p.sx) * u; y = p.sy + (y - p.sy) * u; z = p.sz + (z - p.sz) * u; tq4.slerpQuaternions(p.sq, p.q, u); turned = tq4; p.x = x; p.y = y; p.z = z; }
+      else if (p.blend < 1) { const u = fall(p.blend); x = p.sx + (x - p.sx) * u; y = p.sy + (y - p.sy) * u; z = p.sz + (z - p.sz) * u; tq4.slerpQuaternions(p.sq, p.q, u); turned = tq4; p.x = x; p.y = y; p.z = z; }
       else if (b.hop < 1) { const u = clamp((b.hop - p.wait) / 0.75); x = p.x0 + (p.tx - p.x0) * u; z = p.z0 + (p.tz - p.z0) * u; y = p.y0 + (p.ty - p.y0) * u + 4 * u * (1 - u) * p.h; spin = u * TAU; }
       else if (boil) { if (this.vessel.float) y += Math.sin(this.time * 6 + p.ph) * 0.03; else y += Math.max(0, Math.sin(this.time * 11 + p.ph)) * 0.012; } // bobbing in water, only trembling on metal
       tmp.position.set(x, y - (1 - melt) * 0.09, z); if (spin) tmp.quaternion.setFromEuler(new THREE.Euler(spin, 0, 0)).multiply(p.q); else tmp.quaternion.copy(turned); tmp.scale.set(b.S[0] * grow * (b.dry ?? 1), b.S[1], b.S[2] * grow * (b.dry ?? 1)).multiplyScalar(p.big * melt); if (b.reach && !spin && b.t >= 1 && !this.vessel.rim[2]) keepIn(tmp, b.im.geometry, this.ground().G, this.vessel.rim[0] - 0.06, this.vessel.z ?? 0); tmp.updateMatrix(); b.im.setMatrixAt(i, tmp.matrix);
@@ -554,7 +556,7 @@ export class Kitchen {
       const i = cuts.filter((c) => c < this.knifeT).length, x = (this.knifeT - 0.5) * L + (i - cuts.length / 2) * 0.09, down = hit > 0 ? Math.sin(hit / 0.24 * Math.PI) : 0;
       this.knife.position.set(x, 0.42 + (1 - down) * 1.75, 0.25); this.knife.rotation.x = -0.12 * (1 - down);
     }
-    if (this.flowing) this.moving(Math.min(dt, 0.05)); else { if (this.queue) this.tidy(); if (this.blending < 1) { this.blending = 1; for (const b of this.bits) if (!b.pool) for (const p of b.list) if (p.blend < 1) { p.blend = Math.min(1, p.blend + dt / 0.28); if (p.blend < 1) this.blending = 0; b.dirty = true; } } }
+    if (this.flowing) this.moving(Math.min(dt, 0.1)); else { if (this.queue) this.tidy(); if (this.blending < 1) { this.blending = 1; for (const b of this.bits) if (!b.pool) for (const p of b.list) if (p.blend < 1) { p.blend = Math.min(1, p.blend + dt / 0.2); if (p.blend < 1) this.blending = 0; b.dirty = true; } } }
     if (!this.flowing && this.bits.some((b) => b.tumble && b.t >= 1)) this.wake();
     for (const b of this.bits) {
       if (b.shrink !== undefined && b.dry !== b.shrink) { b.dry = (b.dry ?? 1) + (b.shrink - (b.dry ?? 1)) * Math.min(1, dt * 3); b.dirty = true; if (b.dry < 0.05) b.im.visible = false; }

@@ -46,7 +46,7 @@ export function flakes() {
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), k = 0.8 + 0.2 * Math.sin(a * 3 + 0.7) + 0.13 * Math.sin(a * 7 + 2) + 0.08 * Math.sin(a * 11); p.setXYZ(i, x * k, y * 0.24 + 0.3 * Math.sin(x * 2.3 + 0.5) * Math.cos(z * 1.9) + 0.07 * Math.sin(x * 8 + z * 6), z * k * 0.8); }
     g.computeVertexNormals(); flake = [g, mat('#fff6e2', { roughness: 0.34 })];
   }
-  return [flake[0], flake[1], 72, 0.17, { rx: 0, j: 0.9 }];
+  return [flake[0], flake[1], 34, 0.125, { rx: 0, j: 0.9 }];
 }
 
 const YOLKS = [[-0.24, 0.1], [0.27, -0.12]];

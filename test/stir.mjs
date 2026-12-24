@@ -11,6 +11,8 @@ handle(r, 0, { t: 'set', mode: 'mix' }, 0); handle(r, 0, { t: 'set', dish: 'panc
 const holder = view(r, 0, 4000).holder, v = view(r, holder, 4000), cook = 1 - holder; tick(r, 60000); let seq = 0;
 for (const a of perfect(v.recipe.task, v.recipe.answer)) { if (a.k === 'count') break; handle(r, cook, { t: 'act', n: r.n, seq: ++seq, a }, 60000); }
 await p.evaluate((x) => { cook.S.status = 'open'; cook.net.on.message({ t: 'view', v: x }); }, view(r, cook, 60000)); await p.waitForTimeout(500);
+// the camera glides in first: wait until the middle of the bowl stands still
+await p.waitForFunction(() => { const y = cook.kitchen.middle().y, same = Math.abs(y - window.lastY) < 0.5; window.lastY = y; return same; }, null, { polling: 400 });
 const c = await p.evaluate(() => cook.kitchen.middle()), count = () => p.evaluate(() => cook.S.work.st[cook.S.work.at].count), R = 55; let fail = 0;
 const is = (what, got, want) => { console.log(got === want ? 'ok  ' : 'FAIL', what, got, want); fail += got !== want; };
 const start = await count();

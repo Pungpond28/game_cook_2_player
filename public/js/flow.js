@@ -15,12 +15,12 @@ function step(G, room, ps, tool, h) {
     const d = len(tool.x, tool.z), k = 0.75 * Math.min(1, d / 0.7) / (d || 1); nx = tool.vx / sp - tool.x * k; nz = tool.vz / sp - tool.z * k; const l = len(nx, nz) || 1; nx /= l; nz /= l; } else tool = null; }
   for (const p of ps) {
     if (p.touch && room.pull) { const X = p.x - room.x, Z = p.z - room.z, d = len(X, Z), k = room.pull * Math.max(0, d - 0.4) / (d || 1) * h; p.vx -= X * k; p.vz -= Z * k; } // the wall of the wok sends it back
-    p.vx *= damp; p.vz *= damp; p.vy = p.vy * damp - GRAVITY * h; const v = len(p.vx, p.vy, p.vz); const most = p.fly > 0 ? SPEED : 3.2; if (v > most) { const k = most / v; p.vx *= k; p.vy *= k; p.vz *= k; }
+    p.vx *= damp; p.vz *= damp; p.vy = p.vy * damp - GRAVITY * h; const most = p.fly > 0 ? SPEED : 3.2, v = len(p.vx, p.vz); if (v > most) { const k = most / v; p.vx *= k; p.vz *= k; } p.vy = Math.max(-SPEED, Math.min(most, p.vy)); // nothing slows a fall
     p.ox = p.x; p.oy = p.y; p.oz = p.z; p.x += p.vx * h; p.y += p.vy * h; p.z += p.vz * h; p.touch = false;
   }
   if (tool) for (const p of ps) { // the blade shoves what is before it and lifts it a little, so it folds over
     const dx = p.x - tool.x, dz = p.z - tool.z, al = dx * nx + dz * nz, ac = Math.abs(dx * nz - dz * nx), face = 0.1 + p.r * 0.6; if (ac > tool.wide + p.r * 0.5 || al > face || al < -0.3) continue;
-    const low = heightAt(G, p.x, p.z), up = p.y - low; if (up > 0.62) continue; const k = 1 - Math.max(0, up - 0.35) / 0.27, d = Math.min(0.036, (face - al) * 0.5) * k; p.x += nx * d; p.z += nz * d; p.y += d * (0.35 + p.s * 0.9);
+    const low = heightAt(G, p.x, p.z), up = p.y - low; if (up > 0.62) continue; const k = 1 - Math.max(0, up - 0.35) / 0.27, d = Math.min(0.036, (face - al) * 0.5) * k; p.x += nx * d; p.z += nz * d; p.y += d * (0.35 + p.s * 0.9) * (room.flat ?? 1);
   }
   // neighbours keep each other at a distance
   if (order.length < n) { order = new Int32Array(n * 2); where = new Int32Array(n * 2); } start.fill(0);
@@ -42,13 +42,13 @@ function step(G, room, ps, tool, h) {
       p.x -= gx * pen / l2; p.z -= gz * pen / l2; p.y = Math.max(p.y + pen, heightAt(G, p.x, p.z) + p.r * 0.9); p.touch = true;
       const tx = p.x - p.ox, tz = p.z - p.oz, t = len(tx, tz), hold = 0.16 * pen + 0.0002, k = t < hold ? 1 : hold / t; p.x -= tx * k * 0.6; p.z -= tz * k * 0.6;
     }
-    p.vx = (p.x - p.ox) / h; p.vy = Math.min((p.y - p.oy) / h, p.fly > 0 ? 9 : 2.2); p.vz = (p.z - p.oz) / h;
+    p.vx = (p.x - p.ox) / h; p.vy = Math.min((p.y - p.oy) / h, p.fly > 0 ? 9 : room.up ?? 2.2); p.vz = (p.z - p.oz) / h;
     if (p.touch) { const k = 0.55 / Math.max(p.r, 0.09); p.wx += (p.vz * k - p.wx) * 0.2; p.wz += (-p.vx * k - p.wz) * 0.2; }
     const w = len(p.wx, p.wz); if (w > 0.05) { const a = Math.min(w, 11) * h * p.roll; p.q.premultiply(dq.setFromAxisAngle(axis.set(p.wx / w, 0, p.wz / w), a)); }
   }
 }
 /** Moves everything on by `dt` seconds. */
-export function flow(G, room, ps, tool, dt) { if (!(dt > 0)) return; /* two frames in the same instant: speed is distance / time */ const n = dt > 0.02 ? 3 : 2, h = Math.min(dt, 0.04) / n; for (let i = 0; i < n; i++) { if (tool) { tool.x += tool.vx * h; tool.z += tool.vz * h; } step(G, room, ps, tool, h); } }
+export function flow(G, room, ps, tool, dt) { if (!(dt > 0)) return; /* two frames in the same instant: speed is distance / time */ dt = Math.min(dt, 0.1); const n = Math.max(2, Math.ceil(dt / 0.0135)), h = dt / n; /* a slow phone gets more steps, not slow motion */ for (let i = 0; i < n; i++) { if (tool) { tool.x += tool.vx * h; tool.z += tool.vz * h; } step(G, room, ps, tool, h); } }
 /** The top of the heap at every place, to darken what lies below. */
 const tops = new Float32Array(40 * 40), spot = (x, z) => { const i = Math.floor((x + 2.4) / 0.12), k = Math.floor((z + 2.4) / 0.12); return i < 0 || k < 0 || i > 39 || k > 39 ? 0 : k * 40 + i; };
 export function lights(ps) { tops.fill(-9); for (const p of ps) { const k = spot(p.x, p.z); tops[k] = Math.max(tops[k], p.y); } for (const p of ps) { const d = tops[spot(p.x, p.z)] - p.y - 0.05; p.up = d > 0 ? Math.exp(-d * 5) : 1; } }
