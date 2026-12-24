@@ -16,7 +16,7 @@ await p.evaluate(async () => {
   window.step = (s) => { const v = K.view; K.view = null; for (let i = 0; i < s * 40; i++) K.tick(0.025); K.view = v; K.tick(0); };
   window.measure = () => {
     const v = K.vessel, G = v.group, inv = new T.Matrix4(), ray = new T.Raycaster(), solid = []; K.stage.scale.setScalar(1); K.stage.updateMatrixWorld(true); inv.copy(G.matrixWorld).invert();
-    const skip = new Set([v.liquid, ...K.bits.map((b) => b.im), K.oil]); for (const b of K.bits) b.sheet?.traverse((o) => skip.add(o)); /* a fried egg is food, not floor */ for (const x of [v.tool, v.pestle, v.spoon]) x?.traverse((o) => skip.add(o)); G.traverse((o) => { if (o.isMesh && !skip.has(o) && !o.isInstancedMesh) solid.push(o); });
+    const skip = new Set([v.liquid, ...K.bits.map((b) => b.im), K.oil]); for (const b of K.bits) b.sheet?.traverse((o) => skip.add(o)); /* a fried egg is food, not floor */ for (const x of [v.tool, v.pestle, v.spoon, K.pool?.group]) x?.traverse((o) => skip.add(o)); G.traverse((o) => { if (o.isMesh && !skip.has(o) && !o.isInstancedMesh) solid.push(o); });
     const flat = ['grill', 'mat'].includes(K.desc.vessel), cz = v.z ?? 0, N = 80, prof = [], dir = new T.Vector3(0, -1, 0), at = (x, z) => { ray.set(new T.Vector3(x, 6, z).applyMatrix4(G.matrixWorld), dir); const h = ray.intersectObjects(solid, false)[0]; return h ? h.point.applyMatrix4(inv).y : -1; };
     if (!flat) for (let i = 0; i < N; i++) { const r = i * 0.026; prof.push(at(r * 0.94, r * 0.342 + cz)); }
     const oven = K.desc.vessel === 'oven', rim = flat || oven ? 9 : Math.max(...prof), rimR = flat ? 9 : oven ? 1.24 : prof.indexOf(rim) * 0.026, W = { grill: [1.6, 1.12, 0.755], mat: [1.5, 1.4, 0.17] }[K.desc.vessel];

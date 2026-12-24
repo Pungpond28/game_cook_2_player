@@ -124,7 +124,7 @@ function work(mode) { // the big button of a cooking or chopping step; mode is '
   if (s.kind !== 'cook') return;
   const m = mode === true ? 'toss' : (mode === 'stir' || mode === 'toss' ? mode : undefined);
   if (missing(s, mine()) || (s.verb === 'toss' && m === 'stir')) { // stirring a wok never counts, tossing it early does not count yet; both look the same
-    if (!VERBS[s.verb].timed && mine().added.length) {
+    if (!VERBS[s.verb].timed && (mine().added.length || (m === 'stir' && mine().oil))) { // the oil alone can be stirred too
       kitchen.stir(m);
       if (s.verb === 'pound') sfx.pound();
       else if (m === 'stir') sfx.scrape();
@@ -298,7 +298,7 @@ function cooking() {
     const oil = s.oil && !w.oil ? btn('oil', 'ใส่น้ำมัน', 'oil') : '';
     const why = t.timed ? { fire: 'เปิดไฟก่อน', oil: 'ใส่น้ำมันก่อน', food: 'ใส่ของให้ครบก่อน' }[need] : food ? '' : 'ใส่ของก่อน';
     const actBtn = s.verb === 'toss'
-      ? `${btn('stir', 'คน<small>ไม่นับ</small>', 'big stir', why ? 'disabled' : '')}${btn('work', why || (need ? 'โยนกระทะ<small>ใส่ครบจะเริ่มนับ</small>' : 'โยนกระทะ'), 'big', why ? 'disabled' : 'data-v="toss"')}`
+      ? `${btn('stir', 'คน<small>ไม่นับ</small>', 'big stir', why && !w.oil ? 'disabled' : '')}${btn('work', why || (need ? 'โยนกระทะ<small>ใส่ครบจะเริ่มนับ</small>' : 'โยนกระทะ'), 'big', why ? 'disabled' : 'data-v="toss"')}`
       : btn('work', why || (S.timing ? 'หยุด!' : t.timed ? (w.count ? `${t.do}ใหม่` : `เริ่ม${t.do}`) : need ? `${t.do}<small>ใส่ครบแล้วจะเริ่มนับ</small>` : t.do), `big ${S.timing ? 'stop' : ''}`, why ? 'disabled' : '');
     ctl = `${fire || oil ? `<div class="go set">${fire}${oil}</div>` : ''}<div class="go">${actBtn}${need && !t.timed ? '' : `<output>${progress(s, w)}</output>`}</div>`;
   }
@@ -448,10 +448,10 @@ document.addEventListener('submit', (e) => {
   saveName(); $('code').blur(); enter(code);
 });
 document.addEventListener('pointerdown', (e) => {
-  if (e.target.id === 'stage') swipe = { x: e.clientX, y: e.clientY, lx: e.clientX, id: e.pointerId, turn: 0, went: 0, last: null, scrapeAt: 0 };
+  if (e.target.id === 'stage') swipe = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, at: performance.now(), path: 0, sweep: 0, id: e.pointerId, turn: 0, went: 0, last: null, scrapeAt: 0 };
 });
 let swipe = null;
-// Stirring: go round the wok/pot with a finger (or drag horizontally on a plated dish to spin it 360°).
+// Stirring: the spatula goes wherever the finger goes in the wok; full turns count in a bowl or pot (or drag horizontally on a plated dish to spin it 360°).
 document.addEventListener('pointermove', (e) => {
   if (!swipe || e.pointerId !== swipe.id) return;
   const screen = document.body.dataset.screen;
@@ -461,23 +461,27 @@ document.addEventListener('pointermove', (e) => {
     return;
   }
   if (!canCook()) return; const s = step(); if (s.kind !== 'cook' || !['stir', 'mix', 'toss'].includes(s.verb)) return;
+  const moved = Math.hypot(e.clientX - swipe.lx, e.clientY - swipe.ly), now = performance.now(); swipe.lx = e.clientX; swipe.ly = e.clientY; swipe.path += moved; swipe.sweep += moved;
+  const free = kitchen.loose; if (free && swipe.path > 6) kitchen.follow(e.clientX, e.clientY);
+  if (s.verb === 'toss') { // any way of stirring will do here, it only works the sauce in
+    if (swipe.path > 6 && now - swipe.scrapeAt > 170 && moved > 2) { swipe.scrapeAt = now; sfx.scrape(); }
+    if (swipe.sweep > innerWidth * 0.9) { swipe.sweep = 0; work('stir'); } return;
+  }
   const m = kitchen.middle(), dx = e.clientX - m.x, dy = (e.clientY - m.y) * 1.4; if (Math.hypot(dx, dy) < 14) { swipe.last = null; return; }
   const a = Math.atan2(dy, dx);
   if (swipe.last !== null) {
     const d = Math.atan2(Math.sin(a - swipe.last), Math.cos(a - swipe.last));
     swipe.turn += d; swipe.went += Math.abs(d);
-    kitchen.swirl(-d, a);
-    const now = performance.now();
-    if (s.verb === 'toss' && Math.abs(d) > 0.12 && now - swipe.scrapeAt > 140) { swipe.scrapeAt = now; sfx.scrape(); }
+    if (!free) kitchen.swirl(-d, a);
     if (Math.abs(swipe.turn) >= Math.PI * 2) { swipe.turn -= Math.sign(swipe.turn) * Math.PI * 2; work('stir'); }
   }
   swipe.last = a;
 });
 document.addEventListener('pointerup', (e) => {
   if (swipe && swipe.went < 0.8 && canCook()) {
-    const up = swipe.y - e.clientY, s = step();
+    const up = swipe.y - e.clientY, s = step(), flick = up > 40 && performance.now() - swipe.at < 320 && swipe.path < up * 1.35, tap = swipe.path < 10; // a quick straight flick tosses; anything slower was stirring
     if (s.kind === 'chop') work();
-    else if (s.kind === 'cook' && !VERBS[s.verb].timed && (up > 24 || Math.abs(up) < 8)) work(up > 24 ? 'toss' : s.verb === 'toss' ? 'stir' : undefined);
+    else if (s.kind === 'cook' && !VERBS[s.verb].timed && (flick || tap)) work(flick ? 'toss' : s.verb === 'toss' ? 'stir' : undefined);
   }
   swipe = null;
 });

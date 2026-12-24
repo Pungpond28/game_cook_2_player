@@ -12,7 +12,7 @@ const dq = new THREE.Quaternion(), axis = new THREE.Vector3();
 /** One short step. `ps`: pieces { x, y, z, vx, vy, vz, r, wx, wz, s }. `tool`: { x, z, vx, vz, wide } or null. */
 function step(G, room, ps, tool, h) {
   const n = ps.length, damp = Math.exp(-1.6 * h); let sp = 0, nx = 0, nz = 0; if (tool) { sp = len(tool.vx, tool.vz); if (sp > 0.05) { // the blade is held at a slant, so it gathers the food towards the middle
-    const d = len(tool.x, tool.z), k = 0.75 * Math.min(1, d / 0.7) / (d || 1); nx = tool.vx / sp - tool.x * k; nz = tool.vz / sp - tool.z * k; const l = len(nx, nz) || 1; nx /= l; nz /= l; } else tool = null; }
+    const d = len(tool.x, tool.z), k = (tool.free ? 0.4 : 0.75) * Math.min(1, d / 0.7) / (d || 1); nx = tool.vx / sp - tool.x * k; nz = tool.vz / sp - tool.z * k; const l = len(nx, nz) || 1; nx /= l; nz /= l; } else tool = null; }
   for (const p of ps) {
     if (p.touch && room.pull) { const X = p.x - room.x, Z = p.z - room.z, d = len(X, Z), k = room.pull * Math.max(0, d - 0.4) / (d || 1) * h; p.vx -= X * k; p.vz -= Z * k; } // the wall of the wok sends it back
     p.vx *= damp; p.vz *= damp; p.vy = p.vy * damp - GRAVITY * h; const most = p.fly > 0 ? SPEED : 3.2, v = len(p.vx, p.vz); if (v > most) { const k = most / v; p.vx *= k; p.vz *= k; } p.vy = Math.max(-SPEED, Math.min(most, p.vy)); // nothing slows a fall
