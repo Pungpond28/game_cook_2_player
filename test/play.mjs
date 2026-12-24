@@ -40,9 +40,9 @@ for (const act of acts) {
   if (act.k === 'done') { if (await S(C, `S.work.at===${act.at}`)) await C.tap('[data-do=done]'); }
   else if (act.k === 'heat') await C.tap(`[data-do=heat][data-v="${act.v}"]`);
   else if (act.k === 'count') await C.tap('[data-do=work]');
-  else if (['pick', 'add', 'spoon'].includes(act.k)) {
+  else if (['pick', 'add', 'egg', 'spoon'].includes(act.k)) {
     if (act.k === 'pick' && kind === 'pick') { const s = await S(C, 'S.slot'); if (s !== act.slot) await C.tap(`[data-do=slot][data-v="${act.slot}"]`); await C.waitForTimeout(250); }
-    const id = act.id ?? act.ref, desc = await C.evaluate((x) => { const i = cook.kitchen.spots.findIndex((s) => s.id === x); return i; }, id);
+    const id = act.k === 'egg' ? 'egg' : act.id ?? act.ref, desc = await C.evaluate((x) => { const i = cook.kitchen.spots.findIndex((s) => s.id === x); return i; }, id);
     if (desc < 0) throw new Error(`no spot for ${id}`);
     const box = await C.evaluate((i) => { const r = cook.kitchen.spots[i].el.getBoundingClientRect(); const x = r.x + r.width / 2, y = r.y + r.height / 2; return { x, y, w: r.width, h: r.height, hit: document.elementFromPoint(x, y)?.closest('.spot') === cook.kitchen.spots[i].el }; }, desc);
     if (!box.hit || box.w < 44 || box.h < 44) errors.push(`spot ${id}: ${JSON.stringify(box)}`);
@@ -50,10 +50,7 @@ for (const act of acts) {
   } else if (act.k === 'time') {
     await C.tap('[data-do=work]'); const t0 = Date.now(); if (act.s > 2) await shot(C, 'timing'); await C.waitForTimeout(Math.max(0, act.s * 1000 - 60 - (Date.now() - t0))); await C.tap('[data-do=work]');
   } else if (act.k === 'cut') { await C.waitForTimeout(250); await C.waitForFunction((at) => Math.abs(cook.kitchen.knifeAt() - at) < 0.04, act.at, { polling: 'raf', timeout: 13000 }); await C.tap('[data-do=work]'); } // aim like a person
-  else if (kind === 'egg') { // press, wait for the yellow part, let go
-    const q = await C.locator('#hold').boundingBox(); await C.mouse.move(q.x + q.width / 2, q.y + q.height / 2);
-    await C.mouse.down(); await C.waitForTimeout(600); await C.mouse.up(); await C.waitForTimeout(700);
-  } else await C.evaluate((x) => cook.act(x), act);
+  else await C.evaluate((x) => cook.act(x), act);
   await C.waitForTimeout(120);
   if (act.k !== 'done' && before === await S(C, 'JSON.stringify(S.work)')) errors.push(`nothing happened: ${JSON.stringify(act)}`);
   if (!spoiled && kind === 'cook' && act.k === 'add') { // both reload in the middle of a step

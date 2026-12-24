@@ -146,7 +146,7 @@ export class Kitchen {
       if (['wok', 'pan'].includes(desc.vessel)) { this.drops = new THREE.InstancedMesh(this.dropGeo, new THREE.MeshStandardMaterial({ color: '#e8a63c', roughness: 0.25, envMapIntensity: 0.4 }), 22); this.drops.frustumCulled = false; this.hero.add(this.drops); }
       if (!COLD.includes(desc.vessel)) this.steamAt = [0, v.top + 1.1, 0];
       this.pourGear(); this.pourers = []; this.stain = 0; this.coat = 0; this.puddle = null; this.awaited = new Set(); this.shells = []; this.eggs = desc.eggs?.length ?? 0;
-      if (desc.items?.egg && !desc.spots.some((p) => p.id === 'egg')) { this.holdEgg(); this.eggInHand.visible = false; }
+      if (desc.cracks) { this.holdEgg(); this.eggInHand.visible = false; }
     }
     if (k === 'season') {
       { const b = dishOf(1.75, 0.95); this.hero.add(b); this.contact(b); } this.box = [1.9, 2.1, 1.85]; const m = new THREE.MeshStandardMaterial({ color: '#d9b98a', roughness: 0.12 }); this.sauce = mesh(new THREE.CircleGeometry(1, 48), m, 0, 0.1, 0, this.hero); this.sauce.rotation.x = -Math.PI / 2; this.sauceColor = new THREE.Color('#d9b98a'); this.spoons = 0;
@@ -212,9 +212,9 @@ export class Kitchen {
   mark() {
     const d = this.desc; if (!d) return;
     for (const s of this.spots) {
-      const n = s.sauce ? d.spoons?.[s.id] ?? 0 : d.kind === 'cook' ? d.added.indexOf(s.id) + 1 : 0, on = d.sel === s.id || d.garnish === s.id;
-      s.used = d.kind === 'cook' && !s.sauce && n > 0; s.on = on;
-      s.el.classList.toggle('on', on || n > 0); s.el.classList.toggle('used', s.used); s.el.querySelector('i').textContent = n ? (s.sauce ? `${n} ช้อน` : n) : ''; s.el.setAttribute('aria-pressed', on || n > 0);
+      const n = s.sauce ? d.spoons?.[s.id] ?? 0 : d.kind === 'cook' ? d.added.indexOf(s.id) + 1 : 0, on = d.sel === s.id || d.garnish === s.id, egg = d.cracks && s.id === 'egg';
+      s.used = d.kind === 'cook' && !s.sauce && n > 0 && !(egg && !d.count); s.on = on; // eggs stay in the tray until the work starts, for one more
+      s.el.classList.toggle('on', on || n > 0); s.el.classList.toggle('used', s.used); s.el.querySelector('i').textContent = n ? (s.sauce ? `${n} ช้อน` : egg ? `${this.eggs} ฟอง` : n) : ''; s.el.setAttribute('aria-pressed', on || n > 0);
       if (s.body.userData.item) s.body.userData.item.visible = !s.used;
     }
   }
@@ -301,8 +301,8 @@ export class Kitchen {
     if (a.k === 'heat') { this.heat = d.heat = a.v; this.flareT = 0; }
     if (a.k === 'oil') this.pourOil();
     if (a.k === 'add') this.addBits(a.ref, true);
-    if (a.k === 'count') this.stir();
-    if (a.k === 'time') { this.running = false; }
+    if (a.k === 'count') { d.count = (d.count || 0) + 1; this.stir(); }
+    if (a.k === 'time') { d.count = a.s; this.running = false; }
     if (a.k === 'spoon') { const s = this.spots.find((x) => x.id === a.id); if (d.kind === 'cook') this.season(s, a.id); else { if (s) s.pour = 0.75; this.addSauce(a.id); } }
     this.mark();
   }
@@ -317,7 +317,6 @@ export class Kitchen {
     if (!anim) return;
     const e = this.eggInHand; g.scale.setScalar(0.01); this.tween(0.55, (t) => { const u = clamp((t - 0.35) / 0.4); g.scale.setScalar(0.01 + 0.99 * ease(u)); g.position.y = 0.17 + (1 - ease(u)) * 0.9; e.position.set(0, 1.9 - Math.sin(clamp(t / 0.3) * Math.PI) * 0.6, 0.2); e.visible = t < 0.32 || t > 0.95; });
   }
-  press(v) { if (this.eggInHand && this.desc.kind === 'cook') { const e = this.eggInHand; if (e.busy) return; e.visible = v > 0; e.position.set(v ? Math.sin(this.time * 60) * 0.04 * v : 0, this.vessel.top + 1.75 - v * 0.35, 0.25); } else if (this.eggInHand) { this.eggInHand.position.x = v ? Math.sin(this.time * 60) * 0.05 * v : 0; this.eggInHand.position.y = 1.9 - v * 0.55; } }
   addSauce(id) { this.spoons++; const [, kind, inside, label] = SAUCES[id], c = new THREE.Color(inside); this.sauceColor.lerp(c, 1 / (this.spoons * 0.55 + 0.6)); }
   // ---- One screen: oil, eggs and condiments go straight into the pan ----
   /** A bottle comes in from the side, opens, tips, and `then` runs as the first drops land. */
@@ -347,14 +346,15 @@ export class Kitchen {
   }
   /** The shell opens over the pan and the egg drops in. */
   crack(q) {
-    const d = this.desc, e = this.eggInHand, v = this.vessel, y0 = v.top + 1.35, z = v.z ?? 0, n = ++this.eggs; if (!e) return this.eggIn(n);
-    const g = new THREE.Group(), half = [-1, 1].map((s) => { const o = mesh(SHELL, shellMat(), 0, 0, 0, g); o.rotation.z = s * -Math.PI / 2; return o; }), egg = new THREE.Group(); mesh(BALL, mat('#fff3da', { transparent: true, opacity: 0.7, roughness: 0.06 }), 0, 0, 0, egg).scale.set(0.3, 0.26, 0.3); mesh(BALL, mat('#ffa20f', { roughness: 0.12 }), 0, 0.02, 0, egg).scale.setScalar(0.19); g.position.set(0, y0, z + 0.05); egg.visible = g.visible = false; this.hero.add(g, egg);
-    e.busy = true; let in_ = false, open = false; const to = v.top + v.floor + 0.12;
+    const d = this.desc, v = this.vessel, y0 = v.top + 1.35, z = v.z ?? 0, n = ++this.eggs, x0 = n < 2 ? 0 : n % 2 ? -0.4 : 0.4; if (!this.eggInHand) return this.eggIn(n);
+    const e = this.eggInHand.clone(); this.hero.add(e); if (!this.bits.some((b) => b.ref === 'egg')) this.awaited.add('egg'); // each egg has its own shell, so quick taps do not wait for each other
+    const g = new THREE.Group(), half = [-1, 1].map((s) => { const o = mesh(SHELL, shellMat(), 0, 0, 0, g); o.rotation.z = s * -Math.PI / 2; return o; }), egg = new THREE.Group(); mesh(BALL, mat('#fff3da', { transparent: true, opacity: 0.7, roughness: 0.06 }), 0, 0, 0, egg).scale.set(0.3, 0.26, 0.3); mesh(BALL, mat('#ffa20f', { roughness: 0.12 }), 0, 0.02, 0, egg).scale.setScalar(0.19); g.position.set(x0, y0, z + 0.05); egg.visible = g.visible = false; this.hero.add(g, egg);
+    let in_ = false, open = false; const to = v.top + v.floor + 0.12;
     this.tween(0.85, (t) => {
-      if (this.desc !== d) return; e.visible = t < 0.2; e.position.set(0, y0 - Math.sin(clamp(t / 0.2) * Math.PI) * 0.3, z + 0.05);
+      if (this.desc !== d) return; e.visible = t < 0.2; e.position.set(x0, y0 - Math.sin(clamp(t / 0.2) * Math.PI) * 0.3, z + 0.05);
       if (t >= 0.2) { g.visible = true; const u = ease(clamp((t - 0.2) / 0.25)), out = clamp((t - 0.7) / 0.3); half.forEach((o, i) => { const s = i ? 1 : -1; o.position.set(s * (u * 0.34 + out * 1.6), u * 0.08 + out * 0.9, 0); o.rotation.z = s * (-Math.PI / 2 + u * 0.95); o.scale.setScalar(1 - out * 0.98); }); }
-      if (t >= 0.3) { const u = clamp((t - 0.3) / 0.22); egg.visible = u < 1; egg.position.set(0, y0 - (y0 - to) * u * u, z); egg.scale.set(1, 1 + u * 0.5, 1); if (u === 1 && !in_) { in_ = true; this.eggIn(n); if (q < 0.6) this.shellBits(); } }
-      if (t === 1 && !open) { open = true; e.busy = false; e.visible = false; g.removeFromParent(); egg.removeFromParent(); }
+      if (t >= 0.3) { const u = clamp((t - 0.3) / 0.22); egg.visible = u < 1; egg.position.set(x0, y0 - (y0 - to) * u * u, z); egg.scale.set(1, 1 + u * 0.5, 1); if (u === 1 && !in_) { in_ = true; this.awaited.delete('egg'); this.eggIn(n); if (q < 0.6) this.shellBits(); } }
+      if (t === 1 && !open) { open = true; e.removeFromParent(); g.removeFromParent(); egg.removeFromParent(); }
     });
   }
   shellBits() { const v = this.vessel; for (let i = 0; i < 4; i++) { const o = mesh(CHIP, shellMat(), (Math.random() - 0.5) * 0.7, v.floor + 0.2, (v.z ?? 0) + (Math.random() - 0.5) * 0.7, v.group); o.rotation.set(Math.random() * 3, Math.random() * 3, 0); this.shells.push(o); } }
@@ -375,7 +375,7 @@ export class Kitchen {
   }
   addBits(ref, fly) {
     const spot = this.spots.find((s) => s.id === ref), id = spot?.item ?? this.desc.items?.[ref]; if (!id) return; const pool = this.frying && id === 'egg_mix' ? [omeletGeo('wok', wokFloor), omeletMat(0), 1.12, 1, 0] : poolOf(id, this.desc.vessel); if (pool) return this.addPool(ref, id, pool, fly);
-    const b = { ref, id, t: fly ? 0 : 9, hop: 9, from: spot ? spot.home.clone() : new THREE.Vector3(0, 1.8, 0.2), heat: this.desc.done?.includes(ref) ? 1 : fly || COLD.includes(this.desc.vessel) ? 0 : 0.6 }; this.fill(b); this.bits.push(b); if (fly && this.loose && id !== 'egg') this.throwIn(b); else this.layBit(b); this.shade(!!this.flowing || !!b.tumble); this.drawBits(b);
+    const b = { ref, id, t: fly ? 0 : 9, hop: 9, from: spot && !(this.desc.cracks && ref === 'egg') ? spot.home.clone() : new THREE.Vector3(0, 1.8, 0.2), heat: this.desc.done?.includes(ref) ? 1 : fly || COLD.includes(this.desc.vessel) ? 0 : 0.6 }; this.fill(b); this.bits.push(b); if (fly && this.loose && id !== 'egg') this.throwIn(b); else this.layBit(b); this.shade(!!this.flowing || !!b.tumble); this.drawBits(b);
   }
   /** Into a wok, pan or bowl it just falls, and settles there by itself. */
   throwIn(b) {
