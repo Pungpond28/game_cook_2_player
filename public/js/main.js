@@ -18,7 +18,7 @@ const S = {
   v: null, status: 'off', end: null, peekEnd: null, // the room
   task: null, work: null, seq: 0, unacked: [], slot: null, // the cooking, possibly a step ahead of the room
   name: load('cook-name', ''), invited: (new URLSearchParams(location.search).get('r') ?? '').match(/^\d{4}$/)?.[0] ?? '',
-  busy: false, sound: load('cook-sound', '1') === '1', demo: 0, timing: 0,
+  busy: false, dark: false, sound: load('cook-sound', '1') === '1', demo: 0, timing: 0,
 };
 const kitchen = new Kitchen($('gl'), $('spots'), tapSpot);
 const on = { message, refused, status(s) { S.status = s; render(); } }, online = new Net(on), alone = new Solo(on);
@@ -378,8 +378,8 @@ function render() {
   if (views) { views.hidden = !['cook', 'watch'].includes(screen) || step()?.kind !== 'cook'; $('cam-name').textContent = CAM_VIEWS[kitchen.camView]?.name ?? 'มุม'; }
   document.body.classList.toggle('mute', !S.sound);
   const lost = v && S.status !== 'open', paused = v?.paused && !lost;
-  $('cover').hidden = !(lost || paused);
-  html($('cover'), lost ? '<div><h2>สัญญาณหลุด</h2><p>กำลังต่อใหม่ให้อยู่…</p></div>' : paused ? `<div><h2>พักก่อน</h2><p>รอ ${who(1 - v.seat)} กลับเข้ามา เวลาหยุดไว้ให้แล้ว</p>${btn('share', 'ส่งลิงก์ชวนอีกครั้ง', 'ghost')}${btn('leave', 'ออกจากห้อง', 'text')}</div>` : '');
+  $('cover').hidden = !(S.dark || lost || paused);
+  html($('cover'), S.dark ? `<div><h2>ภาพหายไป</h2><p>เครื่องคืนภาพ 3D ให้ไม่ได้ เปิดเกมใหม่จะกลับมา${v?.solo ? ' แต่จานนี้ต้องเริ่มใหม่' : ''}</p>${btn('again', 'เปิดเกมใหม่')}</div>` : lost ? '<div><h2>สัญญาณหลุด</h2><p>กำลังต่อใหม่ให้อยู่…</p></div>' : paused ? `<div><h2>พักก่อน</h2><p>รอ ${who(1 - v.seat)} กลับเข้ามา เวลาหยุดไว้ให้แล้ว</p>${btn('share', 'ส่งลิงก์ชวนอีกครั้ง', 'ghost')}${btn('leave', 'ออกจากห้อง', 'text')}</div>` : '');
 }
 let toastTimer;
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 3200); }
@@ -402,6 +402,7 @@ const DO = {
   async create() { saveName(); S.busy = true; render(); try { enter(await createRoom()); } catch { S.busy = false; toast('เปิดห้องไม่ได้ ลองใหม่อีกที'); render(); } },
   join() { saveName(); enter(S.invited); },
   solo() { saveName(); net = alone; net.join(S.name); },
+  again() { location.reload(); },
   uninvite() { saveName(); S.invited = ''; history.replaceState(null, '', location.pathname + location.hash); render(); },
   share, work, stir() { work('stir'); },
   swap() { net.send({ t: 'set', holder: 1 - S.v.holder }); },
@@ -510,13 +511,14 @@ function tune(dt) { // drop the resolution if this device cannot keep up
   if (kitchen.quality < 0.6 || (before && avg > before * 0.9)) { settled = true; return; }
   before = avg; kitchen.quality *= 0.78; size();
 }
-let was = 0, demoAt = 0, sec = -1;
+let was = 0, demoAt = 0, sec = -1, darkFor = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = was ? Math.min(0.25, (now - was) / 1000) : 0; was = now; now = performance.now();
   const v = S.v;
+  darkFor = kitchen.lost ? darkFor + dt : 0; if (S.dark !== darkFor > 8) { S.dark = darkFor > 8; render(); }
   let drew = false; // pictures are drawn on the main canvas, so it has to be painted again afterwards
-  for (let img; (img = pics.shift());) if (img.isConnected) { draw(img); drew = true; break; }
+  for (let img; !kitchen.lost && (img = pics.shift());) if (img.isConnected) { draw(img); drew = true; break; }
   if ((!v || (v.phase === 'lobby' && !v.settings.dish)) && now > demoAt) {
     demoAt = now + 6000;
     S.demo = (S.demo + 1) % READY.length;
@@ -539,7 +541,7 @@ function frame(now) {
     kitchen.tick(dt); tune(dt);
   }
 }
-setSound(S.sound); size(); render();
+setSound(S.sound); size(); render(); boot.done();
 if (S.invited && load(`cook-seat-${S.invited}`, null) !== null) enter(S.invited); // back to the room this device was in
  requestAnimationFrame(frame);
 if (location.hash === '#debug') window.cook = { S, kitchen, dishDesc, get net() { return net; }, act };

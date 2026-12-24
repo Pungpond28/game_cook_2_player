@@ -85,16 +85,23 @@ export const CAM_VIEWS = [
   { name: 'ขวา',     yaw: 0.58, pitch: -0.04, dist: 1.04 },
 ];
 const FIRE_COL = [new THREE.Color('#5cb4ff'), new THREE.Color('#ffad5c'), new THREE.Color('#ff842e')];
+const MOST = 3e6; // pixels on the canvas: a phone showing the desktop site asks for twice as many, and may then drop the graphics altogether
+/** The 3D context: the good one, or the plain one where memory is short. */
+function context(canvas) {
+  const good = { alpha: true, antialias: true, powerPreference: 'high-performance' }, gl = canvas.getContext('webgl2', good) ?? canvas.getContext('webgl2', { alpha: true, antialias: false });
+  if (!gl) throw new Error('no WebGL 2'); return gl;
+}
 export class Kitchen {
   constructor(canvas, layer, onTap) {
     this.warmed = new Map(); // kept, so that their programs stay
     this.soy = new THREE.Color('#4a2210');
     Object.assign(this, { canvas, layer, onTap, spots: [], tweens: [], bits: [], time: 0, desc: null, rect: { x: 0, y: 0, w: 1, h: 1 }, thumbs: new Map(), quality: 1, running: false, knife: null, live: false, camView: 0, camYaw: 0, targetYaw: 0, viewPitch: 0, targetPitch: 0, viewDist: 1, targetDist: 1, plateHold: 0 });
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas, context: context(canvas), antialias: true, alpha: true });
+    this.lost = false; // the phone may take the graphics away while the page is in the background, and give them back later
+    canvas.addEventListener('webglcontextlost', () => { this.lost = true; }); canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.lamps(); });
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.setClearColor(0, 0);
     this.scene = new THREE.Scene(); this.market = this.scene.background = marketTexture();
-    const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environment = new THREE.PMREMGenerator(r).fromScene(lampRoom(), 0.03).texture; this.scene.environmentIntensity = 0.5;
+    this.scene.environmentIntensity = 0.5;
     const sun = this.sun = new THREE.DirectionalLight('#ffe3bd', 3.6); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.radius = 4; sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.012;
     this.scene.add(sun, sun.target, new THREE.HemisphereLight('#e2d2c4', '#3a2014', 0.24));
     const rim = new THREE.DirectionalLight('#ffd9b0', 0.55); rim.position.set(-4, 7, 7); this.scene.add(rim);
@@ -110,7 +117,7 @@ export class Kitchen {
     this.cam = new THREE.PerspectiveCamera(27, 1, 1, 90);
     this.stage = new THREE.Group(); this.scene.add(this.stage);
     // Pictures for menus are drawn with the same renderer.
-    this.pic = new THREE.Scene(); this.pic.environment = env; this.pic.environmentIntensity = 0.75;
+    this.pic = new THREE.Scene(); this.lamps(); this.pic.environmentIntensity = 0.75;
     const l = new THREE.DirectionalLight('#fff4de', 2.4); l.position.set(-3, 7, 5); this.pic.add(l);
     this.picCam = new THREE.PerspectiveCamera(24, 1, 0.1, 50);
     const soft = canvasTexture(64, 64, (x) => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
@@ -225,10 +232,12 @@ export class Kitchen {
     }
   }
 
+  /** The light all around. It is drawn on the graphics chip and kept nowhere else, so it has to be drawn again after a loss. */
+  lamps() { const make = (scene, blur) => new THREE.PMREMGenerator(this.renderer).fromScene(scene, blur).texture; this.pic.environment = make(new RoomEnvironment(), 0.04); this.scene.environment = make(lampRoom(), 0.03); }
   // ---- Placing things so they fill the free part of the screen ----
   layout(rect) { if (rect.w < 40 || rect.h < 40) rect = { x: 0, y: 0, w: this.w, h: this.h }; const o = this.rect; if (rect.x === o.x && rect.y === o.y && rect.w === o.w && rect.h === o.h && rect.foot === o.foot && !this.stale) return; this.rect = rect; this.stale = false; this.arrange(); }
   resize(w, h) {
-    this.w = w; this.h = h; this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75) * this.quality); this.renderer.setSize(w, h, false); this.stale = true;
+    this.w = w; this.h = h; this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75, Math.sqrt(MOST / (w * h || 1))) * this.quality); this.renderer.setSize(w, h, false); this.stale = true;
   }
   arrange() {
     if (!this.desc || !this.w) return;

@@ -43,8 +43,10 @@ export const SCANS = {
 const files = new Map(), ready = new Map(), made = new Map(), loader = new GLTFLoader(), listeners = new Set();
 const fileOf = (id) => SCANS[id].file ?? id, bitOf = (id) => SCANS[id].bit ?? fileOf(id);
 
+/** Asks again when the signal drops for a moment: 1, then 4 seconds later. */
+const patient = (get, wait = 1000) => get().catch((e) => { if (wait > 4000) throw e; return new Promise((r) => setTimeout(r, wait)).then(() => patient(get, wait * 4)); });
 function fetchFile(name) {
-  if (!files.has(name)) files.set(name, loader.loadAsync(`./models/${name}.glb`).then(({ scene }) => {
+  if (!files.has(name)) files.set(name, patient(() => loader.loadAsync(`./models/${name}.glb`)).then(({ scene }) => {
     let m = null; scene.traverse((o) => { if (o.isMesh) m ??= o; }); m.removeFromParent(); m.castShadow = m.receiveShadow = true; m.material.envMapIntensity = 1; if (m.material.map) m.material.map.anisotropy = 4;
     ready.set(name, m); for (const f of listeners) f(Object.keys(SCANS).filter((id) => fileOf(id) === name || bitOf(id) === name));
   }).catch((e) => console.warn('model', name, e?.message)));
@@ -56,7 +58,7 @@ export const loadModels = (ids) => Promise.all([...[...new Set(ids.filter((id) =
 const TILES = new Set(['pork', 'chicken', 'beef', 'salmon', 'tuna', 'duck', 'ham', 'cucumber', 'carrot', 'lime', 'mango', 'potato', 'onion', 'papaya', 'sweet_potato', 'pumpkin', 'shallot', 'strawberry', 'cabbage', 'galangal']);
 const tiles = new Map(), pictures = new THREE.TextureLoader();
 function fetchTile(id) {
-  if (!tiles.has(id)) { const t = { map: null }; tiles.set(id, t); t.wait = pictures.loadAsync(`./models/t_${id}.webp`).then((m) => { m.colorSpace = THREE.SRGBColorSpace; m.wrapS = m.wrapT = THREE.MirroredRepeatWrapping; m.anisotropy = 4; t.map = m; for (const f of listeners) f([id]); }).catch((e) => console.warn('tile', id, e?.message)); }
+  if (!tiles.has(id)) { const t = { map: null }; tiles.set(id, t); t.wait = patient(() => pictures.loadAsync(`./models/t_${id}.webp`)).then((m) => { m.colorSpace = THREE.SRGBColorSpace; m.wrapS = m.wrapT = THREE.MirroredRepeatWrapping; m.anisotropy = 4; t.map = m; for (const f of listeners) f([id]); }).catch((e) => console.warn('tile', id, e?.message)); }
   return tiles.get(id).wait;
 }
 /** The photographed surface of an item, or null while it is not here. */
@@ -76,7 +78,7 @@ const shapes = new Map();
 export function partsOf(name) {
   if (!shapes.has(name)) {
     const s = { parts: null }; shapes.set(name, s);
-    s.wait = loader.loadAsync(`./models/b_${name}.glb`).then(({ scene }) => { const p = {}; scene.updateMatrixWorld(true); scene.traverse((o) => { if (o.isMesh) p[o.name] = o.geometry.applyMatrix4(o.matrixWorld); }); s.parts = p; for (const f of listeners) f(['b_' + name]); }).catch((e) => console.warn('shape', name, e?.message));
+    s.wait = patient(() => loader.loadAsync(`./models/b_${name}.glb`)).then(({ scene }) => { const p = {}; scene.updateMatrixWorld(true); scene.traverse((o) => { if (o.isMesh) p[o.name] = o.geometry.applyMatrix4(o.matrixWorld); }); s.parts = p; for (const f of listeners) f(['b_' + name]); }).catch((e) => console.warn('shape', name, e?.message));
   }
   return shapes.get(name).parts;
 }
@@ -111,7 +113,7 @@ export const WOODS = { counter: { file: 'wood', repeat: [2.6, 1.3], bump: 0.5, c
 export async function loadWood(material, set = WOODS.counter) {
   const l = new THREE.TextureLoader();
   try {
-    const [map, rough, normal] = await Promise.all(['dif', 'rou', 'nor'].map((n) => l.loadAsync(`./models/${set.file}_${n}.webp`)));
+    const [map, rough, normal] = await Promise.all(['dif', 'rou', 'nor'].map((n) => patient(() => l.loadAsync(`./models/${set.file}_${n}.webp`))));
     map.colorSpace = THREE.SRGBColorSpace;
     for (const t of [map, rough, normal]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...set.repeat); t.center.set(0.5, 0.5); t.rotation = Math.PI / 2; t.anisotropy = 8; }
     Object.assign(material, { map, roughnessMap: rough, normalMap: normal, bumpMap: null, roughness: 1.15 }); material.normalScale.set(set.bump, set.bump); material.color.setRGB(...set.color); material.needsUpdate = true;
