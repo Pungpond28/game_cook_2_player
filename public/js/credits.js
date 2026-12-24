@@ -63,5 +63,6 @@ export const CREDITS = [
   ["Oatmilk - Simple Paper Drink Carton", "Marc Sawyer", "https://sketchfab.com/3d-models/fc0079078ca74c919b803ae4bace6fdc", "CC BY 4.0"],
   ["Milk Bottle", "Rasyinggan 3D", "https://sketchfab.com/3d-models/4ccf0fa531124ac29b4c8173471f8e1b", "CC BY 4.0"],
   ["Wok Turner: Class Kitchenware", "epaskach", "https://sketchfab.com/3d-models/b7e62bde286047c0a769a3ea6bd3f19b", "CC BY 4.0"],
+  ["Chef's knife", "Davide Specchi", "https://sketchfab.com/3d-models/85ededce157545e68e51fa87768a08cb", "CC BY 4.0"],
   ["Dark Wooden Planks", "Poly Haven", "https://polyhaven.com/a/dark_wooden_planks", "CC0"],
 ];

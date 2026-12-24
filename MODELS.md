@@ -1,6 +1,6 @@
 # โมเดลทั้งหมดในเกม
 
-- ไฟล์ที่เกมใช้จริงอยู่ใน [public/models](public/models) (.glb 112 ไฟล์, ลายผิว .webp 27 ไฟล์)
+- ไฟล์ที่เกมใช้จริงอยู่ใน [public/models](public/models) (.glb 114 ไฟล์, ลายผิว .webp 28 ไฟล์)
 - โหลดทั้งชุด: กด Code → Download ZIP ในหน้าแรกของ repo
 - ต้นฉบับมาจากเว็บแจกโมเดล ย่อขนาดและปรับสีใน Blender ด้วยสคริปต์ใน [tools/blender](tools/blender)
 - โมเดล CC BY ต้องให้เครดิตผู้ทำเสมอ ห้ามลบหน้าเครดิตในเกม (`public/js/credits.js`)
@@ -27,11 +27,13 @@
 | [b_hot.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/b_hot.glb) | 85 KB |
 | [b_jar.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/b_jar.glb) | 105 KB |
 | [b_jar2.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/b_jar2.glb) | 81 KB |
+| [b_knife.glb](https://github.com/Pungpond28/game_cook_2_player/blob/feat/wok-hei-v2/public/models/b_knife.glb) | 93 KB |
 | [b_pet.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/b_pet.glb) | 74 KB |
 | [b_shaker.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/b_shaker.glb) | 83 KB |
 | [b_soy.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/b_soy.glb) | 109 KB |
 | [b_square.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/b_square.glb) | 103 KB |
 | [b_squeeze.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/b_squeeze.glb) | 65 KB |
+| [b_turner.glb](https://github.com/Pungpond28/game_cook_2_player/blob/feat/wok-hei-v2/public/models/b_turner.glb) | 244 KB |
 | [cabbage.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/cabbage.glb) | 88 KB |
 | [carrot.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/carrot.glb) | 59 KB |
 | [cashew.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/cashew.glb) | 51 KB |

@@ -14,7 +14,7 @@ const at = (g, x, z) => { // between the middles of four cells
 export function join(b, p, grain) {
   const wide = grain ? b.rad : Math.max(b.rad, (b.reach || 0) * 0.7); p.vx = p.vz = 0; p.c = null;
   p.room = (grain ? 12 * b.rad ** 3 : 3 * wide * wide * b.rad) * (p.big || p.size) ** 2; p.span = grain ? 0 : wide * (p.big || p.size); p.low = b.rad * (grain ? 0.35 : 0.7);
-  p.rank = -1; p.want = grain ? p.s : b.id === 'egg' ? 0.55 + p.s * 0.45 : b.reach > 0.09 ? 0.8 + p.s * 0.25 : p.s; // chunks show on top, grains and small cuts lie all through
+  p.rank = -1; p.want = grain ? p.s : b.id === 'egg' ? 0.55 + p.s * 0.45 : b.reach > 0.09 ? 0.8 + p.s * 0.25 : 0.5 + p.s * 0.54; // chunks show on top, small cuts lie in the upper half, grains all through
   p.lump = Math.sin(p.x * 11 + Math.sin(p.z * 9) * 1.7) * Math.cos(p.z * 10 - p.x * 3); // neighbours hang together in small lumps
 }
 /** How deep the food lies, a little evened out. */

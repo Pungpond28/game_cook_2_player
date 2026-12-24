@@ -6,6 +6,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { ITEMS } from './dishes.js';
 import { mat } from './textures.js';
 import { omeletGeo, omeletMat } from './omelet.js';
+import { layCuts } from './cutting.js';
 import { real, tileOf, pieceOf, bareOf, loadModels, partsOf, loadShapes } from './assets.js';
 import { noodleGeo, nestGeo, noodleMat, leafGeo as greenGeo, leafMat, vegMat, wedgeGeo, petalGeo, sliceGeo, shredGeo, cutGeo, crumbGeo, crossMat, flat, made } from './food.js';
 export { mat };
@@ -143,10 +144,11 @@ const WHOLE = { shrimp: [8, 0.58, 0.5], dried_shrimp: [16, 0.26, 1.6], peanut: [
 const skins = new Map();
 const surface = (id, key, o) => { const map = tileOf(id); if (!map) return null; const k = id + key; if (!skins.has(k)) skins.set(k, new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 1.2, side: THREE.DoubleSide, ...o })); return skins.get(k); };
 // How much of each piece a cook would really cut: [how many times as many, how many times the size]. A wok is 34 cm across.
-const TRIM = { ham: [2, 0.58], chinese_sausage: [1.5, 0.7], sausage: [2, 0.55], chashu: [1.3, 0.72], garlic: [2, 0.45], onion: [1.3, 0.7], shallot: [1.2, 0.75], bell: [1.3, 0.7], tofu: [1.7, 0.74], squid: [1.4, 0.7], crab: [1.3, 0.72], fish_ball: [1.2, 0.85],
+const TRIM = { ham: [2, 0.58], chinese_sausage: [1.9, 0.55], sausage: [2, 0.55], chashu: [1.3, 0.72], garlic: [2, 0.45], onion: [1.9, 0.48], shallot: [1.5, 0.62], bell: [1.9, 0.48], spring_onion: [3, [0.74, 0.44, 0.74]], lemongrass: [1.7, [0.72, 0.4, 0.72]], chili: [1.8, 0.6], green_chili: [1.8, 0.6], long_bean: [1.4, 0.74], sprout: [1.6, 0.7],
+  morning_glory: [1.5, 0.7], kale: [1.3, 0.75], baby_corn: [1.4, 0.8], shiitake: [1.3, 0.75], basil: [1.4, 0.78], sweet_basil: [1.4, 0.78], tofu: [1.7, 0.74], squid: [1.4, 0.7], crab: [1.3, 0.72], fish_ball: [1.2, 0.85],
   eggplant: [1.6, 0.62], avocado: [1.5, 0.62], pumpkin: [1.6, 0.62], potato: [2, 0.5], lime: [1, 0.62], tomato: [1.1, 0.8], peas: [2.2, 0.45], peanut: [1.8, 0.55], cashew: [1.2, 0.78], strawberry: [1.2, 0.8], papaya: [1.7, [0.5, 0.72, 0.5]], mushroom: [1.2, 0.85],
-  galangal: [1, 0.8], carrot: [1.2, 0.75], cucumber: [1, 0.85], egg: [2.6, 0.5], rice: [0.95, [0.76, 0.76, 0.86]], brown_rice: [0.95, [0.76, 0.76, 0.86]] };
-const TRIMS = { slab: [1.7, 0.68], mince: [1.9, 0.56] };
+  galangal: [1, 0.8], carrot: [1.6, 0.62], cucumber: [1, 0.85], egg: [2.6, 0.5], rice: [0.95, [0.76, 0.76, 0.86]], brown_rice: [0.95, [0.76, 0.76, 0.86]] };
+const TRIMS = { slab: [2, 0.54], mince: [1.9, 0.56] };
 export function bitsOf(id) {
   const b = wholeBits(id), t = TRIM[id] ?? TRIMS[ITEMS[id][1]]; if (!t) return b; const [k, f] = t, s = b[3], F = Array.isArray(f) ? f : [f, f, f];
   return [b[0], b[1], Math.round(b[2] * k), (Array.isArray(s) ? s : [s, s, s]).map((v, i) => v * F[i]), b[4]];
@@ -286,7 +288,7 @@ function bunchOf(id) { // [geometry along x, material, capped], or null when thi
 }
 /** The part of a triangle soup between two planes across x, and the faces the knife leaves. */
 function between(parts, x0, x1, capped) {
-  const names = Object.keys(parts[0].attributes), size = names.map((n) => parts[0].attributes[n].itemSize), at = names.indexOf('position'), out = names.map(() => []), cap = [], uv = [];
+  const names = Object.keys(parts[0].attributes), size = names.map((n) => parts[0].attributes[n].itemSize), at = names.indexOf('position'), out = names.map(() => []), cap = [], uv = [], side = [];
   for (const g of parts) {
     const A = names.map((n) => g.attributes[n]), seg = [[], []];
     for (let t = 0; t < A[at].count; t += 3) {
@@ -301,30 +303,40 @@ function between(parts, x0, x1, capped) {
       }
       for (let j = 1; j < poly.length - 1; j++) for (const v of [poly[0], poly[j], poly[j + 1]]) v.forEach((c, n) => out[n].push(...c));
     }
-    if (capped) for (const s of seg) if (s.length > 4) { const c = [0, 1, 2].map((h) => s.reduce((a, p) => a + p[h], 0) / s.length); const w = [1, 2].map((h) => Math.max(...s.map((p) => Math.abs(p[h] - c[h]))) * 2 || 1), at2 = (p) => [0.5 + (p[2] - c[2]) / w[1], 0.5 + (p[1] - c[1]) / w[0]]; for (let j = 0; j + 1 < s.length; j += 2) { cap.push(...c, ...s[j], ...s[j + 1]); uv.push(0.5, 0.5, ...at2(s[j]), ...at2(s[j + 1])); } }
+    if (capped) for (const [q, s] of seg.entries()) if (s.length > 4) { const out = q ? 1 : -1; const c = [0, 1, 2].map((h) => s.reduce((a, p) => a + p[h], 0) / s.length); const w = [1, 2].map((h) => Math.max(...s.map((p) => Math.abs(p[h] - c[h]))) * 2 || 1), at2 = (p) => [0.5 + (p[2] - c[2]) / w[1], 0.5 + (p[1] - c[1]) / w[0]]; for (let j = 0; j + 1 < s.length; j += 2) { const p = s[j], q = s[j + 1], [a, b] = ((p[1] - c[1]) * (q[2] - c[2]) - (p[2] - c[2]) * (q[1] - c[1])) * out > 0 ? [p, q] : [q, p]; cap.push(...c, ...a, ...b); uv.push(0.5, 0.5, ...at2(a), ...at2(b)); side.push(out, out, out); } }
   }
   const g = new THREE.BufferGeometry(); names.forEach((n, i) => g.setAttribute(n, new THREE.Float32BufferAttribute(out[i], size[i])));
-  let c = null; if (cap.length) { c = new THREE.BufferGeometry(); c.setAttribute('position', new THREE.Float32BufferAttribute(cap, 3)); c.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); const F = c.attributes.position, N = new Float32Array(cap.length); for (let i = 0; i < F.count; i++) N[i * 3] = F.getX(i) < (x0 + x1) / 2 || x1 > 5 ? -1 : 1; c.setAttribute('normal', new THREE.BufferAttribute(N, 3)); } return [g, c];
+  let c = null; if (cap.length) { c = new THREE.BufferGeometry(); c.setAttribute('position', new THREE.Float32BufferAttribute(cap, 3)); c.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); const F = c.attributes.position, N = new Float32Array(cap.length); for (let i = 0; i < F.count; i++) N[i * 3] = side[i]; c.setAttribute('normal', new THREE.BufferAttribute(N, 3)); } return [g, c];
 }
-function cutBunch(id, cuts, [parts, m, capped]) {
-  const g = new THREE.Group(), L = cutLength(id), edges = [0, ...cuts, 1], [, , skinColour, inner = '#e6efc6'] = ITEMS[id], flesh = WHOLE_CUT[id] ? crossMat(id, skinColour, inner, new THREE.Color(inner).lerp(new THREE.Color('#fffbe0'), 0.5).getStyle()) : mat(inner, { side: THREE.DoubleSide, roughness: 0.45 });
+/** Short lengths of a bunch do not stay in line: each one turns, slides and tips a little by itself. */
+function strewn(list, seed, w) {
+  const r = seeded(seed), all = list.map(([body, cap]) => {
+    body.computeBoundingBox(); const b = body.boundingBox, c = b.getCenter(new THREE.Vector3()), thick = b.max.y - b.min.y, free = Math.max(0, Math.min(1, 1.7 - 0.4 * w / thick)), M = new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z);
+    const yaw = (r() - 0.5) * 2.2 * free, tip = r() < free * 0.45 ? 0.9 + r() * 0.6 : 0; M.premultiply(new THREE.Matrix4().makeRotationZ(tip)).premultiply(new THREE.Matrix4().makeRotationY(yaw)); for (const g of [body, cap]) g?.applyMatrix4(M);
+    body.computeBoundingBox(); const y = Math.max(-body.boundingBox.min.y, tip ? 0 : c.y), T = new THREE.Matrix4().makeTranslation(c.x + (r() - 0.5) * 0.3 * free * w, y, c.z * (1 + 0.5 * free) + (r() - 0.5) * 0.2 * free); for (const g of [body, cap]) g?.applyMatrix4(T); return [body, cap];
+  });
+  return [0, 1].map((k) => { const gs = all.map((q) => q[k]).filter(Boolean); if (!gs.length) return null; const g = new THREE.BufferGeometry(); for (const n of Object.keys(gs[0].attributes)) g.setAttribute(n, new THREE.Float32BufferAttribute(gs.flatMap((q) => Array.from(q.attributes[n].array)), gs[0].attributes[n].itemSize)); return g; });
+}
+function cutBunch(id, cuts, [parts, m, capped], old) {
+  const g = new THREE.Group(), L = cutLength(id), edges = [0, ...cuts, 1], [, , skinColour, inner = '#e6efc6'] = ITEMS[id], flesh = crossMat(id, skinColour, inner, new THREE.Color(inner).lerp(new THREE.Color('#fffbe0'), 0.5).getStyle());
   for (let i = 0; i < edges.length - 1; i++) {
-    const piece = new THREE.Group(), [body, cap] = between(parts, i ? (edges[i] - 0.5) * L : -9, i < edges.length - 2 ? (edges[i + 1] - 0.5) * L : 9, capped);
-    mesh(body, m, 0, 0, 0, piece); if (cap) mesh(cap, flesh, 0, 0, 0, piece);
-    piece.position.x = (i - (edges.length - 2) / 2) * 0.09; piece.userData.own = true; g.add(piece);
+    const piece = new THREE.Group(), x0 = i ? (edges[i] - 0.5) * L : -9, x1 = i < edges.length - 2 ? (edges[i + 1] - 0.5) * L : 9, w = (edges[i + 1] - edges[i]) * L;
+    const [body, cap] = capped && parts.length > 1 && cuts.length ? strewn(parts.map((p) => between([p], x0, x1, true)).filter(([b]) => b.attributes.position.count), id + edges[i] + edges[i + 1], w) : between(parts, x0, x1, capped);
+    const mid = ((edges[i] + edges[i + 1]) / 2 - 0.5) * L; mesh(body, m, -mid, 0, 0, piece); if (cap) mesh(cap, flesh, -mid, 0, 0, piece); g.add(piece);
   }
-  return g;
+  return layCuts(g, L, edges, capped && parts.length === 1, old);
 }
-export function cutBody(id, cuts) {
-  const bunch = bunchOf(id); if (bunch) return cutBunch(id, cuts, bunch);
+/** The food on the board, cut at `cuts`. `old` is what lay there before, so new slices start from it (see cutting.js). */
+export function cutBody(id, cuts, old) {
+  const bunch = bunchOf(id); if (bunch) return cutBunch(id, cuts, bunch, old);
   const [, shape, a, b = new THREE.Color(a).lerp(new THREE.Color('#fff'), 0.45).getStyle()] = ITEMS[id], d = bodyOf(id), g = new THREE.Group();
   const green = shape === 'leaf', tint = green ? { vertexColors: true, roughness: 0.75 } : { roughness: shape === 'slab' ? 0.62 : 0.5, tex: shape === 'slab' ? 'meat' : 'skin' };
   const photo = !green && surface(id, 'skin', { roughness: shape === 'slab' ? 0.5 : 0.42, ...(id === 'shallot' && { color: new THREE.Color().setRGB(0.42, 1.5, 1.7) }) });
-  const skin = photo || mat(a, { ...tint, side: THREE.DoubleSide }), inside = green || d.box ? mat(b, { ...tint, roughness: 0.65, side: THREE.DoubleSide }) : shape === 'slab' ? photo || mat(b, { ...tint, side: THREE.DoubleSide }) : crossMat(id, a, b, new THREE.Color(b).lerp(new THREE.Color('#fffbe0'), 0.5).getStyle()), edges = [0, ...cuts, 1], gap = 0.09, seg = d.box ? 4 : green ? 110 : 30;
+  const skin = photo || mat(a, { ...tint, side: THREE.DoubleSide }), inside = green || d.box ? mat(b, { ...tint, roughness: 0.65, side: THREE.DoubleSide }) : shape === 'slab' ? photo || mat(b, { ...tint, side: THREE.DoubleSide }) : crossMat(id, a, b, new THREE.Color(b).lerp(new THREE.Color('#fffbe0'), 0.5).getStyle()), edges = [0, ...cuts, 1], sy = d.y ?? 1, up = (d.box ? 0.95 * Math.SQRT1_2 : d.many ? 0.13 : Math.max(...[...Array(20)].map((_, i) => d.r(i / 19)))) * sy, seg = d.box ? 4 : green ? 110 : 30;
   // A bunch of leaves: deep folds that open towards the tip, pale stems at the root. Cut faces use the same folds, so slices fit together.
   const ruffle = (ge, at) => { if (!green) return ge; const P = ge.attributes.position, C = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { const [t, ph] = at(P.getX(i), P.getY(i), P.getZ(i)), open = Math.max(0, Math.min(1, (t - 0.22) / 0.4)), f = Math.sin(ph * 11 + Math.sin(t * 13) * 1.6) * 0.6 + Math.sin(ph * 23 + t * 31) * 0.4, k = 1 + f * (0.1 + 0.24 * open); P.setXYZ(i, P.getX(i) * k, P.getY(i), P.getZ(i) * k); if (ge.type === 'CircleGeometry') { P.setY(i, P.getY(i) * k); P.setZ(i, 0); } const v = 0.62 + 0.38 * f * 0.9, s = 1 - open; C.set([v * (1 + s * 1.5), v * (1 + s * 0.75), v * (1 + s * 1.2)], i * 3); } ge.setAttribute('color', new THREE.BufferAttribute(C, 3)); ge.computeVertexNormals(); return ge; };
   for (let i = 0; i < edges.length - 1; i++) {
-    const t0 = edges[i], t1 = edges[i + 1], piece = new THREE.Group(), n = Math.max(3, Math.ceil((t1 - t0) * 34));
+    const t0 = edges[i], t1 = edges[i + 1], piece = new THREE.Group(), body = new THREE.Group(), n = Math.max(3, Math.ceil((t1 - t0) * 34));
     const pts = [...Array(n + 1)].map((_, k) => { const t = t0 + ((t1 - t0) * k) / n; return V(Math.max(0.001, d.r(t)), (t - 0.5) * d.L); });
     for (let j = 0; j < (d.many ?? 1); j++) {
       const p = new THREE.Group(); p.rotation.set(d.box ? 0 : 0, 0, -Math.PI / 2);
@@ -333,14 +345,11 @@ export function cutBody(id, cuts) {
       mesh(side, skin, 0, 0, 0, p).rotation.y = rot;
       for (const [t, up] of [[t0, -1], [t1, 1]]) if (d.r(t) > 0.02) { const c = mesh(ruffle(new THREE.CircleGeometry(d.r(t), seg), (x, y) => [t, Math.atan2(x, -up * y)]), inside, 0, (t - 0.5) * d.L + up * 0.002, 0, p); c.rotation.set(-Math.PI / 2 * up, 0, 0); if (d.box) c.rotateZ(Math.PI / 4); }
       if (d.many) p.position.set((j % 2) * 0.06, j > 2 ? 0.24 : 0, j > 2 ? (j - 3.5) * 0.27 : (j - 1) * 0.27);
-      piece.add(p);
+      body.add(p);
     }
-    piece.position.x = (i - (edges.length - 2) / 2) * gap; piece.userData.own = true;
-    g.add(piece);
+    body.position.set((0.5 - (t0 + t1) / 2) * d.L, up, 0); body.scale.y = sy; piece.add(body); g.add(piece);
   }
-  const sy = d.y ?? 1; g.scale.set(1, sy, 1);
-  g.position.y = (d.box ? 0.95 * Math.SQRT1_2 : d.many ? 0.13 : Math.max(...[...Array(20)].map((_, i) => d.r(i / 19)))) * sy;
-  return g;
+  return layCuts(g, d.L, edges, !d.many && !green, old);
 }
 
 // ---- Tools and tableware ----
@@ -351,10 +360,11 @@ export function dishOf(r, h, rim = true) { // enamel plate or bowl
   return g;
 }
 export { makeBottle, loadBottles, spoutOf } from './bottles.js';
+/** The chef's knife: a real one by Davide Specchi (see credits.js). Edge along z at height 0, handle towards +z. */
+const handleWood = () => geo('knifewood', () => { const m = new THREE.MeshStandardMaterial({ color: '#8a5a30', roughness: 0.5 }); new THREE.TextureLoader().load('./models/knife_wood.webp', (t) => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; m.map = t; m.color.set('#ffffff'); m.needsUpdate = true; }); return m; });
 export function makeKnife() {
-  const g = new THREE.Group(), s = new THREE.Shape(); s.moveTo(-1.15, 0); s.lineTo(1.05, 0); s.lineTo(1.12, 0.12); s.lineTo(1.1, 0.72); s.lineTo(-1.1, 0.72); s.closePath();
-  const blade = mesh(new THREE.ExtrudeGeometry(s, { depth: 0.045, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 1 }), steel('#dfe5ea'), 0, 0, 0, g); blade.rotation.y = Math.PI / 2;
-  turn(mesh(new THREE.CapsuleGeometry(0.12, 0.85, 6, 14), wood('#6b3d20'), 0.02, 0.56, 1.7, g), Math.PI / 2); return g;
+  const h = new THREE.Group(), fill = () => { const p = partsOf('knife'); if (!p || h.children.length) return; mesh(p.blade, mat('#eef2f5', { metalness: 0.55, roughness: 0.24, side: THREE.DoubleSide }), 0, 0, 0, h); mesh(p.metal, steel('#d8d2c8'), 0, 0, 0, h); mesh(p.wood, handleWood(), 0, 0, 0, h); };
+  fill(); if (!h.children.length) loadShapes(['knife']).then(fill); return h;
 }
 export function makeBoard() {
   const scan = real('board'); if (scan) { scan.children[0].scale.set(1, 0.84, 1.35); return scan; } // top at 0.42, like the built one
@@ -583,7 +593,7 @@ export function makePlate(look, foods, garnish, extra = {}) {
   } else if (kind === 'soup') { levelled(groundOf(g), 0.5); liquid(1.62, 0.74); const dark = '#' + new THREE.Color(color).multiplyScalar(0.55).getHexString(), oil = '#' + new THREE.Color(color).lerp(new THREE.Color('#ff9a2a'), 0.55).getHexString(); mesh(geo('broth', () => topUV(new THREE.CylinderGeometry(1.6, 1.6, 0.012, 56), 3.2)), crust('broth' + color, color, [[dark, 26, 30, 90, 0.35], ['#fff6e0', 16, 14, 60, 0.18], [oil, 110, 2, 9, 0.75], ['#fffbe8', 40, 1, 3, 0.5]], { roughness: 0.12, bumpScale: 0.6 }), 0, 0.75, 0, g); const st = foods.find((id) => isStaple(id) && ITEMS[id][1] === 'noodle'); for (const o of g.children) groundOf(g).seen.add(o); if (st) heap(g, st, 1, 1, 0.55, 0.3, 's'); main.forEach((id, i) => heap(g, id, i ? 0.9 : 1.2, 1.12, 0.55, 0.42, kind + i, 1.12, { over: true })); top = 0.86; gx = 0.05; gz = 0.1; }
   if (kind === 'rice') { const rice = staple('rice'), plain = color === '#fbf8ef', soy = extra.soy ?? 2, soyK = Math.min(1, soy / 3.5);
     const shade = new THREE.Color(ITEMS[rice][2]).lerp(new THREE.Color(color), 0.62).lerp(new THREE.Color('#a8560f'), 0.24 + soyK * 0.34).offsetHSL(0, 0.14, 0).multiplyScalar(0.86).getStyle();
-    if (plain) dome(g, rice, 1.2, 0.55, RICE[rice] ?? ITEMS[rice][2]); else dome(g, rice, 0.86, 0.64, shade, -0.06, -0.14, main.map((id) => (id === 'egg' ? [id, 26, 0.17, true] : id === 'spring_onion' ? [id, 42, 0.42] : id === 'garlic' ? [id, 18, 0.4] : id === 'carrot' ? [id, 22, 0.28] : [id, 17, { shrimp: 0.3, chinese_sausage: 0.2, ham: 0.2 }[id] ?? 0.27, true]))); if (plain) { const t = foods.filter((id) => !isStaple(id)).slice(0, 5); t.forEach((id, i) => { const a = (i / t.length) * TAU + 0.5; heap(g, id, 1.5, 0.5, 0.4, 0.42, 'b' + i, 0.95, { at: [Math.cos(a) * 0.66, Math.sin(a) * 0.66], over: true, tuck: 0.15 }); }); } // each topping in a place of its own
+    if (plain) dome(g, rice, 1.2, 0.55, RICE[rice] ?? ITEMS[rice][2]); else dome(g, rice, 0.86, 0.64, shade, -0.06, -0.14, main.map((id) => (id === 'egg' ? [id, 26, 0.17, true] : id === 'spring_onion' ? [id, 42, 0.72] : id === 'garlic' ? [id, 18, 0.8] : id === 'carrot' ? [id, 22, 0.44] : [id, 17, { shrimp: 0.3, chinese_sausage: 0.2, ham: 0.2 }[id] ?? 0.27, true]))); if (plain) { const t = foods.filter((id) => !isStaple(id)).slice(0, 5); t.forEach((id, i) => { const a = (i / t.length) * TAU + 0.5; heap(g, id, 1.5, 0.5, 0.4, 0.42, 'b' + i, 0.95, { at: [Math.cos(a) * 0.66, Math.sin(a) * 0.66], over: true, tuck: 0.15 }); }); } // each topping in a place of its own
     top = 0.68; }
   if (kind === 'side') { const id = foods.includes('brown_rice') ? 'brown_rice' : 'rice', s = new THREE.Group(); s.position.set(-0.7, 0, -0.1); g.add(s); dome(s, id, 0.8, 0.7, RICE[id]); const p = new THREE.Group(); p.position.set(0.62, 0, 0.2); g.add(p); const dry = foods.includes('basil'); puddle(p, new THREE.Color(color).multiplyScalar(dry ? 0.8 : 0.6).getStyle(), dry ? 0.74 : 0.98).scale.y = dry ? 0.7 : 2.4; const coat = new THREE.Color('#ffffff').lerp(new THREE.Color(color), 0.42); main.forEach((id, i) => { const im = heap(g, id, (ITEMS[id][1] === 'mince' ? 1.1 : 0.8) * (dry ? 1.7 : 1), dry ? 0.66 : 0.74, 0.12, dry ? 0.44 : 0.34, 'k' + i, 0.88, { at: [0.62, 0.2], over: ITEMS[id][1] !== 'mince', tuck: 0.42 }); im.material = [im.material].flat().map((m) => tinted(m, coat)); if (im.material.length === 1) im.material = im.material[0]; }); top = 0.62; gx = -0.7; gz = -0.1; }
   if (kind === 'noodle') { const n = staple('thin_noodle'), small = pasta.includes(n), shade = new THREE.Color(ITEMS[n][2]).lerp(new THREE.Color(color), small ? 0.45 : n === 'glass_noodle' ? (color === '#e6e2cc' ? 0.25 : 0.8) : n === 'wide_noodle' ? 0.94 : 0.72).getStyle();

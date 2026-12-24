@@ -1,0 +1,43 @@
+// How cut food lies on the board: the thickest piece stays standing, thin slices fall away from the knife with their
+// cut faces up, each one resting on the one before. The food runs along x; every piece turns about the foot of its own middle.
+import * as THREE from 'three';
+
+const STEPS = 24, v = new THREE.Vector3(), mix = (a, b, t) => a + (b - a) * t;
+/** Height of the lowest point of a piece turned by each of a few angles, so it always rests on the board. */
+function measure(piece) {
+  piece.updateMatrixWorld(true); const low = new Float32Array(STEPS + 1).fill(9e9), seen = []; let H = 0, foot = 9e9;
+  piece.traverse((o) => { if (!o.isMesh) return; const P = o.geometry.attributes.position, by = Math.max(1, Math.floor(P.count / 1500)); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); if (i % by === 0) seen.push(v.x, v.y); H = Math.max(H, v.y); foot = Math.min(foot, v.y); } });
+  for (let k = 0; k <= STEPS; k++) { const a = (k / STEPS - 0.5) * Math.PI, s = Math.sin(a), c = Math.cos(a); for (let i = 0; i < seen.length; i += 2) low[k] = Math.min(low[k], seen[i] * s + seen[i + 1] * c); }
+  low[STEPS / 2] = foot; return { H, low };
+}
+function setPose(piece, x, a) { const k = (a / Math.PI + 0.5) * STEPS, i = Math.min(STEPS - 1, Math.max(0, Math.floor(k))), low = piece.userData.low; piece.position.set(x, -mix(low[i], low[i + 1], k - i), 0); piece.rotation.z = a; }
+
+/** `lean` false: the pieces never fall over (bunches, leaves). `old`: the food before this cut, whose slices keep the side they fell to. */
+export function layCuts(g, L, edges, lean, old) {
+  const list = g.children.map((piece, i) => { const w = (edges[i + 1] - edges[i]) * L, u = Object.assign(piece.userData, measure(piece), { w, e0: edges[i], e1: edges[i + 1], own: true }); u.thin = lean && edges.length > 2 && w < 0.55 * u.H; return u; }), n = list.length;
+  let m = n - 1; for (let i = n - 2; i >= 0; i--) if (list[i].w > list[m].w * 1.02) m = i;
+  const was = new Map((old?.children ?? []).map((p) => [p.userData.e0 + '-' + p.userData.e1, p.userData.side])); let right = false;
+  list.forEach((u, i) => { if (!u.thin) { u.side = 0; right = false; return; } u.side = was.get(u.e0 + '-' + u.e1) || (i <= m ? -1 : 1); if (u.side > 0) right = true; else if (right) u.side = 1; });
+  const gap = lean ? Math.min(0.26, 1.2 / n) : Math.min(0.2, 0.55 / n); let total = 0;
+  for (const loose of [1.7, 1.5, 1.32, 1.18, 1.07, 1]) {
+    let x = 0, i = 0; total = 0;
+    while (i < n) {
+      if (!list[i].side) { const u = list[i++]; if (x) x += list[i - 2].side ? 0.07 : gap; u.x = x + u.w / 2; u.a = 0; x += u.w; continue; }
+      const side = list[i].side, run = []; while (i < n && list[i].side === side) run.push(list[i++]); if (side > 0) run.reverse(); // from the one lying flat inwards
+      let base = 0, flat = 0, far = 0;
+      run.forEach((u, k) => { if (k) { const b = run[k - 1], p = Math.max(b.w * loose, 0.2); base += p; flat = Math.max(flat, Math.atan2(b.w * Math.cos(flat), p - b.w * Math.sin(flat))); } u.a = Math.PI / 2 - flat; u.base = base; far = Math.min(far, base - u.H * Math.cos(flat)); });
+      const near = base + run.at(-1).w * Math.sin(flat), wide = near - far; if (x) x += 0.07;
+      for (const u of run) { const d = u.base - far, q = d + (u.w / 2) * Math.cos(u.a); u.x = x + (side < 0 ? q : wide - q); u.foot = x + (side < 0 ? d : wide - d); u.a *= -side; }
+      x += wide;
+    }
+    total = x; if (total < 4) break; // as far as the board goes
+  }
+  for (const u of list) { u.x -= total / 2; if (u.side) u.foot -= total / 2; }
+  g.userData.top = Math.max(...list.map((u) => (u.side ? u.w + u.H * Math.abs(Math.cos(u.a)) : u.H)));
+  /** Where the knife stands over the food when it is `t` of the way along it. */
+  g.userData.place = (t) => { const u = list.find((q) => t <= q.e1) ?? list[n - 1], k = (t - u.e0) / (u.e1 - u.e0); return u.side ? u.foot + (u.side < 0 ? k : k - 1) * u.w * Math.abs(Math.cos(u.a)) : u.x + (k - 0.5) * u.w; };
+  // Every new slice starts where it was in the piece it was cut from.
+  for (const u of list) { const p = old?.children.find((q) => q.userData.e0 <= u.e0 + 1e-6 && q.userData.e1 >= u.e1 - 1e-6)?.userData, d = p ? ((u.e0 + u.e1 - p.e0 - p.e1) / 2) * L : 0; u.from = p ? { x: p.x + d * Math.cos(p.a), a: p.a } : { x: u.x, a: u.a }; }
+  g.userData.settle = (t) => { const out = 1 - (1 - t) ** 3, fall = Math.min(1, t * 1.15) ** 2.2; g.children.forEach((p) => { const u = p.userData; setPose(p, mix(u.from.x, u.x, out), mix(u.from.a, u.a, fall)); }); };
+  g.userData.settle(1); return g;
+}

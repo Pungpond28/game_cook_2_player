@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { onArrival, loadWood, WOODS } from './assets.js';
-import { lengthOf, mat, mesh, makeItem, bitsOf, poolOf, cutBody, cutLength, dishOf, makeBottle, spoutOf, makeKnife, makeBoard, makeVessel, makeStove, makePlate, makeSetting, LIE, doneTint, ripple, spin as yaw } from './models.js';
+import { lengthOf, mat, mesh, makeItem, bitsOf, poolOf, cutBody, dishOf, makeBottle, spoutOf, makeKnife, makeBoard, makeVessel, makeStove, makePlate, makeSetting, LIE, doneTint, ripple, spin as yaw } from './models.js';
 import { groundOf, cleared, levelled, drop, lightAt, heightAt, topAt, raise } from './settle.js';
 import { flow, lights } from './flow.js';
 import { fine, sprinkle, gather, carry, paint } from './grains.js';
@@ -25,6 +25,7 @@ const dimAway = (m, old = 0) => { if (old) m.transparent = true; m.onBeforeCompi
   s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAway; varying float vEdge;').replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb *= mix(1., .3, smoothstep(2., 8., length(vec2(vAway.x, vAway.z > 0. ? vAway.z * 1.5 : vAway.z))));' + (old ? '\n{ float l = dot(gl_FragColor.rgb, vec3(.35, .5, .15)); gl_FragColor.rgb = mix(gl_FragColor.rgb, l * vec3(1.07, 1., .94), .62); gl_FragColor.a *= smoothstep(0., .8, vEdge); }' : ''));
 }; m.customProgramCacheKey = () => 'away' + old; };
 // How steeply each station is seen: low over the fire so the market shows, high over the cutting board.
+const SLANT = 0.78, CHOP = 0.24; // cut food lies across the board, so its cut faces turn to the viewer; seconds one stroke of the knife takes
 const PITCH = { chop: 0.8, egg: 0.72, season: 0.7, plate: 0.66, dish: 0.56, pick: 0.78 }, LOW = { wok: 0.76, pan: 0.68, pot: 0.64, fryer: 0.64, mortar: 0.7, oven: 0.6 };
 // What has to be on screen while cooking: half width, bottom, top and half depth of each vessel.
 const FRAME = { wok: [1.93, 0.5, 1.34, 1.93], pan: [1.75, 0.6, 1.2, 1.75], pot: [1.85, 0.5, 2.1, 1.6], fryer: [1.85, 0.5, 2.1, 1.6], grill: [1.7, 0, 0.8, 1.2], mortar: [1.5, 0, 2.7, 1.4], bowl: [1.8, 0, 1.6, 1.8], mat: [1.6, 0, 0.4, 1.5], oven: [2.1, 0, 2.1, 1.5] };
@@ -142,8 +143,8 @@ export class Kitchen {
   show(desc) {
     this.clear(); this.desc = desc; const s = this.stage, k = desc.kind; this.top.material = this.rail.material = this.woods[k === 'dish' || k === 'plate' ? 'planks' : 'wood']; this.rail.visible = this.brass.visible = k !== 'dish' && k !== 'plate'; this.hero = new THREE.Group(); s.add(this.hero); this.box = null; this.steamAt = null; this.spinning = false;
     if (k === 'chop') {
-      this.board = makeBoard(); this.hero.add(this.board); this.contact(this.board); this.box = [2.7, 1.7, 2.55]; this.food = null; this.setCuts(desc.item, desc.cuts);
-      this.knife = makeKnife(); this.hero.add(this.knife); this.knifeT = this.knifeT0 = 0; this.knifeHit = 0;
+      this.board = makeBoard(); this.hero.add(this.board); this.contact(this.board); this.box = [2.3, 1.5, 2.15]; this.food = null; this.cutting = new THREE.Group(); this.cutting.position.y = 0.42; this.cutting.rotation.y = SLANT; this.hero.add(this.cutting); this.setCuts(desc.item, desc.cuts);
+      this.knife = makeKnife(); this.knife.scale.setScalar(1.25); this.cutting.add(this.knife); this.knifeT = this.knifeT0 = 0; this.knifeHit = 0; this.knifeX = null; this.toCut = false;
     }
     if (k === 'egg') {
       { const b = dishOf(1.75, 0.95); this.hero.add(b); this.contact(b); } this.box = [1.9, 2.5, 1.85]; this.eggs = 0; this.holdEgg(); desc.eggs.forEach((q) => this.addYolk(q, false));
@@ -319,7 +320,7 @@ export class Kitchen {
   play(a) {
     const d = this.desc; if (!d) return;
     if (a.k === 'pick') { if (d.kind === 'plate') { d.garnish = a.id; this.served(); this.plate.removeFromParent(); this.plate = makePlate(d.look, d.foods, a.id, d.extra); this.hero.add(this.plate); const on = ['garnish', 'side'].flatMap((n) => this.plate.getObjectsByProperty('name', n)); if (on.length) this.serve(dropOn(on)); } else d.sel = a.id; }
-    if (a.k === 'cut') { this.setCuts(d.item, d.cuts); this.knifeHit = 0.24; if (!this.live) this.knifeT = a.at; }
+    if (a.k === 'cut') { this.splitFood(); this.toCut = true; this.knifeHit = CHOP; if (!this.live) this.knifeT = a.at; } // the food parts when the blade is through it
     if (a.k === 'egg') { if (d.kind === 'cook') this.crack(a.q); else this.addYolk(a.q, true); }
     if (a.k === 'heat') { this.heat = d.heat = a.v; this.flareT = 0; }
     if (a.k === 'oil') this.pourOil();
@@ -329,7 +330,25 @@ export class Kitchen {
     if (a.k === 'spoon') { const s = this.spots.find((x) => x.id === a.id); if (d.kind === 'cook') this.season(s, a.id); else { if (s) s.pour = 0.75; this.addSauce(a.id); } }
     this.mark();
   }
-  setCuts(item, cuts) { const old = this.food; if (old) this.dropFood(); const f = this.food = cutBody(item, cuts); f.position.y += 0.42; this.hero.add(f); f.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); }
+  setCuts(item, cuts, old) { const f = cutBody(item, cuts, old); const was = this.food?.userData.now; if (this.food) this.dropFood(); this.food = f; this.cutting.add(f);
+    // All of it stays on the board: moved in from the edge, and drawn a little smaller if there is too much of it.
+    f.updateMatrixWorld(true); const q = new THREE.Vector3(), c = Math.cos(SLANT), n = Math.sin(SLANT), b = [9, -9, 9, -9]; f.traverse((o) => { if (!o.isMesh) return; const P = o.geometry.attributes.position, by = Math.max(1, Math.floor(P.count / 1200)); q.set(0, 0, 0); let m = o.matrix.clone(); for (let u = o.parent; u !== this.cutting; u = u.parent) m.premultiply(u.matrix); for (let i = 0; i < P.count; i += by) { q.fromBufferAttribute(P, i).applyMatrix4(m); const X = q.x * c + q.z * n, Z = q.z * c - q.x * n; b[0] = Math.min(b[0], X); b[1] = Math.max(b[1], X); b[2] = Math.min(b[2], Z); b[3] = Math.max(b[3], Z); } });
+    const W = 2.4, D = 1.8, k = Math.min(1, 2 * W / (b[1] - b[0]), 2 * D / (b[3] - b[2])), X = clamp(0, -W - b[0] * k, W - b[1] * k), Z = clamp(0, -D - b[2] * k, D - b[3] * k), to = [X * c - Z * n, X * n + Z * c, k];
+    const sit = (t) => { const s = f.userData.now = old && was ? to.map((v, i) => was[i] + (v - was[i]) * ease(t)) : to; f.position.set(s[0], 0, s[1]); f.scale.setScalar(s[2]); }; f.userData.sit = sit; sit(old ? 0 : 1); if (old) f.userData.settle(0);
+  }
+  /** Where along the cutting line the knife is, over the food as it lies now. */
+  over(t) { const f = this.food; return f.position.x + f.scale.x * f.userData.place(t); }
+  /** The blade is through: the slice comes away from where it was cut and falls over. */
+  splitFood() {
+    if (!this.toCut) return; this.toCut = false; const d = this.desc; this.setCuts(d.item, d.cuts, this.food); const f = this.food, x = this.over(this.knifeT);
+    this.tween(0.34, (t) => { if (this.food === f) { f.userData.settle(t); f.userData.sit(t); } }); this.crumbs(x, ITEMS[d.item][3] ?? ITEMS[d.item][2], f.userData.top);
+  }
+  /** A few small bits jump from the blade and stay on the board. */
+  crumbs(x, colour, top) {
+    const m = mat(colour, { roughness: 0.5 }); this.flecks ??= new THREE.IcosahedronGeometry(1, 0);
+    for (let i = 0; i < 5; i++) { const o = mesh(this.flecks, m, x, 0, 0, this.cutting), s = 0.022 + Math.random() * 0.028, z0 = (Math.random() - 0.5) * 0.7, c = Math.cos(SLANT), n = Math.sin(SLANT), x1 = x + (Math.random() - 0.65) * 1.6, z1 = z0 + (Math.random() - 0.3) * 2.2, X = clamp(x1 * c + z1 * n, -2.35, 2.35), Z = clamp(z1 * c - x1 * n, -1.7, 1.7), vx = X * c - Z * n - x, vz = X * n + Z * c - z0, // they stay on the board
+      h = 0.3 + Math.random() * 0.5, y0 = Math.min(0.5, top * 0.5); o.scale.set(s * 1.5, s * 0.7, s); this.tween(0.38 + Math.random() * 0.14, (t) => { o.position.set(x + vx * t, y0 * (1 - t) + h * 4 * t * (1 - t) + s * 0.6, z0 + vz * t); o.rotation.set(t * 5 * vz, i, t * 4 * vx); }); }
+  }
   /** Where the knife is along the food, 0 to 1. */
   knifeAt() { return clamp(this.knifeT, 0.011, 0.989); }
   holdEgg() { this.eggInHand = makeItem('egg'); this.eggInHand.children.slice(1).forEach((c) => (c.visible = false)); const e = this.eggInHand.children[0]; e.position.set(0, 0, 0); e.scale.setScalar(1.35); { const b = new THREE.Box3().setFromObject(e), h = b.max.y - b.min.y; e.position.y = -(b.max.y + b.min.y) / 2; this.eggInHand.scale.setScalar(1.24 / h); } this.eggInHand.position.set(0, 1.9, 0.2); this.hero.add(this.eggInHand); }
@@ -606,11 +625,12 @@ export class Kitchen {
     }
     if (this.sauce) { const l = Math.min(1, this.spoons / 14), h = 0.115 + l * 0.47, r = this.spoons ? (1.06 + (h - 0.1) * 0.93) * Math.min(1, 0.5 + l * 3.5) : 0.01, /* a puddle first, then up the wall of the bowl */ k = Math.min(1, dt * 6); this.sauce.position.y += (h - this.sauce.position.y) * k; const s = this.sauce.scale.x + (r - this.sauce.scale.x) * k; this.sauce.scale.set(s, s, 1); this.sauce.material.color.lerp(this.sauceColor, k); }
     if (this.knife) {
-      const L = cutLength(d.item), cuts = d.cuts, hit = this.knifeHit;
-      if (hit > 0) this.knifeHit = Math.max(0, hit - dt);
+      const hit = this.knifeHit, F = this.food.userData;
+      if (hit > 0) { this.knifeHit = Math.max(0, hit - dt); if (this.knifeHit < CHOP / 2) this.splitFood(); }
       else if (this.live) { this.knifeT0 = (this.knifeT0 + dt / this.sweep) % 2; this.knifeT = this.knifeT0 < 1 ? this.knifeT0 : 2 - this.knifeT0; }
-      const i = cuts.filter((c) => c < this.knifeT).length, x = (this.knifeT - 0.5) * L + (i - cuts.length / 2) * 0.09, down = hit > 0 ? Math.sin(hit / 0.24 * Math.PI) : 0;
-      this.knife.position.set(x, 0.42 + (1 - down) * 1.75, 0.25); this.knife.rotation.x = -0.12 * (1 - down);
+      const down = hit > 0 ? Math.sin(hit / CHOP * Math.PI) : 0, x = this.over(this.knifeT), up = 1 - down; this.knifeTop = this.knifeTop ? this.knifeTop + (F.top - this.knifeTop) * Math.min(1, dt * 6) : F.top;
+      this.knifeX = this.knifeX === null || (hit > 0 && this.toCut) ? x : this.knifeX + (x - this.knifeX) * Math.min(1, dt * 14);
+      this.knife.position.set(this.knifeX, up * (this.knifeTop + 0.2), 0.2 + 0.35 * up); this.knife.rotation.set(-0.12 * up, 0, -0.3 * up); // held a little open, so the whole blade shows; upright when it cuts
     }
     if (this.flowing) this.moving(Math.min(dt, 0.1)); else { if (this.queue) this.tidy(); if (this.blending < 1) { this.blending = 1; for (const b of this.bits) if (!b.pool) for (const p of b.list) if (p.blend < 1) { p.blend = Math.min(1, p.blend + dt / 0.2); if (p.blend < 1) this.blending = 0; b.dirty = true; } } }
     if (!this.flowing && this.bits.some((b) => b.tumble && b.t >= 1)) this.wake();
