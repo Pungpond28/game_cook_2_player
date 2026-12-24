@@ -398,8 +398,8 @@ export class Kitchen {
   drizzle(p, dt) {
     p.wide = Math.min(0.56, (p.wide ?? 0) + dt * 1.6); p.turn = (p.turn ?? (p.side > 0 ? 0 : Math.PI)) + dt * TAU / 1.4; if (DRY.includes(p.sauce)) return;
     const x = p.side * 0.05 + (p.ox ?? 0), z = (this.vessel.z ?? 0) + 0.1 + (p.oz ?? 0), f = this.flowing; let wet = false;
-    for (const b of this.bits) if (!b.pool && b.t >= 1) { const live = f && b.going === f; for (const g of b.list) { const d = Math.hypot((live ? g.x : g.tx) - x, (live ? g.z : g.tz) - z) / (0.15 + g.lag * 0.13); if (d < 1) { g.sauce = Math.min(1, g.sauce + dt * 9 * (1 - d * d)); g.soak = Math.max(g.soak ?? 0, g.sauce); wet = true; } } }
-    if (wet) this.shade(true);
+    for (const b of this.bits) if (!b.pool && b.t >= 1) { const live = f && b.going === f; for (const g of b.list) { const d = Math.hypot((live ? g.x : g.tx) - x, (live ? g.z : g.tz) - z) / (0.15 + g.lag * 0.13); if (d < 1) { g.sauce = Math.min(1.25, g.sauce + dt * 14 * (1 - d * d)); g.soak = Math.max(g.soak ?? 0, g.sauce); wet = true; } } }
+    if (wet) { this.soy.lerp(tint.set(SAUCES[p.sauce][2]).lerp(AMBER, 0.3), Math.min(1, dt * 5)); this.shade(true); }
   }
   addBits(ref, fly) {
     const spot = this.spots.find((s) => s.id === ref), id = spot?.item ?? this.desc.items?.[ref]; if (!id) return; const pool = this.frying && id === 'egg_mix' ? [omeletGeo('wok', wokFloor), omeletMat(0), 1.12, 1, 0] : poolOf(id, this.desc.vessel); if (pool) return this.addPool(ref, id, pool, fly);
