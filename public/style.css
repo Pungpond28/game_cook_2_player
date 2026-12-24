@@ -240,3 +240,39 @@ dialog{margin:auto;color:inherit}dialog:not([open]){display:none}dialog::backdro
   [data-screen=result] #panel{max-height:calc(100dvh - 20px)}
 }
 
+/* Tactile micro-interactions, Wok Hei glow & mobile landscape polish */
+@keyframes pulse-low{0%,100%{box-shadow:inset 0 0 0 1px #ff9a80,0 0 0 0 #c8321f80}50%{box-shadow:inset 0 0 0 1px #ffd0c0,0 0 14px 2px #c8321f99}}
+@keyframes score-pop{from{opacity:0;transform:scale(.76) translateY(6px)}to{opacity:1;transform:none}}
+@keyframes dot-glow{0%,100%{box-shadow:0 0 0 0 #ffc65c66}50%{box-shadow:0 0 8px 1px #ffc65caa}}
+
+.btn,.round,.seg button,.strip button,.tray{transition:transform .12s cubic-bezier(.2,.8,.3,1),background .18s,box-shadow .18s,opacity .18s}
+.round:active,.seg button:active,.strip button:active:not(:disabled),.tray:active{transform:scale(.94)}
+.close .btn:active:not(:disabled){transform:scale(.96)}
+.tray img{transition:transform .16s cubic-bezier(.2,.8,.3,1),opacity .18s}
+.tray:active img{transform:scale(1.08)}
+.tray.on{box-shadow:inset 0 0 0 1.5px var(--amber),0 0 10px #ffc65c2e}
+.dots .now{animation:dot-glow 1.8s ease-in-out infinite}
+#clock.low{animation:pulse-low 1s ease-in-out infinite}
+#views{box-shadow:0 4px 14px #0006,inset 0 1px 0 #ffffff1a}
+#views button:hover{background:#ffffff14}
+.close [data-do=work]:not(:disabled){box-shadow:inset 0 0 0 1.5px var(--amber),0 0 14px #ffc65c29}
+.btn.fire:not(:disabled){box-shadow:0 3px 14px #d948144d,inset 0 1px 0 #ffffff40}
+.btn.oil:not(:disabled){box-shadow:0 3px 12px #d99b1e40,inset 0 1px 0 #ffffff4d}
+.stars .on{filter:drop-shadow(0 0 8px #ffb93888)}
+[data-screen=result] .score strong{animation:score-pop .38s cubic-bezier(.2,1.4,.4,1) backwards}
+
+@media (orientation:landscape) and (max-height:480px){
+  #views{height:32px;border-radius:16px}
+  #views button{padding:0 7px;font-size:12px}
+  #views #cam-name{padding:0 6px;font-size:11px;min-width:46px}
+  [data-screen=result] #panel{padding:8px 10px;gap:6px}
+  [data-screen=result] .res-head{gap:5px}
+  [data-screen=result] .stars svg{width:22px}
+  [data-screen=result] .score strong{font-size:28px}
+  [data-screen=result] .score h2{font-size:15px}
+  [data-screen=result] .parts{padding:4px 5px}
+  [data-screen=result] .parts b{font-size:13.5px}
+  [data-screen=result] .foot .btn{min-height:36px;font-size:13px}
+}
+
+
