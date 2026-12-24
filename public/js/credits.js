@@ -62,5 +62,6 @@ export const CREDITS = [
   ["Empty Tin Cans (Open and Closed)", "ADHDeveloper", "https://sketchfab.com/3d-models/0f1c9ac6b35c4ad2a5e5aa2c43f7e3fa", "CC BY 4.0"],
   ["Oatmilk - Simple Paper Drink Carton", "Marc Sawyer", "https://sketchfab.com/3d-models/fc0079078ca74c919b803ae4bace6fdc", "CC BY 4.0"],
   ["Milk Bottle", "Rasyinggan 3D", "https://sketchfab.com/3d-models/4ccf0fa531124ac29b4c8173471f8e1b", "CC BY 4.0"],
+  ["Wok Turner: Class Kitchenware", "epaskach", "https://sketchfab.com/3d-models/b7e62bde286047c0a769a3ea6bd3f19b", "CC BY 4.0"],
   ["Dark Wooden Planks", "Poly Haven", "https://polyhaven.com/a/dark_wooden_planks", "CC0"],
 ];

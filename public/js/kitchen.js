@@ -10,7 +10,7 @@ import { join, knead, depth, freeze } from './bed.js';
 import { omeletGeo, omeletMat } from './omelet.js';
 import { living, soak, flakes, eggSheet, yolkAt, SHEET } from './live.js';
 import { counterMaps } from './textures.js';
-import { flameMap, steamMap } from './air.js';
+import { flameMap, makeSteam } from './air.js';
 import { Oil } from './oil.js';
 import { tipOut, sprinkle as dropOn } from './serve.js';
 import { marketTexture, coverFit, lampRoom } from './backdrop.js';
@@ -63,6 +63,7 @@ function keepIn(o, g, G, R, cz) {
 }
 const reachOf = (g, S) => { if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox, l = Math.max((b.max.x - b.min.x) * S[0], (b.max.y - b.min.y) * S[1], (b.max.z - b.min.z) * S[2]); return l > 0.35 ? l * 0.4 : 0; };
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ease = (t) => t * t * (3 - 2 * t);
+const CORNERS = [[-0.38, -0.36, 0.17], [0.38, -0.36, 0.17], [-0.25, 0.34, -0.16], [0.25, 0.34, -0.16]]; // of the blade
 const HAND = [3.4, 1.45, 0.35], REST = [0.98, -0.45], LEAN = 0.25, hx = new THREE.Vector3(), hy = new THREE.Vector3(), hz = new THREE.Vector3(), hm = new THREE.Matrix4(); // where the hand is that holds the spatula, and where the blade rests
 const UP = new THREE.Vector3(0, 1, 0), tint = new THREE.Color(), tmp = new THREE.Object3D(), v3 = new THREE.Vector3(), tq = new THREE.Vector3(), tq4 = new THREE.Quaternion();
 /** How big a piece is to its neighbours: half its middle measure. */
@@ -123,7 +124,7 @@ export class Kitchen {
     const l = new THREE.DirectionalLight('#fff4de', 2.4); l.position.set(-3, 7, 5); this.pic.add(l);
     this.picCam = new THREE.PerspectiveCamera(24, 1, 0.1, 50);
     const soft = canvasTexture(64, 64, (x) => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
-    const wisps = [0, 1, 2].map(steamMap); this.steam = [...Array(6)].map((_, i) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: wisps[i % 3], transparent: true, opacity: 0, depthWrite: false })); s.center.set(0.5, 0.04); s.visible = false; s.userData.p = (i * 0.618) % 1; this.scene.add(s); return s; });
+    this.steam = makeSteam(4); this.steam.forEach((s) => this.scene.add(s)); this.steamT = 0; this.steamK = 0;
     this.steamAt = null;
     { const map = flameMap();
       this.licks = [...Array(22)].map((_, i) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); s.center.set(0.5, 0.06); s.visible = false; s.userData.low = i >= 11; s.userData.a = i < 11 ? Math.PI + 0.3 + i / 10 * (Math.PI - 0.6) : (i - 10.5) / 11 * Math.PI; this.scene.add(s); return s; }); } // tongues of fire: 11 round the far side of the pan, 11 under its near side
@@ -550,7 +551,7 @@ export class Kitchen {
     p.x += (to.x - p.x) * k; p.z += (to.z - p.z) * k; if (away) { this.blade = { x: p.x, z: p.z }; if (f) { f.to = null; f.x = p.x; f.z = p.z; } }
     const far = away ? Math.hypot(to.x - p.x, to.z - p.z) : 0, ground = !away && v.at ? v.at[1] : Math.max(0, heightAt(G, p.x, p.z)), y = ground + Math.min(0.4, far * 0.8); p.y += (y - p.y) * Math.min(1, dt * 14);
     const Y = hy.set(HAND[0] - p.x, HAND[1] - p.y, HAND[2] + cz - p.z).normalize(), Z = hz.set(0, 1, 0).addScaledVector(Y, -Y.y).normalize(), X = hx.crossVectors(Y, Z); Z.addScaledVector(X, X.z > 0 ? -LEAN : LEAN).normalize(); X.crossVectors(Y, Z);
-    h.quaternion.setFromRotationMatrix(hm.makeBasis(X, Y, Z)); h.position.set(p.x, p.y + 0.07 * Math.abs(X.y) + 0.34 * Math.abs(Y.y), p.z); v.tool.position.set(0, 0, 0); v.tool.rotation.y = 0; // its near edge is down in the food
+    h.quaternion.setFromRotationMatrix(hm.makeBasis(X, Y, Z)); let low = 0; for (const [a, b, c] of CORNERS) low = Math.min(low, a * X.y + b * Y.y + c * Z.y); h.position.set(p.x, p.y - low - 0.02, p.z); v.tool.position.set(0, 0, 0); v.tool.rotation.y = 0; // its near edge is down in the food
   }
   /** The blade goes there, as seen from the middle of the vessel. */
   lead(to) { if (this.loose) this.move({ x: to.x, z: to.z + (this.vessel.z ?? 0) }); }
@@ -657,8 +658,10 @@ export class Kitchen {
       const live = power && this.quality > 0.7; this.drops.visible = !!live;
       if (live) { const r = this.vessel.r * 0.95; for (let i = 0; i < 22; i++) { const u = (T * (1.5 + (i % 5) * 0.22) + i * 0.37) % 1, seed = Math.floor(T * (1.5 + (i % 5) * 0.22) + i * 0.37) * 12.9 + i * 78.2, a = (seed * 1.7) % TAU, q = r * (0.25 + 0.75 * Math.abs(Math.sin(seed))), on = i < 5 + power * 6 ? 1 : 0; tmp.position.set(Math.cos(a) * q * (1 + u * 0.15), this.vessel.top + this.vessel.floor + 0.15 + 4 * u * (1 - u) * (0.25 + power * 0.28), Math.sin(a) * q); tmp.rotation.set(0, 0, 0); tmp.scale.setScalar(on * (1 - u * 0.5) * (0.35 + (i % 4) * 0.12)); tmp.updateMatrix(); this.drops.setMatrixAt(i, tmp.matrix); } this.drops.instanceMatrix.needsUpdate = true; }
     }
-    const served = d?.kind === 'dish' || (d?.kind === 'plate' && !this.serving), hot = this.steamAt && (served || power), thick = served ? 0.9 : 0.36 + power * 0.12, wide = served ? 0.55 : 0.75, foot = served ? 0 : -0.62;
-    this.steam.forEach((s, i) => { s.visible = !!hot && (this.quality > 0.7 || i % 3 < 2); if (!s.visible) return; const go = T * (this.running ? 0.3 : 0.17) + i / 6, u = go % 1, a = i * 2.4 + Math.floor(go) * 1.9; s.position.set(this.steamAt[0] + Math.sin(a) * wide + Math.sin(T * 0.7 + a) * 0.05, this.steamAt[1] + foot + u * 0.75, Math.cos(a) * wide * 0.5); s.scale.set((0.55 + u * 0.55) * (i % 2 ? 1 : -1), 0.9 + u * 0.8, 1); if (served) s.scale.multiplyScalar(1.35); s.material.rotation = Math.sin(T * 0.5 + a) * 0.1; s.material.color.lerpColors(WARM, WHITE, served ? 1 : 0.75 + u * 0.25); /* a few thin wisps, each from its own place on the food */ s.material.opacity = Math.sin(u * Math.PI) * thick; });
+    const served = d?.kind === 'dish' || (d?.kind === 'plate' && !this.serving), hot = !!(this.steamAt && (served || power)), foot = served ? -0.15 : -0.72, gap = Math.min(0.1, T - (this.steamWas ?? T)); this.steamWas = T;
+    this.steamT += gap * (this.running ? 1.15 : 0.62); this.steamK += ((hot ? 1 : 0) - this.steamK) * Math.min(1, gap * 1.6); // it comes and goes slowly
+    this.steam.forEach((s, i) => { s.visible = this.steamK > 0.02 && !!this.steamAt && (this.quality > 0.7 || i < 2); if (!s.visible) return; const a = i * 2.4 + 0.5, r = served ? 0.45 : 0.72, u = s.material.uniforms; s.position.set(this.steamAt[0] + Math.sin(a) * r, this.steamAt[1] + foot, this.steamAt[2] + Math.cos(a) * r * 0.55);
+      u.time.value = this.steamT + i * 3.1; u.tall.value = (served ? 3.3 : 2.7) * (1 - 0.13 * (i % 3)); u.wide.value = served ? 1.7 : 1.35; u.dense.value = this.steamK * (served ? 1.15 : 0.75 + power * 0.25) * [1, 0.8, 0.6, 0.5][i]; u.tint.value.lerpColors(WARM, WHITE, served ? 1 : 0.8); });
     if (this.view) { coverFit(this.market, this.w / this.h); this.renderer.render(this.scene, this.cam); }
   }
 

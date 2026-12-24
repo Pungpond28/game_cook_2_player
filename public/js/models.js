@@ -6,7 +6,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { ITEMS } from './dishes.js';
 import { mat } from './textures.js';
 import { omeletGeo, omeletMat } from './omelet.js';
-import { real, tileOf, pieceOf, bareOf, loadModels } from './assets.js';
+import { real, tileOf, pieceOf, bareOf, loadModels, partsOf, loadShapes } from './assets.js';
 import { noodleGeo, nestGeo, noodleMat, leafGeo as greenGeo, leafMat, vegMat, wedgeGeo, petalGeo, sliceGeo, shredGeo, cutGeo, crumbGeo, crossMat, flat, made } from './food.js';
 export { mat };
 
@@ -371,21 +371,12 @@ const seasoned = () => mat('#4d4a4c', { tex: 'iron', metalness: 0.7, roughness: 
 const flatUV = (g) => { const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) * 0.3 + 0.5, p.getZ(i) * 0.3 + 0.5); };
 const lip = (r, y, g) => turn(mesh(new THREE.TorusGeometry(r, 0.016, 8, 96), steel('#b9b4ad'), 0, y, 0, g), Math.PI / 2);
 // Steel worn by the wok: brushed lines along it, darker at the edge, one soft light band.
-const blade = () => geo('blade', () => { const W = 128, H = 256, c = document.createElement('canvas'), x = c.getContext('2d'), r = seeded('blade'); c.width = W; c.height = H; const l = x.createLinearGradient(0, 0, W, H * 0.6); for (const [t, s] of [[0, '#5b5650'], [0.3, '#807a72'], [0.5, '#a8a299'], [0.65, '#8a847c'], [1, '#4e4a45']]) l.addColorStop(t, s); x.fillStyle = l; x.fillRect(0, 0, W, H); for (let i = 0; i < 260; i++) { x.fillStyle = r() < 0.5 ? 'rgba(255,255,255,.09)' : 'rgba(10,12,16,.13)'; x.fillRect(r() * W, r() * H * 0.6 - 20, 1, 40 + r() * 160); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return new THREE.MeshStandardMaterial({ map: t, color: '#ddd5ca', metalness: 0.35, roughness: 0.5 }); });
-/** The blade: a leaf with a point in front and a round heel, hollow like a shallow scoop, its sides higher towards the heel. */
-function scoop() {
-  const N = 28, M = 12, R = M * 2, pos = [], uv = [], at = [];
-  for (let i = 0; i <= N; i++) { const t = i / N, w = Math.max(0.004, 0.4 * t ** 0.7 * Math.sqrt(1 - t ** 3.5)), deep = (0.1 + 0.12 * t) * (w / 0.3) ** 2;
-    for (let k = 0; k <= R; k++) { const back = k > M, u = (back ? 3 - (k / M) * 2 : (k / M) * 2 - 1), s = Math.abs(u) > 0.999 ? 0 : 0.011; pos.push(u * w, -0.42 + 0.8 * t, deep * u * u + (back ? -s : s)); uv.push(u * 0.5 + 0.5, t); } }
-  for (let i = 0; i < N; i++) for (let k = 0; k < R; k++) { const a = i * (R + 1) + k, b = a + R + 1; at.push(a, a + 1, b, a + 1, b + 1, b); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(at); g.computeVertexNormals(); return g;
-}
+const blade = () => geo('blade', () => { const W = 128, H = 256, c = document.createElement('canvas'), x = c.getContext('2d'), r = seeded('blade'); c.width = W; c.height = H; const l = x.createLinearGradient(0, 0, W, H * 0.6); for (const [t, s] of [[0, '#5b5650'], [0.3, '#807a72'], [0.5, '#a8a299'], [0.65, '#8a847c'], [1, '#4e4a45']]) l.addColorStop(t, s); x.fillStyle = l; x.fillRect(0, 0, W, H); for (let i = 0; i < 260; i++) { x.fillStyle = r() < 0.5 ? 'rgba(255,255,255,.09)' : 'rgba(10,12,16,.13)'; x.fillRect(r() * W, r() * H * 0.6 - 20, 1, 40 + r() * 160); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return new THREE.MeshStandardMaterial({ map: t, color: '#d6d5d2', metalness: 0.35, roughness: 0.5 }); });
+/** The wok turner: a real one by epaskach (see credits.js), in our worn steel and dark wood. Handle along +Y, hollow side +Z, the middle of the blade at 0. */
 function spatula(g) {
-  const t = new THREE.Group();
-  const h = new THREE.Group(); h.position.set(0.72, 0.5, 0.35); h.rotation.set(-Math.PI / 2, 0, 0); h.rotation.order = 'YXZ'; h.rotation.set(-1.15, -1.25, 0); t.add(h);
-  mesh(scoop(), blade(), 0, 0, 0, h);
-  mesh(new THREE.CylinderGeometry(0.035, 0.045, 1.5, 12), steel('#a09a92'), 0, 1.1, 0.01, h); mesh(new THREE.CapsuleGeometry(0.085, 1.3, 6, 14), wood('#5a2f1a'), 0, 2.4, 0.01, h);
-  g.add(t); return t;
+  const t = new THREE.Group(), h = new THREE.Group(); h.position.set(0.72, 0.5, 0.35); h.rotation.order = 'YXZ'; h.rotation.set(-1.15, -1.25, 0); t.add(h); g.add(t);
+  const fill = () => { const p = partsOf('turner'); if (!p || h.children.length) return; mesh(p.blade, blade(), 0, 0, 0, h); mesh(p.metal, steel('#a8a29a'), 0, 0, 0, h); mesh(p.wood, wood('#5a2f1a'), 0, 0, 0, h); };
+  fill(); if (!h.children.length) loadShapes(['turner']).then(fill); return t;
 }
 export function makeVessel(kind) {
   const g = new THREE.Group(), out = { group: g, floor: 0.2, r: 1.1, curve: 0, fire: true, liquid: null };

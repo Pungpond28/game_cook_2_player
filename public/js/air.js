@@ -12,13 +12,35 @@ export const flameMap = () => picture(64, 128, (x, v) => {
   const wide = 0.86 * v ** 0.4 * (1 - v) ** 0.8 * 1.35, d = Math.abs(x - 0.16 * Math.sin(v * 4.6) * v) / Math.max(0.02, wide), body = smooth((1 - d) * 1.25), hot = smooth(1.15 - d * 0.8 - v * 1.05);
   return [1, 0.3 + 0.55 * hot, 0.06 + 0.4 * hot * hot, body * smooth(v * 5) * (1 - v) ** 0.5];
 });
-/** Steam: one hair-thin strand that winds and loops as it rises, with a fainter one beside it. */
-export const steamMap = (seed = 0) => {
-  const W = 192, H = 384, f = new Float32Array(W * H);
-  for (const [k, strong] of [[0, 1], [1, 0.45]]) { const s = seed * 2.3 + k * 1.7, n = 900; for (let i = 0; i <= n; i++) { // drawn as a line, because a loop has two places at the same height
-    const t = i / n, grow = 0.12 + 0.88 * t, x = (k ? 0.16 : -0.04) + 0.34 * grow * Math.sin(t * (6.2 + seed * 0.8) + s) + 0.15 * grow * Math.sin(t * 15 + s * 2.1), v = 0.04 + 0.9 * (t + 0.045 * grow * Math.sin(t * 15 + s * 2.1 + 1.5));
-    const px = (x + 1) / 2 * W, py = (1 - v) * H, r = 1.3 + 3.2 * t * (0.6 + 0.4 * Math.sin(t * 9 + s)), a = strong * (0.95 - 0.55 * t) * smooth(t * 5) * smooth((1 - t) * 2.6) * (0.72 + 0.28 * Math.sin(t * 11 + s * 3)), q = Math.ceil(r * 2.4);
-    for (let j = Math.max(0, Math.floor(py - q)); j <= Math.min(H - 1, py + q); j++) for (let l = Math.max(0, Math.floor(px - q)); l <= Math.min(W - 1, px + q); l++) { const o = j * W + l; f[o] = Math.max(f[o], a * Math.exp(-((l - px) ** 2 + (j - py) ** 2) / (r * r))); }
-  } }
-  return picture(W, H, (x, v) => [1, 1, 1, f[Math.min(H - 1, Math.floor((1 - v) * H)) * W + Math.min(W - 1, Math.floor((x + 1) / 2 * W))]]);
-};
+/** Steam: a thin veil that rises, folds and curls. Where the veil is folded or seen edge-on more of it lies behind one point, so it is brighter there:
+ *  that gives the bright silky lines with clear air between them. It moves all the time; nothing is a picture that slides up. */
+const veil = () => { const g = new THREE.PlaneGeometry(1, 1, 36, 120); g.translate(0, 0.5, 0); return g; };
+const VERT = `
+uniform float time, seed, tall, wide; varying float vU, vT, vP, vD;
+vec2 at(float u, float t) {
+  float p = t * 2.3 - time, g = smoothstep(0.0, 0.42, t) * (0.45 + 0.55 * t);
+  float x = u * mix(1.0, 0.36, smoothstep(0.0, 0.85, t)) + g * (0.25 * sin(p * 1.7 + seed) + 0.15 * sin(p * 3.3 + seed * 1.7 + u * 3.4) + 0.05 * sin(p * 6.1 + seed * 2.9 + u * 7.0)) + 0.12 * t * sin(time * 0.37 + seed);
+  float y = t + g * (0.07 * sin(p * 2.9 + seed * 1.3 + u * 4.2) + 0.025 * sin(p * 5.9 + seed * 0.7 + u * 8.0));
+  return vec2(x * wide, y * tall);
+}
+void main() {
+  float u = position.x, t = position.y; vec2 q = at(u, t), a = (at(u + 0.004, t) - q) / 0.004, b = (at(u, t + 0.004) - q) / 0.004;
+  vD = (a.x * b.y - a.y * b.x) / (wide * tall); vU = u; vT = t; vP = t * 2.3 - time;
+  vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); c.xy += q; gl_Position = projectionMatrix * c;
+}`;
+const FRAG = `
+uniform float seed, dense; uniform vec3 tint; varying float vU, vT, vP, vD;
+float strand(float at, float w) { float d = (vU - at) / w; return exp(-d * d); }
+void main() {
+  float side = 1.0 - smoothstep(0.26, 0.5, abs(vU)), up = smoothstep(0.0, 0.2, vT) * pow(1.0 - vT, 1.1);
+  float w = 0.05 + 0.07 * vT; // a few strands inside the veil, each wandering and coming and going by itself
+  float s = strand(-0.27 + 0.09 * sin(vP * 1.3 + seed), w) * (0.55 + 0.45 * sin(vP * 1.9 + seed * 3.0))
+          + strand(0.02 + 0.13 * sin(vP * 1.1 + seed * 2.0), w * 1.5) * (0.6 + 0.4 * sin(vP * 1.5 + seed * 5.0))
+          + strand(0.27 + 0.08 * sin(vP * 1.6 + seed * 4.0), w) * (0.55 + 0.45 * sin(vP * 2.2 + seed * 7.0));
+  float fold = 0.62 / (abs(vD) + 0.3);
+  float a = dense * side * up * (0.24 + 1.15 * s) * fold;
+  gl_FragColor = vec4(tint, 0.85 * (1.0 - exp(-a)));
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+export const makeSteam = (n) => { const g = veil(); return [...Array(n)].map((_, i) => { const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { time: { value: 0 }, seed: { value: 1.3 + i * 2.17 }, tall: { value: 1 }, wide: { value: 1 }, dense: { value: 0 }, tint: { value: new THREE.Color('#fff') } } })); m.frustumCulled = false; m.visible = false; m.renderOrder = 5; return m; }); };
