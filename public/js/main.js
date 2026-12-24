@@ -410,7 +410,7 @@ function render() {
   document.body.classList.toggle('mute', !S.sound);
   const lost = v && S.status !== 'open', paused = v?.paused && !lost;
   $('cover').hidden = !(S.dark || lost || paused);
-  html($('cover'), S.dark ? `<div><h2>ภาพหายไป</h2><p>เครื่องคืนภาพ 3D ให้ไม่ได้ เปิดเกมใหม่จะกลับมา${v?.solo ? ' แต่จานนี้ต้องเริ่มใหม่' : ''}</p>${btn('again', 'เปิดเกมใหม่')}</div>` : lost ? '<div><h2>สัญญาณหลุด</h2><p>กำลังต่อใหม่ให้อยู่…</p></div>' : paused ? `<div><h2>พักก่อน</h2><p>รอ ${who(1 - v.seat)} กลับเข้ามา เวลาหยุดไว้ให้แล้ว</p>${btn('share', 'ส่งลิงก์ชวนอีกครั้ง', 'ghost')}${btn('leave', 'ออกจากห้อง', 'text')}</div>` : '');
+  html($('cover'), S.dark ? `<div><h2>ภาพหายไป</h2><p>เครื่องพักภาพ 3D ไว้ กำลังรอเปิดเกมใหม่ให้เอง ปกติไม่เกิน 2 นาที${v?.solo ? ' แต่จานนี้ต้องเริ่มใหม่' : ''}</p>${btn('again', 'เปิดเกมใหม่')}</div>` : lost ? '<div><h2>สัญญาณหลุด</h2><p>กำลังต่อใหม่ให้อยู่…</p></div>' : paused ? `<div><h2>พักก่อน</h2><p>รอ ${who(1 - v.seat)} กลับเข้ามา เวลาหยุดไว้ให้แล้ว</p>${btn('share', 'ส่งลิงก์ชวนอีกครั้ง', 'ghost')}${btn('leave', 'ออกจากห้อง', 'text')}</div>` : '');
 }
 let toastTimer;
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 3200); }
@@ -530,6 +530,7 @@ document.addEventListener('keydown', (e) => {
 });
 for (const t of ['pointerup', 'touchend', 'click', 'keydown']) document.addEventListener(t, unlock, { capture: true, passive: true });
 for (const t of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(t, (e) => { if (!e.target.closest('input')) e.preventDefault(); }, { passive: false });
+addEventListener('pagehide', (e) => { if (!e.persisted) kitchen.renderer.forceContextLoss(); }); // gives the graphics memory back at once: the next page needs it
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseSound(); });
 
 // ---- Every frame ----
@@ -548,7 +549,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = was ? Math.min(0.25, (now - was) / 1000) : 0; was = now; now = performance.now();
   const v = S.v;
-  darkFor = kitchen.lost ? darkFor + dt : 0; if (S.dark !== darkFor > 8) { S.dark = darkFor > 8; render(); }
+  darkFor = kitchen.lost ? darkFor + dt : 0; if (S.dark !== darkFor > 8) { S.dark = darkFor > 8; if (S.dark) boot.whenBack(() => !kitchen.lost); render(); }
   let drew = false; // pictures are drawn on the main canvas, so it has to be painted again afterwards
   for (let img; !kitchen.lost && (img = pics.shift());) if (img.isConnected) { draw(img); drew = true; break; }
   if ((!v || (v.phase === 'lobby' && !v.settings.dish)) && now > demoAt) {

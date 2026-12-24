@@ -92,8 +92,9 @@ const FIRE_COL = [new THREE.Color('#5cb4ff'), new THREE.Color('#ffad5c'), new TH
 const MOST = 3e6; // pixels on the canvas: a phone showing the desktop site asks for twice as many, and may then drop the graphics altogether
 /** The 3D context: the good one, or the plain one where memory is short. */
 function context(canvas) {
-  const good = { alpha: true, antialias: true, powerPreference: 'high-performance' }, gl = canvas.getContext('webgl2', good) ?? canvas.getContext('webgl2', { alpha: true, antialias: false });
-  if (!gl) throw new Error('no WebGL 2'); return gl;
+  let why = ''; canvas.addEventListener('webglcontextcreationerror', (e) => { why = e.statusMessage || why; });
+  for (const o of [{ antialias: true, powerPreference: 'high-performance' }, { antialias: false }, { antialias: false, powerPreference: 'low-power' }]) { const gl = canvas.getContext('webgl2', { alpha: true, ...o }); if (gl) return gl; }
+  throw new Error('no WebGL 2' + (why && `: ${why}`));
 }
 export class Kitchen {
   constructor(canvas, layer, onTap) {
