@@ -212,10 +212,16 @@ function home() {
   return `<div class="hello"><h1>ครัวสองใจ</h1><p>คนหนึ่งจำสูตร อีกคนลงมือทำ<br>เล่นคนละเครื่อง คุยกันให้รู้เรื่อง</p></div>
     <label class="name"><span>ชื่อเชฟ</span><input id="name" maxlength="14" autocomplete="off" value="${esc(S.name)}" placeholder="ใส่ชื่อเล่น"></label>${join}${btn('solo', 'เล่นคนเดียว<small>จำสูตรเอง ทำเอง</small>', 'ghost', S.busy ? 'disabled' : '')}${btn('credits', 'เครดิตโมเดล', 'text small')}`;
 }
+function streakOf(history = []) {
+  let n = 0;
+  for (let i = history.length - 1; i >= 0; i--) { if (history[i].stars >= 2) n++; else break; }
+  return n;
+}
 function lobby() {
-  const v = S.v, s = v.settings, both = v.players.every((p) => p?.online);
+  const v = S.v, s = v.settings, both = v.players.every((p) => p?.online), st = streakOf(v.history);
+  const stTag = st >= 2 ? `<span class="streak-badge">🔥 ติดกัน ${st} จาน</span>` : '';
   const seat = (i) => { const p = v.players[i]; return `<div class="seat ${p?.online ? '' : 'off'}"><b>${p ? esc(p.name) : 'รออีกคน…'}</b><small>${i === v.seat ? 'คุณ · ' : ''}${p && !p.online ? 'หลุดอยู่' : i === v.holder ? 'จำสูตร' : 'ลงมือทำ'}</small></div>`; };
-  const top = v.solo ? '<div class="room"><div><small>เล่นคนเดียว</small><strong>เลือกเมนู</strong></div></div>' : `<div class="room"><div><small>เลขห้อง</small><strong>${v.code}</strong></div>${btn('share', 'ส่งลิงก์ชวน', both ? 'ghost' : '')}</div>
+  const top = v.solo ? `<div class="room"><div><small>เล่นคนเดียว</small><strong>เลือกเมนู</strong></div>${stTag}</div>` : `<div class="room"><div><small>เลขห้อง</small><strong>${v.code}</strong></div>${stTag}${btn('share', 'ส่งลิงก์ชวน', both ? 'ghost' : '')}</div>
     <div class="seats">${seat(v.seat)}<button class="round" data-do="swap" aria-label="สลับหน้าที่"><svg viewBox="0 0 24 24"><path d="M4 9h15l-4-4M20 15H5l4 4"/></svg></button>${seat(1 - v.seat)}</div>`;
   return `${top}
     ${seg('mode', Object.entries(MODES), s.mode)}
@@ -309,17 +315,32 @@ function watching() {
   return `<small>${who(1 - S.v.seat)} กำลัง</small><h2>${s ? title(s) : 'ยกเสิร์ฟ'}${p ? ` <output>${p}</output>` : ''}</h2>
     ${s?.kind === 'cook' ? `<div class="hints">${did(s, mine())}</div>` : ''}<p>บอกสูตรจากความจำ ดูในจอว่าทำถูกไหม</p>${peekBtn()}`;
 }
+function duoTitle(r, peeks, solo) {
+  if (r.stars === 3 && !peeks && r.parts.time >= 7) return solo ? '🔥 เชฟกระทะเหล็กตัวจริง' : '🔥 คู่หูเชฟกระทะเหล็ก';
+  if (r.stars === 3) return solo ? '✨ ความจำทองคำ เป๊ะทุกคำ' : '✨ จำแม่น ผัดเป๊ะ รู้ใจสุดๆ';
+  if (r.stars === 2 && r.extra.length >= 2) return '🧂 เชฟสายฟิวชันสูตรลับ';
+  if (r.stars === 2 && peeks) return '👀 แอบดูนิดหน่อย แต่รอดเฉย';
+  if (r.stars === 2) return solo ? '👍 ฝีมือดี เกือบเป๊ะแล้ว' : '🤝 คู่หูมือทอง เกือบเป๊ะแล้ว';
+  if (r.extra.length >= 1) return '🧪 เชฟสายทดลอง ใส่เกือบทุกขวด';
+  return r.stars === 1 ? '🍳 พอกินได้ คราวหน้าเอาใหม่' : '💨 ครัวเกือบไหม้ แต่ใจยังสู้';
+}
+function extraNote(r, dishName) {
+  if (!r.extra.length) return '';
+  const names = r.extra.slice(0, 2).map((x) => sauceName(x.id)).join(' กับ ');
+  return `<div class="callout">เผลอใส่ <b>${esc(names)}</b> ลงใน${esc(dishName)} — เปิดเมนูฟิวชันใหม่ประจำร้านเลยนะ!</div>`;
+}
 function result() {
-  const { result: r, history } = S.v, want = Object.fromEntries(r.lines.map((l) => [l.key, l.want])), got = allPicks();
+  const { result: r, history, peeks = 0 } = S.v, dishName = dishById(S.v.dish).name;
+  const want = Object.fromEntries(r.lines.map((l) => [l.key, l.want])), got = allPicks();
   const lines = r.lines.map((l) => {
     const a = describe(S.task, want, l.key), b = describe(S.task, got, l.key), ok = l.g === 1;
     return `<li class="${ok ? 'ok' : l.g > 0 ? 'near' : 'bad'}"><span>${a.title}</span><b>${a.say(l.want)}</b>${ok ? '' : `<em>ทำไป ${l.got === null ? '—' : b.say(l.got)}</em>`}</li>`;
   }).join('') + r.extra.map((x) => `<li class="bad"><span>${sauceName(x.id)}</span><b>ไม่ต้องใส่</b><em>ใส่ไป ${x.n} ช้อน</em></li>`).join('');
   const part = (t, v, max) => `<div><small>${t}</small><b>${v}${max ? `<i>/${max}</i>` : ''}</b></div>`;
-  const all = history.length, avg = Math.round(history.reduce((t, h) => t + h.total, 0) / all);
-  return `<div class="res-head"><div class="score">${stars(r.stars)}<div class="score-main"><strong>${r.total}</strong><div><h2>${dishById(S.v.dish).name}</h2><p>${['ไหม้ไปหน่อย ลองใหม่อีกจาน', 'พอกินได้ คราวหน้าคุยกันอีกนิด', 'อร่อย เกือบเป๊ะแล้ว', 'เป๊ะทุกคำ รู้ใจกันสุดๆ'][r.stars]}</p></div></div></div>
+  const all = history.length, avg = Math.round(history.reduce((t, h) => t + h.total, 0) / all), st = streakOf(history);
+  return `<div class="res-head"><div class="score">${stars(r.stars)}<div class="score-main"><strong>${r.total}</strong><div><h2>${dishName}</h2><p>${['ไหม้ไปหน่อย ลองใหม่อีกจาน', 'พอกินได้ คราวหน้าคุยกันอีกนิด', 'อร่อย เกือบเป๊ะแล้ว', 'เป๊ะทุกคำ รู้ใจกันสุดๆ'][r.stars]}</p></div></div><div class="duo-tags"><span class="duo-badge">${duoTitle(r, peeks, S.v.solo)}</span>${st >= 2 ? `<span class="streak-badge">🔥 อร่อยติดกัน ${st} จาน!</span>` : ''}</div></div>
     <div class="parts">${part('ตรงสูตร', r.parts.accuracy, 75)}${part('ฝีมือ', r.parts.skill, 15)}${part('เวลา', r.parts.time, 10)}${r.parts.peeks ? part('แอบดู', r.parts.peeks) : ''}</div></div>
-    <div class="res-scroll"><ul class="lines">${lines}</ul>${all > 1 ? `<p class="avg">${S.v.solo ? 'ทำมาแล้ว' : 'ทำด้วยกันมา'} ${all} จาน เฉลี่ย ${avg} คะแนน</p>` : ''}</div>
+    <div class="res-scroll">${extraNote(r, dishName)}<ul class="lines">${lines}</ul>${all > 1 ? `<p class="avg">${S.v.solo ? 'ทำมาแล้ว' : 'ทำด้วยกันมา'} ${all} จาน เฉลี่ย ${avg} คะแนน</p>` : ''}</div>
     <div class="foot row">${btn('lobby', 'เลือกเมนู', 'ghost')}${btn('start', 'จานต่อไป' + (S.v.solo ? '<small>สุ่มเมนูให้</small>' : '<small>สลับหน้าที่กัน</small>'), '', S.v.players.every((p) => p?.online) ? '' : 'disabled')}</div>`;
 }
 
