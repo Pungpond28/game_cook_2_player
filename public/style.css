@@ -164,8 +164,8 @@ dialog{margin:auto;color:inherit}dialog:not([open]){display:none}dialog::backdro
 .close #panel h2:before,.close #panel h2:after{content:'';height:1px;flex:1;background:linear-gradient(90deg,#0000,#ffc65c99)}.close #panel h2:after{transform:scaleX(-1)}
 .close .hints{justify-content:center}.close .chip,.close .chip.ask{background:#120a07a6}
 .close .go,.close .row{justify-content:center;gap:6px}
-.close .go .btn{flex:0 1 auto;min-width:86px}.close #hold{flex:0 1 206px;min-width:176px}
-.close #hold span{white-space:nowrap;font-size:12.5px}.close #hold span small{font-size:10px}
+.close .go .btn{flex:0 1 auto;min-width:82px}.close .go .btn.stir{min-width:60px;padding-inline:12px}.close #hold{flex:0 1 182px;min-width:154px}
+.close #hold span{white-space:nowrap;font-size:12px}.close #hold span small{font-size:9.5px}
 .close .go.set .seg{flex:0 1 230px;background:#120a07b3}
 .close .btn:not(.next,.fire,.oil,.stop){background:#120a07bf;color:var(--cream);box-shadow:inset 0 0 0 1px #ffd58a66}
 .close [data-do=work]:not(:disabled){color:var(--amber);box-shadow:inset 0 0 0 1.5px var(--amber)}

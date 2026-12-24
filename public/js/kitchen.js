@@ -304,7 +304,7 @@ export class Kitchen {
     if (a.k === 'heat') { this.heat = d.heat = a.v; this.flareT = 0; }
     if (a.k === 'oil') this.pourOil();
     if (a.k === 'add') this.addBits(a.ref, true);
-    if (a.k === 'count') this.stir();
+    if (a.k === 'count') this.stir(a.mode);
     if (a.k === 'time') { this.running = false; }
     if (a.k === 'spoon') { const s = this.spots.find((x) => x.id === a.id); if (d.kind === 'cook') this.season(s, a.id); else { if (s) s.pour = 0.75; this.addSauce(a.id); } }
     this.mark();
@@ -427,15 +427,16 @@ export class Kitchen {
   shade(live) { for (const b of this.bits) { b.list.forEach((p, i) => { if (!b.pool && !live) p.up = lightAt(this.ground().G, { x: p.tx, y: p.ty, z: p.tz }); const k = p.light * (0.45 + 0.55 * p.up); b.im.setColorAt(i, b.pool ? tint.setRGB(k * (1 + p.hue), k, k * (1 - p.hue)) : tint.setRGB(k, p.yolk ?? ease(clamp(b.heat * 1.5 - p.lag * 0.5)), p.sauce * b.soak)); }); b.im.instanceColor.needsUpdate = true; } }
   /** Every stroke works a little more of the sauce into the food, also into what went in after it. */
   absorb() { if (this.coat) for (const b of this.bits) if (!b.pool) for (const p of b.list) p.soak = Math.max(p.soak ?? p.sauce, Math.min(this.coat * (0.75 + p.lag * 0.35), (p.soak ?? p.sauce) + this.coat * (0.12 + p.lag * 0.3))); }
-  stir(forceToss = false) {
-    const d = this.desc; this.swing = 0; if (d.vessel === 'wok' && this.heat === 2) this.flareT = 0;
-    if (this.loose) return this.move(undefined, forceToss); this.absorb(); this.stain = 0.9;
-    for (const b of this.bits) { if (b.pool && d.verb !== 'flip') continue; b.hop = 0; for (const p of b.list) { p.x0 = p.tx; p.y0 = p.ty; p.z0 = p.tz; p.h = b.pool ? 0.9 : (d.verb === 'toss' ? 1.05 : d.verb === 'flip' ? 0.24 + 0.4 * Math.max(...b.S) : 0.25) * (0.6 + Math.random() * 0.6); if (!b.pool) p.wait = Math.random() * 0.2; } }
+  stir(mode) {
+    const d = this.desc, tossing = mode === true || mode === 'toss' || (mode === undefined && d.verb === 'toss' && (this.strokes + 1) % 2 === 0);
+    this.swing = 0; if (d.vessel === 'wok' && this.heat === 2 && tossing) this.flareT = 0;
+    if (this.loose) return this.move(undefined, mode); this.absorb(); this.stain = 0.9;
+    for (const b of this.bits) { if (b.pool && d.verb !== 'flip') continue; b.hop = 0; for (const p of b.list) { p.x0 = p.tx; p.y0 = p.ty; p.z0 = p.tz; p.h = b.pool ? 0.9 : (tossing ? 1.05 : d.verb === 'flip' ? 0.24 + 0.4 * Math.max(...b.S) : 0.25) * (0.6 + Math.random() * 0.6); if (!b.pool) p.wait = Math.random() * 0.2; } }
     this.layAll();
   }
   wake() { this.queue = null; this.flowing ??= { t: 0, ps: [], a: this.blade ?? 0.4, left: 0, toss: -1, n: 0, x: null, dir: 1, quiet: 0 }; }
-  /** Sets the food going: the tool sweeps round once, and when tossing every other time (or on upward swipe) the wok throws it. */
-  move(finger, forceToss = false) {
+  /** Sets the food going: mode 'stir' sweeps the spatula smoothly; 'toss' flicks the wok and launches ingredients airborne. */
+  move(finger, mode) {
     const v = this.vessel; this.wake(); const f = this.flowing; f.quiet = 0;
     for (const b of this.bits) { if (b.pool || b.t < 1) continue; if (b.sheet) this.tearEgg(b); }
     if (finger !== undefined) { f.finger = finger; f.held = 0.12; return; }
@@ -448,7 +449,8 @@ export class Kitchen {
     for (const o of this.shells.splice(0)) this.tween(0.5, (u) => { o.position.y += 0.02; o.scale.setScalar(1 - u * 0.99); if (u === 1) o.removeFromParent(); });
     if (sauce) sauce.shrink = Math.max(0, (sauce.shrink ?? 1) - 0.3);
     for (const b of this.bits) if (b.id === 'egg' && !b.pool) for (const p of b.list) p.size = Math.max(0.5 + p.lag * 0.25, p.size * 0.84);
-    if (this.desc.verb === 'toss' && (forceToss || this.strokes % 2 === 0)) { f.toss = 0; f.left = 0; } else if (!(f.held > 0)) f.left = Math.min(f.left + 5.6, 9);
+    const tossing = this.desc.verb === 'toss' && (mode === true || mode === 'toss' || (mode === undefined && this.strokes % 2 === 0));
+    if (tossing) { f.toss = 0; f.left = 0; } else if (!(f.held > 0)) f.left = Math.min(f.left + 5.6, 9);
   }
   /** One frame of moving food. */
   moving(dt) {
