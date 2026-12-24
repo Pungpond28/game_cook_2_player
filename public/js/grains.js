@@ -8,9 +8,9 @@ export const fine = (b) => !b.pool && b.list.length > 150;
 const len = (x, y) => Math.sqrt(x * x + y * y);
 /** A grain falls on whatever lies there already. */
 export function sprinkle(G, room, b, p, at) {
-  const a = Math.random() * TAU, d = Math.random() ** (room.heap ? 0.6 : 0.68) * room.r * (room.heap ? 0.66 : 0.95), x = at ? at.x : room.x + Math.cos(a) * d * (room.wide ?? 1), z = at ? at.z : room.z + Math.sin(a) * d, low = Math.max(heightAt(G, x, z), topAt(G, x, z)) + b.rad * 0.35;
+  const a = Math.random() * TAU, d = Math.random() ** (room.heap ? 0.54 : 0.68) * room.r * (room.heap ? 0.86 : 0.95), x = at ? at.x : room.x + Math.cos(a) * d * (room.wide ?? 1), z = at ? at.z : room.z + Math.sin(a) * d, low = Math.max(heightAt(G, x, z), topAt(G, x, z)) + b.rad * 0.35;
   p.tx = x; p.tz = z; p.ty = at ? Math.min(at.y, low) : low; raise(G, x, z, p.ty + b.rad * 0.12); p.big = p.size;
-  if (!at) p.q = new THREE.Quaternion().setFromAxisAngle(UP, Math.random() * TAU).premultiply(lean.setFromAxisAngle(ax.set(Math.cos(a), 0, Math.sin(a)), (Math.random() - 0.5) * 1.1));
+  if (!at) p.q = new THREE.Quaternion().setFromAxisAngle(UP, Math.random() * TAU).premultiply(lean.setFromAxisAngle(ax.set(Math.cos(a * 7), 0, Math.sin(a * 7)), (Math.random() - 0.5) * (Math.random() < 0.25 ? 2 : 0.9)));
 }
 /** Makes the clumps out of the grains as they lie. */
 export function gather(b, G) {
