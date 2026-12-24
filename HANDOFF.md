@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| บนเว็บจริง | รอบ 6 = tag `live-round6` (Cloudflare version `017fbde8`) |
+| บนเว็บจริง | รอบ 7 = `feat/wok-hei-v2` commit `b5eb3aa` (Cloudflare version `51e132db`) เปิดเล่น 2 เมนู: ส้มตำ ข้าวผัดไข่ · ตัวก่อนหน้า = รอบ 6 tag `live-round6` (`017fbde8`) |
 | branch `backup/v1-original` | สำเนาปลอดภัยก่อนแก้ (tag `v1-original` ที่ commit `5c7865e`, `main` ไม่ถูกแตะ) |
 | branch `feat/wok-hei-v2` | รอบ 7 + อัปเกรดฟีล Wok Hei **ทำครบและตรวจบนเบราว์เซอร์แล้ว ยังไม่ขึ้นเว็บ** |
 | เทสต์กติกา | ผ่าน 44/44 |
