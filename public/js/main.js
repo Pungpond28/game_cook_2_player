@@ -505,7 +505,10 @@ function frame(now) {
   const burnerHeat = w && fired(step()) && w.heat !== null && !v.paused ? w.heat : null;
   sizzling(burnerHeat !== null && (w.added.length || w.oil) ? 0.3 + burnerHeat * 0.35 : 0, burnerHeat);
   if (drew || document.body.dataset.screen !== 'card') {
-    const r = $('stage').getBoundingClientRect(), close = innerHeight > innerWidth && w && ['cook', 'watch'].includes(document.body.dataset.screen); document.body.classList.toggle('close', !!close); kitchen.layout({ x: r.x, y: r.y, w: r.width, h: r.height, foot: close ? $('panel').offsetHeight + 8 : 0 }); kitchen.tick(dt); tune(dt);
+    const r = $('stage').getBoundingClientRect(), land = innerWidth > innerHeight, close = !!w && ['cook', 'watch'].includes(document.body.dataset.screen);
+    document.body.classList.toggle('close', close);
+    kitchen.layout({ x: r.x, y: r.y, w: r.width, h: r.height, foot: !close ? 0 : land ? 48 : $('panel').offsetHeight + 8 });
+    kitchen.tick(dt); tune(dt);
   }
 }
 setSound(S.sound); size(); render();

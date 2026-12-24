@@ -248,15 +248,18 @@ export class Kitchen {
   dishRoom() { const R = this.rect, tall = this.h > this.w, up = R.h * 0.13; return { x: tall ? this.w * 0.04 : R.x, w: tall ? this.w * 0.92 : R.w, y: R.y + up, h: R.h - up - 6 }; }
   /** Cooking: the vessel fills the width of the free area, the ingredients sit in rows under it. */
   closeUp() {
-    this.pitch = LOW[this.desc.vessel] ?? 0.78; const R = this.rect, n = this.spots.length, tall = this.h > this.w, small = R.h - (R.foot ?? 0) < 300, foot = R.foot ?? 0;
-    const food = this.spots.filter((s) => !s.sauce), shelf = this.spots.filter((s) => s.sauce), min = small ? 46 : 50, most = Math.max(1, Math.floor(R.w / min)), split = (l) => { const k = Math.ceil(l.length / most) || 1, c = Math.ceil(l.length / k); return [...Array(k)].map((_, i) => l.slice(i * c, i * c + c)).filter((x) => x.length); };
-    let lines = [...split(food), ...split(shelf)]; const one = split([...food, ...shelf]); if (small && one.length < lines.length) lines = one; // on a low screen both share a row
-    const rows = lines.length, cols = Math.max(1, ...lines.map((l) => l.length)), big = this.w > 700 && this.h > 700, w = Math.min((R.w - 12) / cols, big ? 88 : 64), h = small ? 52 : Math.min(big ? 88 : 64, w + 14), hs = lines.map((l) => !small && l.every((s) => s.sauce) ? h + 8 : h), sum = hs.reduce((a, x) => a + x, 0); // a shelf is taller, so the bottles can be told apart
-    let y = R.y + R.h - sum - 5; document.body.style.setProperty('--tray', `${sum + 12}px`); this.tray = { w, lines: lines.map((l, i) => { const o = { l, y, h: hs[i] }; y += hs[i]; return o; }) };
+    this.pitch = LOW[this.desc.vessel] ?? 0.78; const R = this.rect, n = this.spots.length, tall = this.h > this.w, land = !tall, small = land || R.h - (R.foot ?? 0) < 300, foot = R.foot ?? 0;
+    const food = this.spots.filter((s) => !s.sauce), shelf = this.spots.filter((s) => s.sauce), min = land ? 54 : small ? 46 : 50, most = Math.max(1, Math.floor((R.w - 12) / min)), split = (l) => { const k = Math.ceil(l.length / most) || 1, c = Math.ceil(l.length / k); return [...Array(k)].map((_, i) => l.slice(i * c, i * c + c)).filter((x) => x.length); };
+    let lines = [...split(food), ...split(shelf)]; const one = split([...food, ...shelf]); if ((land || small) && one.length < lines.length) lines = one; // single horizontal bottom dock in landscape and short screens
+    const rows = lines.length, cols = Math.max(1, ...lines.map((l) => l.length)), big = this.w > 700 && this.h > 700;
+    const w = Math.min((R.w - 16) / cols, land ? (this.h < 480 ? 80 : 92) : big ? 88 : 64);
+    const h = land ? (this.h < 480 ? 54 : 64) : small ? 52 : Math.min(big ? 88 : 64, w + 14);
+    const hs = lines.map((l) => !land && !small && l.every((s) => s.sauce) ? h + 8 : h), sum = hs.reduce((a, x) => a + x, 0); // a shelf is taller in portrait, so bottles stand out
+    let y = R.y + R.h - sum - (land ? 4 : 5); document.body.style.setProperty('--tray', `${sum + (land ? 10 : 12)}px`); this.tray = { w, lines: lines.map((l, i) => { const o = { l, y, h: hs[i] }; y += hs[i]; return o; }) };
     const [x, y0, y1, z] = FRAME[this.desc.vessel] ?? [2, 0, 2, 2], pts = [], bleed = tall && ['wok', 'pan'].includes(this.desc.vessel) ? this.w * 0.075 : -this.w * 0.05;
     for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; pts.push([Math.cos(a) * x, y1, Math.sin(a) * z], [Math.cos(a) * x * 0.7, y0, Math.sin(a) * z * 0.7]); }
     const free = tall ? { x: -bleed, w: this.w + bleed * 2 } : { x: R.x, w: R.w };
-    this.view = this.fit(pts, { ...free, y: R.y + 4, h: Math.max(60, R.h - sum - foot - 16) }); this.aim();
+    this.view = this.fit(pts, { ...free, y: R.y + (land ? 0 : 4), h: Math.max(60, R.h - sum - foot - (land ? 6 : 16)) }); this.aim();
   }
   setView(idx) { const v = CAM_VIEWS[idx] ?? CAM_VIEWS[0]; this.camView = idx % CAM_VIEWS.length; this.targetYaw = v.yaw; this.targetPitch = v.pitch; this.targetDist = v.dist; }
   nudgeYaw(delta) { this.targetYaw = clamp(this.targetYaw + delta, -1.15, 1.15); }
