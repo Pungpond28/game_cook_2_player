@@ -174,6 +174,7 @@ test('som tam is made in the real order', () => {
 /** The order in the pan, the bottles, the choices: written out once more, so that a slip in dishes.js is noticed. */
 const REAL = {
   khao_pad: { order: [['garlic', '@meat', 'egg', 'rice', 'sauce_mix', 'spring_onion']], bottles: ['soy', 'sugar', 'pepper'], never: ['palm', 'pla_ra', 'coconut', 'ketchup', 'chili_sauce', 'sesame_oil'], meat: ['shrimp', 'pork', 'chicken', 'ham', 'chinese_sausage'] },
+  padthai: { order: [['shallot', 'tofu', '@meat'], ['@noodle', 'sauce_mix', 'egg', 'sprout']], bottles: ['tamarind', 'fish', 'palm'], never: ['sugar', 'lime_juice', 'pla_ra', 'coconut', 'ketchup', 'chili_paste', 'curry_powder', 'sesame_oil'], meat: ['shrimp', 'pork', 'chicken', 'squid', 'dried_shrimp'] },
 };
 for (const [id, real] of Object.entries(REAL)) test(`${id} is made in the real order`, () => {
   const d = DISHES.find((x) => x.id === id), cooks = steps(d, 'cook');

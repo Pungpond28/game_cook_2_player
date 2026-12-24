@@ -104,11 +104,11 @@ export const DISHES = [
     slots: { sea: ['ของทะเล', 'shrimp', 'squid', 'fish_ball', 'salmon', 'crab'], shroom: ['เห็ดหรือผัก', 'mushroom', 'shiitake', 'tomato', 'baby_corn', 'onion'] },
     steps: [pick('sea', 'shroom'), chop('lemongrass'), chop('galangal'),
       cook('pot', ['stock', 'lemongrass', 'galangal', '@shroom', '@sea'], 'boil', { swap: ['lemongrass', 'galangal'], sauces: [sauce('ปรุงรสตอนปิดไฟ', ['fish', 'lime_juice', 'chili_paste', 'milk'], { late: true })] }), plate('coriander', 'fried_chili', 'kaffir', 'lime', 'chili')] },
-  { id: 'padthai', mode: 'th', name: 'ผัดไทย', look: ['noodle', '#d98c48', ['sprout', 'spring_onion']], avoid: ['sugar', 'lime_juice'],
-    slots: { noodle: ['เส้น', 'thin_noodle', 'glass_noodle', 'wide_noodle'], meat: ['เนื้อสัตว์', 'shrimp', 'chicken', 'pork', 'squid', 'crab'] },
+  { id: 'padthai', mode: 'th', name: 'ผัดไทย', look: ['noodle', '#d98c48', ['sprout', 'spring_onion']], avoid: ['sugar', 'lime_juice'], decoys: ['soy', 'oyster', 'dark_soy', 'vinegar', 'pepper'],
+    slots: { noodle: ['เส้น', 'thin_noodle', 'glass_noodle', 'wide_noodle'], meat: ['เนื้อสัตว์', 'shrimp', 'pork', 'chicken', 'squid', 'dried_shrimp'] },
     steps: [pick('noodle', 'meat'), chop('shallot'), chop('tofu'),
-      cook('wok', ['shallot', 'tofu', '@meat'], 'toss', { as: 'ผัดเครื่อง', oil: true, swap: ['tofu', '@meat'] }),
-      cook('wok', ['@noodle', 'sauce_mix', 'egg', 'sprout'], 'toss', { as: 'ผัดเส้น', eggs: [1, 3], sauces: [sauce('ซอสผัดไทย', ['tamarind', 'fish', 'palm'], { ref: 'sauce_mix' })] }), plate('peanut', 'lime', 'fried_chili', 'spring_onion', 'sprout')] },
+      cook('wok', ['shallot', 'tofu', '@meat'], 'toss', { as: 'ผัดเครื่อง', n: [2, 4], oil: true }),
+      cook('wok', ['@noodle', 'sauce_mix', 'egg', 'sprout'], 'toss', { as: 'ผัดเส้น', n: [2, 5], eggs: [1, 3], sauces: [sauce('ซอสผัดไทย', ['tamarind', 'fish', 'palm'], { ref: 'sauce_mix' })] }), plate('peanut', 'lime', 'fried_chili', 'fried_shallot', 'coriander')] },
   { id: 'somtam', mode: 'th', name: 'ส้มตำไทยใส่ปลาร้า', look: ['somtam', '#e6d08a'], avoid: ['tamarind', 'sugar'], decoys: ['salt', 'vinegar', 'soy', 'pepper', 'chili_flake'],
     slots: {},
     steps: [chop('papaya'), chop('long_bean'), chop('tomato'),
@@ -219,6 +219,6 @@ export const DISHES = [
 
 export const dishById = (id) => DISHES.find((d) => d.id === id);
 /** The dishes that are finished and can be chosen. The others wait in the list until they have been checked one by one. */
-export const READY = ['somtam', 'khao_pad'];
+export const READY = ['somtam', 'khao_pad', 'padthai'];
 export const readyFor = (mode) => { const l = dishesFor(mode).filter((d) => READY.includes(d.id)); return l.length ? l : READY.map(dishById); };
 export const dishesFor = (mode) => (mode === 'mix' ? DISHES : DISHES.filter((d) => d.mode === mode));
