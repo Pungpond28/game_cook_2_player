@@ -154,6 +154,7 @@ dialog{margin:auto;color:inherit}dialog:not([open]){display:none}dialog::backdro
 [data-screen=cook] .seg{padding:3px;border-radius:20px}[data-screen=cook] .seg button{min-height:34px;font-size:13px;border-radius:17px}
 [data-screen=cook] .go{gap:8px}[data-screen=cook] .go output{min-width:52px;font-size:15px}
 [data-screen=cook] .go.set{margin-bottom:0}
+[data-screen=cook] .row{gap:6px}[data-screen=cook] .row .btn{padding:4px 10px;white-space:nowrap}[data-screen=cook] .row .btn.small{font-size:12.5px;padding:4px 9px}
 [data-screen=cook] .hold span{font-size:13px}
 @media (orientation:portrait){
 .close #stage{grid-area:2/1/4/2}
