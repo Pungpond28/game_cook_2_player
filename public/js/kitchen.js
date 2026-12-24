@@ -63,7 +63,7 @@ function keepIn(o, g, G, R, cz) {
 }
 const reachOf = (g, S) => { if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox, l = Math.max((b.max.x - b.min.x) * S[0], (b.max.y - b.min.y) * S[1], (b.max.z - b.min.z) * S[2]); return l > 0.35 ? l * 0.4 : 0; };
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ease = (t) => t * t * (3 - 2 * t);
-const HAND = [3.4, 1.45, 0.35], REST = [0.98, -0.45], hx = new THREE.Vector3(), hy = new THREE.Vector3(), hz = new THREE.Vector3(), hm = new THREE.Matrix4(); // where the hand is that holds the spatula, and where the blade rests
+const HAND = [3.4, 1.45, 0.35], REST = [0.98, -0.45], LEAN = 0.25, hx = new THREE.Vector3(), hy = new THREE.Vector3(), hz = new THREE.Vector3(), hm = new THREE.Matrix4(); // where the hand is that holds the spatula, and where the blade rests
 const UP = new THREE.Vector3(0, 1, 0), tint = new THREE.Color(), tmp = new THREE.Object3D(), v3 = new THREE.Vector3(), tq = new THREE.Vector3(), tq4 = new THREE.Quaternion();
 /** How big a piece is to its neighbours: half its middle measure. */
 const fall = (u) => u * (2 - u); // the last bit down: at once, then softly
@@ -493,8 +493,8 @@ export class Kitchen {
     // where the blade is
     let tool = null, to = null; f.held = Math.max(0, (f.held ?? 0) - dt); const R = v.rim[0];
     if (f.to) to = f.to; if (f.left > 0) { f.to = null; const da = Math.min(f.left, (low ? 3.2 : 9.5) * dt), r = R * (0.36 + 0.22 * Math.sin((f.a += da) * 1.7)); f.left -= da; to = { x: Math.cos(f.a) * r, z: cz + Math.sin(f.a) * r }; }
-    const near = 1 - Math.exp(-dt * (low ? 20 : 24)), x = to ? f.x + (to.x - f.x) * near : f.x, z = to ? f.z + (to.z - f.z) * near : f.z, went = Math.hypot(x - f.x, z - f.z);
-    if (dt > 0 && went > 1e-3) { const s = went / dt, k = Math.min(1, 4.2 / s) / dt; tool = { x: f.x, z: f.z, vx: (x - f.x) * k, vz: (z - f.z) * k, wide: v.spoon ? 0.3 : 0.4, free: !(f.left > 0) }; } // it goes exactly where the finger goes; only its push has a limit
+    const near = 1 - Math.exp(-dt * (flat ? 40 : low ? 20 : 24)), x = to ? f.x + (to.x - f.x) * near : f.x, z = to ? f.z + (to.z - f.z) * near : f.z, went = Math.hypot(x - f.x, z - f.z);
+    if (dt > 0 && went > 1e-3) { const s = went / dt, k = Math.min(1, (flat ? 8 : 4.2) / s) / dt; tool = { x: f.x, z: f.z, vx: (x - f.x) * k, vz: (z - f.z) * k, wide: v.spoon ? 0.3 : 0.4, free: !(f.left > 0) }; } // it goes exactly where the finger goes; only its push has a limit
     f.push = tool && { ...tool }; f.x = x; f.z = z; this.blade = { x, z }; v.at = [x, Math.max(0, heightAt(G, x, z)) + (flat ? depth(x, z - cz) * 0.4 : 0), z];
     if (f.toss >= 0) { // up the far side, then through the air and back
       const was = f.toss; f.toss += dt; if (f.toss < 0.15) for (const p of ps) p.vz -= 22 * dt; else if (was < 0.15) for (const p of ps) { p.fly = 0.7; p.vy = 4.5 + p.s * 2 - (p.z - cz) * 0.6 + this.lift(p); const air = p.vy / 13; p.vz = ((cz - (p.z - cz) * 0.35) - p.z) / air * 0.9 + (p.s - 0.5) * 0.9; p.vx = -p.x * (grainy ? 1.1 : 0.35) + (p.lag - 0.5) * 1.1; p.wx = 5 + p.s * 5; p.wz = (p.lag - 0.5) * 6; }
@@ -542,15 +542,15 @@ export class Kitchen {
     for (let i = 0; i < 3; i++) { const t = (v.top + y - o.y) / d.y; x = o.x + d.x * t; z = o.z + d.z * t - cz; const r = Math.hypot(x, z), k = r > lim ? lim / r : 1; x *= k; z = z * k + cz; y = heightAt(G, x, z) + 0.1; }
     const to = { x, z: z - cz }; this.gripped = true; this.lead(to); return to;
   }
-  /** The spatula is held by a hand that stays to the right of the vessel, so its slant changes with where the blade is: at the back the blade
-   *  stands and shows its face, in front it lies flatter. Left alone it goes to lean at the right of the food. */
+  /** The spatula is held by a hand that stays to the right of the vessel, so the handle turns with where the blade is.
+   *  The blade itself always slants the same way, a little away from the cook (LEAN), in every place: its near edge is a line along the handle, its far side shows. It never rolls over. Left alone it goes to lean at the right of the food. */
   holdTool(dt) {
     const v = this.vessel, h = v.tool.children[0], f = this.flowing, cz = v.z ?? 0, { G } = this.ground(), busy = this.gripped || (f && (f.held > 0 || f.left > 0)); this.idle = busy ? 0 : (this.idle ?? 9) + dt;
-    const p = this.toolAt?.of === v ? this.toolAt : (this.toolAt = { of: v, x: REST[0], z: REST[1] + cz, y: 0.2 }), away = this.idle > 0.6 || (!f && !busy), to = away ? { x: REST[0], z: REST[1] + cz } : f ?? { x: p.x, z: p.z }, k = 1 - Math.exp(-dt * (away ? 5 : 22));
+    const p = this.toolAt?.of === v ? this.toolAt : (this.toolAt = { of: v, x: REST[0], z: REST[1] + cz, y: 0.2 }), away = this.idle > 0.6 || (!f && !busy), to = away ? { x: REST[0], z: REST[1] + cz } : f ?? { x: p.x, z: p.z }, k = 1 - Math.exp(-dt * (away ? 5 : 45));
     p.x += (to.x - p.x) * k; p.z += (to.z - p.z) * k; if (away) { this.blade = { x: p.x, z: p.z }; if (f) { f.to = null; f.x = p.x; f.z = p.z; } }
     const far = away ? Math.hypot(to.x - p.x, to.z - p.z) : 0, ground = !away && v.at ? v.at[1] : Math.max(0, heightAt(G, p.x, p.z)), y = ground + Math.min(0.4, far * 0.8); p.y += (y - p.y) * Math.min(1, dt * 14);
-    const a = clamp((p.z - cz) / 0.9, -1, 1), Y = hy.set(HAND[0] - p.x, HAND[1] - p.y, HAND[2] + cz - p.z).normalize(), Z = hz.set(0, 1, Math.max(-0.35, 0.05 - 1.1 * a)); Z.addScaledVector(Y, -Z.dot(Y)).normalize(); const X = hx.crossVectors(Y, Z);
-    h.quaternion.setFromRotationMatrix(hm.makeBasis(X, Y, Z)); h.position.set(p.x, p.y + 0.3 * Math.abs(X.y) + 0.34 * Math.abs(Y.y), p.z); v.tool.position.set(0, 0, 0); v.tool.rotation.y = 0; // its lowest edge is on the metal
+    const Y = hy.set(HAND[0] - p.x, HAND[1] - p.y, HAND[2] + cz - p.z).normalize(), Z = hz.set(0, 1, 0).addScaledVector(Y, -Y.y).normalize(), X = hx.crossVectors(Y, Z); Z.addScaledVector(X, X.z > 0 ? -LEAN : LEAN).normalize(); X.crossVectors(Y, Z);
+    h.quaternion.setFromRotationMatrix(hm.makeBasis(X, Y, Z)); h.position.set(p.x, p.y + 0.07 * Math.abs(X.y) + 0.34 * Math.abs(Y.y), p.z); v.tool.position.set(0, 0, 0); v.tool.rotation.y = 0; // its near edge is down in the food
   }
   /** The blade goes there, as seen from the middle of the vessel. */
   lead(to) { if (this.loose) this.move({ x: to.x, z: to.z + (this.vessel.z ?? 0) }); }
