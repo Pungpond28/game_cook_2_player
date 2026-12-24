@@ -32,7 +32,7 @@ const lump = () => geo('lump', () => { const g = new THREE.IcosahedronGeometry(1
 const GRAIN = [[-1, 0], [-0.94, 0.42], [-0.68, 0.8], [0.02, 1], [0.6, 0.88], [0.92, 0.5], [1, 0]]; // cooked long grain: plump in the middle, rounding off to a narrow tip at both ends, one end a little fuller
 /** No two grains are equally long, and one in ten is broken. */
 export const lengthOf = (u) => (u < 0.1 ? 0.55 + u * 2 : 0.76 + (u - 0.1) * 0.5);
-const grain = () => geo('grain', () => { const g = new THREE.LatheGeometry(GRAIN.map(([y, r]) => new THREE.Vector2(r * 0.0265, y * 0.08)), 6), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setXYZ(i, p.getX(i) + y * y * 1.9, y, p.getZ(i) * 0.86); } g.computeVertexNormals(); return g; });
+const grain = () => geo('grain', () => { const g = new THREE.LatheGeometry(GRAIN.map(([y, r]) => new THREE.Vector2(r * 0.0265, y * 0.08)), 6), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setXYZ(i, p.getX(i) - y * y * 1.9, y, p.getZ(i) * 0.86); } g.computeVertexNormals(); return g; });
 const leafGeo = () => geo('leaf', () => {
   const s = new THREE.Shape(); s.moveTo(0, 0); s.bezierCurveTo(0.34, 0.2, 0.34, 0.7, 0, 1); s.bezierCurveTo(-0.34, 0.7, -0.34, 0.2, 0, 0);
   const g = new THREE.ShapeGeometry(s, 10), p = g.attributes.position;
@@ -213,7 +213,7 @@ function shapeOf(id) {
     case 'stalk': return [sliceGeo(id, a, b, b, 0.3), vegMat(0.36), 24, ['long_bean', 'asparagus'].includes(id) ? [0.055, 0.42, 0.055] : [0.055, 0.14, 0.055], lying(1.3, 1)];
     case 'chili': return [sliceGeo(id, a, new THREE.Color(a).lerp(new THREE.Color('#ffd9a8'), 0.35).getStyle(), '#ffe9b8', 0.25), vegMat(0.2), 18, [0.075, 0.05, 0.075]];
     case 'leaf': return [greenGeo(id), leafMat(id), id === 'morning_glory' ? 18 : 16, { morning_glory: 0.95, kale: 0.72, lettuce: 0.6, spinach: 0.62, kimchi: 0.55, seaweed: 0.5 }[id] ?? 0.46, lying(-1.35, id === 'morning_glory' ? 0.5 : 0.9)];
-    case 'rice': return [geo('lyinggrain', () => grain().clone().rotateZ(Math.PI / 2)), mat(a, { roughness: 0.36 }), 2500, [0.78, 0.84, 0.84]]; // lies on its side, so that a turn shows
+    case 'rice': return [geo('lyinggrain', () => grain().clone().rotateZ(Math.PI / 2)), mat(a, { roughness: 0.36 }), 3200, [0.68, 0.74, 0.74]]; // lies on its side, so that a turn shows
     case 'noodle': return [noodleGeo(id), noodleMat(id), { wide_noodle: 60, sprout: 26, udon: 60, fettuccine: 80 }[id] ?? 110, id === 'sprout' ? 0.8 : 0.95, { ...lying(-Math.PI / 2, 0.6), soft: id === 'sprout' ? undefined : 0.6 }];
     case 'shrimp': return [shrimpGeo(), mat(a, { roughness: 0.35 }), 7, 0.72];
     case 'squid': return [geo('ring', () => new THREE.TorusGeometry(0.25, 0.085, 10, 26)), mat(a), 9, 0.7];
