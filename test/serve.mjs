@@ -20,7 +20,7 @@ for (const id of ids.split(',')) {
     if (last && a.k === 'done') { await p.waitForTimeout(2500); if ('heat' in s) { await p.evaluate(() => { cook.act({ k: 'heat', v: 2 }); }); await p.waitForTimeout(1800); await snap('high heat'); const n = await p.evaluate(() => { const w = () => cook.S.work.st[cook.S.work.at].count, b = w(); document.querySelector('[data-do=stir]')?.click(); const c = w(); document.querySelector('[data-do=work]').click(); return [c - b, w() - b]; }); console.log(id, 'stir adds', n[0], '· toss adds', n[1]); await p.waitForTimeout(350); await snap('toss'); } }
     if (s?.kind === 'plate' && a.k === 'pick') {
       await see(); await p.waitForTimeout(3000); // the models are here now: once more from the start
-      await hold(); await p.evaluate(() => { const k = cook.kitchen; k.show(k.desc); }); for (const [t, d] of [[0.3, 0.3], [0.7, 0.4], [1, 0.3], [1.3, 0.3], [1.6, 0.3], [3.2, 1.6]]) { await run(d); await snap('tip ' + t); }
+      await hold(); await p.evaluate(() => { const k = cook.kitchen; k.show(k.desc); }); for (const [t, d] of [[0.5, 0.5], [1, 0.5], [1.4, 0.4], [1.8, 0.4], [2.2, 0.4], [2.7, 0.5], [3, 0.3], [5, 2]]) { await run(d); await snap('tip ' + t); }
       handle(r, ck, { t: 'act', n: r.n, seq: ++seq, a }, 60000); await p.evaluate((x) => cook.act(x), a); for (const [t, d] of [[0.25, 0.25], [0.5, 0.25], [0.8, 0.3], [3, 2.2]]) { await run(d); await snap('garnish ' + t); } await free(); continue;
     }
     handle(r, ck, { t: 'act', n: r.n, seq: ++seq, a }, 60000);

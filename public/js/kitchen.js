@@ -207,7 +207,7 @@ export class Kitchen {
     this.stage.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });
     for (const b of this.bits) b.im.material.dispose(); for (const o of [this.drops, this.grains, this.oil, this.sauce]) o?.material.dispose(); this.oil?.geometry.dispose(); this.sauce?.geometry.dispose();
     if (this.food) this.dropFood();
-    this.stage.clear(); this.layer.replaceChildren(); this.spots = []; this.bits = []; this.floor = null; this.tweens = []; this.serving = null; this.replateLater = false; this.stage.scale.setScalar(1);
+    this.stage.clear(); this.layer.replaceChildren(); this.spots = []; this.bits = []; this.floor = null; this.tweens = []; this.serving = null; this.tipView = null; this.near = 0; document.body.classList.remove('tipping'); this.replateLater = false; this.stage.scale.setScalar(1);
     this.flowing = this.queue = this.knife = this.vessel = this.stove = this.eggInHand = this.sauce = this.plate = this.oil = this.drops = this.grains = this.puddle = null; this.pourers = []; this.shells = []; this.running = false;
   }
   dropFood() { this.food.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); this.food.removeFromParent(); this.food = null; }
@@ -245,6 +245,7 @@ export class Kitchen {
       const f = this.desc.kind === 'dish' && !n ? this.fit(pts, this.dishRoom()) : this.fit(pts); if (!best || f.d < best.d) best = { ...f, pos };
     }
     if (!best) return;
+    if (this.serving?.pts) { const p = this.pitch, T = this.rect, tall = this.h > this.w; this.pitch = 0.42; this.tipView = { ...this.fit(this.serving.pts, { x: tall ? this.w * 0.03 : T.x, w: tall ? this.w * 0.94 : T.w, y: T.y, h: tall ? this.h * 0.6 : T.h }), pitch: 0.42 }; this.pitch = p; }
     this.view = best; best.pos.forEach(([x, z], i) => { this.spots[i].home.set(x, 0, z); this.spots[i].g.position.set(x, 0, z); });
     this.aim();
   }
@@ -279,10 +280,11 @@ export class Kitchen {
     return { d: hi, t, ox: (q.x0 + q.x1) / 2 - (r.x + r.w / 2), oy: (q.y0 + q.y1) / 2 - (r.y + r.h / 2), pts };
   }
   aim() {
-    const { d, t, ox, oy, pts } = this.view; this.aimAt(t, d * this.viewDist, this.camYaw, this.pitch + this.viewPitch); this.cam.setViewOffset(this.w, this.h, ox, oy, this.w, this.h); this.cam.updateProjectionMatrix();
+    const m = this.tipView ? this.near : 0, a = this.view, b = this.tipView, mix = (x, y) => x + (y - x) * m, { d, t, ox, oy, pts } = m ? { d: mix(a.d, b.d), t: a.t.clone().lerp(b.t, m), ox: mix(a.ox, b.ox), oy: mix(a.oy, b.oy), pts: a.pts } : a;
+    this.aimAt(t, d * this.viewDist, this.camYaw, (m ? mix(this.pitch, b.pitch) : this.pitch) + this.viewPitch); this.cam.setViewOffset(this.w, this.h, ox, oy, this.w, this.h); this.cam.updateProjectionMatrix();
     const s = this.sun, c = s.shadow.camera, R = Math.max(this.tray && this.desc.kind === 'cook' ? 2.6 : 4, ...pts.map((p) => Math.hypot(p[0] - t.x, p[2] - t.z) + 0.6)); s.position.set(t.x + 3.2, 10.5, t.z - 2.6); s.target.position.copy(t); c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 30; c.updateProjectionMatrix();
     { const ray = new THREE.Raycaster(), at = (y) => { ray.setFromCamera({ x: 0, y: 1 - y / this.h * 2 }, this.cam); const o = ray.ray.origin, k = ray.ray.direction; return k.y < -0.02 ? o.z - o.y / k.y * k.z : -99; }; // the edge shows a little under the top line, but always behind what stands on the table
-      const back = Math.min(...pts.map((p) => p[2])); this.bench.position.z = Math.min(back - 0.35, Math.max(at(this.rect.y + (this.desc.kind === 'dish' ? this.rect.h * 0.3 : this.desc.kind === 'cook' && this.h > this.w ? this.rect.h * 0.2 : Math.min(46, this.rect.h * 0.09))), -14)); }
+      const back = Math.min(...pts.map((p) => p[2])); this.bench.position.z = Math.min(back - 0.35, Math.max(at(this.rect.y + (this.desc.kind === 'dish' ? this.rect.h * 0.3 : this.desc.kind === 'cook' && this.h > this.w ? this.rect.h * 0.2 : Math.min(46, this.rect.h * 0.09) * (1 - m) + this.h * 0.3 * m)), -14)); }
     if (this.desc.kind === 'cook') {
       const { w, lines } = this.tray, ray = new THREE.Raycaster(), floor = new THREE.Plane(UP, -0.3), R = this.rect;
       { const bar = this.bar ??= Object.assign(document.createElement('div'), { className: 'shelfbar' }), n = Math.max(0, ...lines.map((x) => x.l.length)), y = lines[0]?.y ?? 0, last = lines.at(-1), bw = Math.min(R.w, n * w + 12); bar.style.cssText = `left:${R.x + (R.w - bw) / 2}px;top:${y - 5}px;width:${bw}px;height:${last ? last.y + last.h - y + 10 : 0}px`; bar.hidden = !n; if (bar.parentNode !== this.layer) this.layer.prepend(bar); }
@@ -528,8 +530,10 @@ export class Kitchen {
     b.im.instanceMatrix.needsUpdate = true;
   }
   /** Plays one part of the serving: the food tipped onto the plate, or the garnish falling on it. */
-  serve(run) { this.served(); this.serving = run; this.tween(run.time, (t) => { if (this.serving !== run) return; run.at(t); if (t >= 1) this.served(); }); }
-  served() { const s = this.serving; this.serving = null; s?.end(); if (this.replateLater) { this.replateLater = false; this.replated(); } }
+  serve(run) { this.served(); this.serving = run; if (run.pts) { this.closeIn(1); this.arrange(); } this.tween(run.time, (t) => { if (this.serving !== run) return; run.at(t); if (run.pts) { const n = run.near(t); if (n !== this.near) { this.closeIn(n); this.aim(); } } if (t >= 1) this.served(); }); }
+  /** While the food is tipped out the camera is close and low, and only the plate is on the table (1); then back to the choices (0). */
+  closeIn(n) { this.near = n; document.body.classList.toggle('tipping', n > 0.35); for (const s of this.spots) { s.g.visible = n < 0.98; s.g.scale.setScalar(Math.max(1e-3, 1 - n)); } }
+  served() { const s = this.serving; this.serving = null; s?.end(); if (this.tipView) { this.tipView = null; this.closeIn(0); if (this.view) this.aim(); } if (this.replateLater) { this.replateLater = false; this.replated(); } }
   tween(d, fn) { this.tweens.push({ t: 0, d, fn }); fn(0); }
 
   // ---- Every frame ----

@@ -403,3 +403,7 @@ dialog{margin:auto;color:inherit}dialog:not([open]){display:none}dialog::backdro
 
 /* Three buttons in the narrow side panel */
 @media (orientation:landscape){[data-screen=cook]:not(.close) .row .btn{padding:4px 7px;font-size:13px;flex:1 1 auto;min-width:max-content}[data-screen=cook]:not(.close) .row .btn.small{font-size:11.5px;padding:4px 7px}}
+
+/* The food is being tipped onto the plate: only the plate to look at */
+[data-screen] #spots,[data-screen] #panel{transition:opacity .25s}
+.tipping #spots,.tipping #panel{opacity:0;pointer-events:none}
