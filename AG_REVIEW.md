@@ -22,6 +22,9 @@ Instead, cherry-pick / port ONLY these compatible, high-value upgrades from `ori
      - **Cut faces:** Wet glossy sheen (`roughness ~0.21..0.32`, `clearcoat ~0.72`) highest on rosy Rare/Medium-Rare meat, drying naturally toward Well-Done (`uSec -> 1`).
      - **Seared outer crust:** Dry matte Maillard bark (`roughness ~0.58..0.82`, `clearcoat ~0.10..0.22`) contrasted against glistening rendered fat seams and butter-basted valleys.
    - Optional micro-detail: port `jusTex()` (feathered glossy resting jus sheen under the 12 slices) and `saltflake` (tiny Maldon flaky sea-salt crystals) adapted to your Slate height and 12-slice coordinates!
+4. **`public/js/kitchen.js` — Critical Async `b_*.glb` Replate & Thumbnail Refresh Fix (`arrived()` line 879):**
+   - Previously `if (ids[0]?.startsWith('b_')) { ... return; }` exited **before** `this.replated()` and `this.onModels?.()`. That meant if any scanned shape (`b_ribeye`, `b_tray`, or your 6 new `b_slate` / `b_gravy` / `b_mash` / `b_okra` / `b_rosemary` / `b_garlic` models!) arrived slightly after the plate or lobby card opened on mobile, the plate NEVER rebuilt and lobby thumbnails stayed stuck on fallback placeholders!
+   - Fixed on `origin/feat/ag-relay` so `b_*` arrivals trigger the debounced `this.replated()` + `this.onModels?.()` cleanly — definitely cherry-pick this one-liner!
 
 ---
 
