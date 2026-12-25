@@ -28,11 +28,11 @@ await C.goto(`${URL_}?r=${code}#debug`); await C.waitForTimeout(1500); await sho
 await C.fill('#name', 'ต้น'); await C.tap('[data-do=join]'); await screen(C, 'lobby');
 if (dish !== 'random') { await H.evaluate(([d, l]) => { cook.net.send({ t: 'set', mode: 'mix' }); cook.net.send({ t: 'set', dish: d, level: l }); }, [dish, Number(process.env.LEVEL ?? 1)]); if (process.env.BURN) await H.evaluate(() => cook.net.send({ t: 'set', burn: true })); }
 await H.waitForTimeout(3000); await shot(H, 'lobby'); await shot(C, 'lobby');
-const want = process.env.MEAT?.split(','); let rounds = 0;
+const want = process.env.MEAT?.split(','), veg = process.env.VEG?.split(','); let rounds = 0;
 for (;;) {
   await H.tap('[data-do=start]'); await screen(H, 'intro'); if (!rounds++) await shot(C, 'intro'); await screen(H, 'card');
-  const got = (await S(H, 'S.v.recipe')).answer; if (!want || want.includes(got['slot:meat'])) { console.log(`round ${rounds}: ${JSON.stringify(got)}`); break; }
-  if (rounds > 30) throw new Error('30 rounds and never ' + want);
+  const got = (await S(H, 'S.v.recipe')).answer; if ((!want || want.includes(got['slot:meat'])) && (!veg || veg.includes(got['slot:veg']))) { console.log(`round ${rounds}: ${JSON.stringify(got)}`); break; }
+  if (rounds > 60) throw new Error('60 rounds and never ' + [want, veg]);
   await H.evaluate(() => cook.net.send({ t: 'lobby', n: cook.S.v.n })); await screen(H, 'lobby'); await screen(C, 'lobby');
 }
 await H.waitForTimeout(900); await shot(H, 'card'); await shot(C, 'memo');

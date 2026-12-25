@@ -7,9 +7,22 @@ export const LEVELS = [
   { name: 'ยาก', note: 'ขวดหลอก 3 ขวด', options: 5, decoys: 3, sweep: 4.4 },
 ];
 export const COOK_MS = 180000, MEMO_MS = 40000, FREE_MS = 3600000, PEEK_MS = 5000, PEEKS = 2, INTRO_MS = 4000;
-const MAX_CUTS = 14;
-export const SHRIMP_STEPS = ['head', 'peel', 'vein'];
-export const chopScale = (cuts) => (cuts?.length ? Math.max(0.66, Math.min(1.34, 1.4 - cuts.length * 0.11)) : 1);
+/** What is done to a thing before (for the shrimp: instead of) cutting it. */
+export const PREP = { shrimp: ['head', 'peel', 'vein'], garlic: ['break', 'peel'], onion: ['trim', 'peel'] };
+/** How big the pieces are in the wok after `n` chops: from coarse to minced. */
+export const chopScale = (n) => (!n ? 1 : n <= 7 ? Math.max(0.66, Math.min(1.34, 1.4 - n * 0.11)) : 0.66 - 0.16 * Math.min(1, (n - 7) / 25));
+/** The cook may chop for ever. Only this many cuts are drawn, though, and none leaves a piece thinner than THIN. */
+export const DRAWN = 40, THIN = 0.012;
+/** Where a chop at `at` parts the food: right there, or in the nearest piece that is thick enough still. Null when it is all minced. */
+export function placeCut(cuts, at) {
+  if (cuts.length >= DRAWN) return null;
+  if (cuts.every((c) => Math.abs(c - at) >= THIN)) return at;
+  const e = [0, ...cuts, 1]; let best = null, far = 9;
+  for (let i = 0; i < e.length - 1; i++) { const a = e[i] + THIN, b = e[i + 1] - THIN; if (b < a) continue; const p = Math.min(b, Math.max(a, at)), d = Math.abs(p - at); if (d < far) { far = d; best = p; } }
+  return best;
+}
+/** How often the knife came down in this step, drawn or not. */
+export const chops = (w) => Math.max(w?.n ?? 0, w?.cuts?.length ?? 0);
 
 export function shuffle(list, rng) {
   const a = [...list];
@@ -79,6 +92,9 @@ export const newWork = (task) => ({ at: 0, picks: {}, st: task.steps.map(blank) 
 /** What an ingredient reference means right now: '@meat' is whatever the cook picked. */
 export const resolve = (task, picks, ref) => (ref[0] === '@' ? picks[`slot:${ref.slice(1)}`] ?? task.given[`slot:${ref.slice(1)}`] : ref);
 export const isShrimpStep = (task, picks, s) => s?.kind === 'chop' && resolve(task, picks, s.item) === 'shrimp';
+export const prepOf = (task, picks, s) => (s?.kind === 'chop' && PREP[resolve(task, picks, s.item)]) || [];
+/** The next thing to do before the knife may chop. What is cut already was peeled, or comes from a room older than the peeling. */
+export const nextPrep = (task, picks, s, w) => (w.cuts?.length ? undefined : prepOf(task, picks, s)[w.prep?.length ?? 0]);
 
 /** Needs a fire: one the cook has to choose, or one that only has to be lit. */
 export const fired = (s) => !!s.heat || 'preset' in s;
@@ -129,13 +145,12 @@ export function apply(task, work, act) {
       work.picks[act.slot] = act.id; return true;
     }
     case 'cut':
-      if (s.kind !== 'chop' || isShrimpStep(task, work.picks, s) || !num(act.at, 0.01, 0.99) || w.cuts.length >= MAX_CUTS || w.cuts.some((c) => Math.abs(c - act.at) < 0.012)) return false;
-      w.cuts.push(act.at); w.cuts.sort((a, b) => a - b); return true;
+      if (s.kind !== 'chop' || isShrimpStep(task, work.picks, s) || nextPrep(task, work.picks, s, w) || !num(act.at, 0.01, 0.99)) return false;
+      { const at = placeCut(w.cuts, act.at); w.n = chops(w) + 1; if (at !== null) { w.cuts.push(at); w.cuts.sort((a, b) => a - b); } } return true;
     case 'prep': {
-      if (!isShrimpStep(task, work.picks, s)) return false;
-      const next = SHRIMP_STEPS[(w.prep ??= []).length]; // a room from before this step had no list
+      const next = nextPrep(task, work.picks, s, w);
       if (!next || act.step !== next) return false;
-      w.prep.push(next); return true;
+      (w.prep ??= []).push(next); return true; // a room from before this step had no list
     }
     case 'egg':
       if (s.kind !== 'cook' || !s.eggs || (s.oil && !w.oil) || !num(act.q, 0, 1) || w.eggs.length >= 6) return false;
@@ -222,13 +237,13 @@ export function score(task, answer, work, { left = 0, peeks = 0, burn = false } 
     if (s.kind === 'chop') {
       if (isShrimpStep(task, work.picks, s)) {
         const p = w.prep ?? [];
-        q.push(p.length / SHRIMP_STEPS.length);
+        q.push(p.length / PREP.shrimp.length);
         if (i < work.at || p.length) {
           if (!p.includes('peel')) prepNotes.push('ลืมแกะเปลือกกุ้ง!');
           if (!p.includes('vein')) prepNotes.push('ลืมเอาขี้กุ้งออก!');
         }
       } else {
-        q.push(w.cuts.length ? Math.min(1, w.cuts.length / 4) * (0.45 + 0.55 * evenness(w.cuts)) : 0);
+        const n = chops(w); q.push(n ? Math.min(1, n / 4) * (0.45 + 0.55 * Math.max(evenness(w.cuts), Math.min(1, (n - 14) / 16))) : 0); // minced is even enough
       }
     }
     if (s.eggs) q.push(w.eggs.length ? w.eggs.reduce((a, b) => a + b, 0) / w.eggs.length : 0);

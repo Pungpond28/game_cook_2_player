@@ -151,7 +151,7 @@ const TRIM = { ham: [2, 0.58], chinese_sausage: [1.9, 0.55], sausage: [2, 0.55],
   galangal: [1, 0.8], carrot: [1.6, 0.62], cucumber: [1, 0.85], egg: [2.6, 0.5], rice: [0.95, [0.76, 0.76, 0.86]], brown_rice: [0.95, [0.76, 0.76, 0.86]] };
 const TRIMS = { slab: [2, 0.54], mince: [1.9, 0.56] };
 /** Cut finer, the same food makes more pieces; cut coarse, fewer. */
-export const manyOf = (cut) => Math.min(1.7, Math.max(0.75, cut ** -1.4));
+export const manyOf = (cut) => Math.min(2.2, Math.max(0.75, cut ** -1.4));
 export function bitsOf(id) {
   const b = wholeBits(id), t = TRIM[id] ?? TRIMS[ITEMS[id][1]]; if (!t) return b; const [k, f] = t, s = b[3], F = Array.isArray(f) ? f : [f, f, f];
   return [b[0], b[1], Math.round(b[2] * k), (Array.isArray(s) ? s : [s, s, s]).map((v, i) => v * F[i]), b[4]];

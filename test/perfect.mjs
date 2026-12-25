@@ -1,5 +1,5 @@
 import { VERBS } from '../public/js/dishes.js';
-import { SHRIMP_STEPS, isShrimpStep } from '../public/js/rules.js';
+import { prepOf, isShrimpStep } from '../public/js/rules.js';
 /** The actions of a cook who gets everything right. */
 export function perfect(task, answer) {
   const acts = [], picks = {}, push = (k, more) => acts.push({ k, ...more });
@@ -8,8 +8,8 @@ export function perfect(task, answer) {
     if (s.kind === 'pick') for (const x of s.slots) { picks[x.key] = answer[x.key]; push('pick', { slot: x.key, id: answer[x.key] }); }
     if (s.kind === 'plate') push('pick', { slot: 'garnish', id: answer.garnish });
     if (s.kind === 'chop') {
-      if (isShrimpStep(task, picks, s)) for (const step of SHRIMP_STEPS) push('prep', { step });
-      else for (let i = 1; i <= 4; i++) push('cut', { at: i / 5 });
+      for (const step of prepOf(task, picks, s)) push('prep', { step });
+      if (!isShrimpStep(task, picks, s)) for (let i = 1; i <= 4; i++) push('cut', { at: i / 5 });
     }
     if (s.kind === 'cook') {
       if (s.heat) push('heat', { v: answer[s.heat] }); else if ('preset' in s) push('heat', { v: s.preset });

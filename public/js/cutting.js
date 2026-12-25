@@ -35,13 +35,13 @@ export function layCuts(g, L, edges, lean, old) {
   const was = new Map((old ?? []).map((p) => [p.e0 + '-' + p.e1, p.side])); let right = false;
   list.forEach((u, i) => { if (!u.thin) { u.side = 0; right = false; return; } u.side = was.get(u.e0 + '-' + u.e1) || (i <= m ? -1 : 1); if (u.side > 0) right = true; else if (right) u.side = 1; });
   const gap = lean ? Math.min(0.26, 1.2 / n) : Math.min(0.2, 0.55 / n); let total = 0;
-  for (const loose of [1.7, 1.5, 1.32, 1.18, 1.07, 1]) {
+  for (const [loose, least] of [[1.7, 0.2], [1.5, 0.2], [1.32, 0.16], [1.18, 0.12], [1.07, 0.09], [1, 0.06], [1, 0.03]]) { // least: how far apart even the thinnest slices lie
     let x = 0, i = 0; total = 0;
     while (i < n) {
       if (!list[i].side) { const u = list[i++]; if (x) x += list[i - 2].side ? 0.07 : gap; u.x = x + u.w / 2; u.a = 0; x += u.w; continue; }
       const side = list[i].side, run = []; while (i < n && list[i].side === side) run.push(list[i++]); if (side > 0) run.reverse(); // from the one lying flat inwards
       let base = 0, flat = 0, far = 0;
-      run.forEach((u, k) => { if (k) { const b = run[k - 1], p = Math.max(b.w * loose, 0.2); base += p; flat = Math.max(flat, Math.atan2(b.w * Math.cos(flat), p - b.w * Math.sin(flat))); } u.a = Math.PI / 2 - flat; u.base = base; far = Math.min(far, base - u.H * Math.cos(flat)); });
+      run.forEach((u, k) => { if (k) { const b = run[k - 1], p = Math.max(b.w * loose, least); base += p; flat = Math.max(flat, Math.atan2(b.w * Math.cos(flat), p - b.w * Math.sin(flat))); } u.a = Math.PI / 2 - flat; u.base = base; far = Math.min(far, base - u.H * Math.cos(flat)); });
       const near = base + run.at(-1).w * Math.sin(flat), wide = near - far; if (x) x += 0.07;
       for (const u of run) { const d = u.base - far, q = d + (u.w / 2) * Math.cos(u.a); u.x = x + (side < 0 ? q : wide - q); u.foot = x + (side < 0 ? d : wide - d); u.a *= -side; }
       x += wide;

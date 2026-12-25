@@ -239,6 +239,9 @@ export const sfx = {
     tex(0, 0.15, 0.34, 1150 * j, 'bandpass', { q: 2.2, to: 2900 * j, attack: 0.015 });
     tex(0.03, 0.08, 0.16, 4400 * j, 'highpass', { attack: 0.008 });
   },
+  // dry papery skin: garlic cloves coming apart, then skin rubbed and pulled off
+  crack: () => { const j = jit(0.12); for (let i = 0; i < 4; i++) tex(i * 0.055 + Math.random() * 0.02, 0.05, 0.3 - i * 0.04, (1500 + i * 420) * j, 'bandpass', { q: 1.8, attack: 0.002 }); tone(210 * j, 0, 0.07, { type: 'triangle', vol: 0.12, to: 120 }); },
+  skin: () => { const j = jit(0.14); tex(0, 0.34, 0.16, 3600 * j, 'highpass', { attack: 0.05 }); for (let i = 0; i < 6; i++) tex(0.02 + i * 0.055 + Math.random() * 0.03, 0.028, 0.2 + Math.random() * 0.1, (2600 + Math.random() * 2600) * j, 'bandpass', { q: 1.6, attack: 0.002 }); },
   vein: () => {
     const j = jit(0.1);
     tex(0.22, 0.8, 0.2, 1500 * j, 'bandpass', { q: 1.4, to: 3100 * j, attack: 0.12 }); // the knife along the back, then the vein comes out
