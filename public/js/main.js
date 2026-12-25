@@ -295,7 +295,7 @@ function hints() {
   const { task, work: { at } } = S, s = task.steps[at], raw = dishById(task.dish).steps[at], out = [];
   const fact = (key, ask, free) => out.push(task.ask.includes(key) ? chip(`ถาม: ${ask}`, 'ask') : chip(free));
   if (s.kind === 'pick') { out.push(chip('ถาม: ใช้อะไร', 'ask')); if (s.slots.length < raw.length - 1) out.push(chip('อย่างอื่นเตรียมให้แล้ว')); }
-  if (s.kind === 'chop') { const id = resolve(task, S.work.picks, s.item); if (counted(task, s)) out.push(chip(`ถาม: ใช้กี่${unitOf(id)}`, 'ask')); out.push(chip(id === 'shrimp' || nextPrep(task, S.work.picks, s, mine()) ? PREP_HINT[id] : `${cutWord(s)}กี่ทีก็ได้ ยิ่งละเอียดชิ้นในกระทะยิ่งเล็ก · หมุนกล้องแล้วหั่นอีกทางได้`)); }
+  if (s.kind === 'chop') { const id = resolve(task, S.work.picks, s.item); if (counted(task, s)) out.push(chip(`ถาม: ใช้กี่${unitOf(id)}`, 'ask')); out.push(chip(id === 'shrimp' || nextPrep(task, S.work.picks, s, mine()) ? PREP_HINT[id] : `${cutWord(s)}กี่ทีก็ได้ ยิ่งละเอียดชิ้นยิ่งเล็ก · หมุนกล้องแล้วหั่นอีกทางได้`)); }
   if (s.kind === 'cook') {
     const t = VERBS[s.verb], unit = t.timed ? 'วินาที' : 'ที';
     if (s.order) fact(s.order, ASK.order, 'ใส่อะไรก่อนก็ได้');
@@ -329,7 +329,7 @@ function cooking() {
   if (s.kind === 'pick' && s.slots.length > 1) ctl = seg('slot', s.slots.map((x) => [x.key, S.work.picks[x.key] ? `${x.label}<small>${itemName(S.work.picks[x.key])}</small>` : `${x.label}<small>ยังไม่เลือก</small>`]), S.slot);
   if (s.kind === 'chop') {
     const id = resolve(S.task, S.work.picks, s.item), next = nextPrep(S.task, S.work.picks, s, w), over = id === 'shrimp' && !next, more = mayMore(S.task, S.work.picks, s, w), another = `${unitOf(id)}ต่อไป`;
-    ctl = `<div class="go">${btn('work', next ? PREP_BTN[id][next] : over ? 'ครบแล้ว ✓' : cutWord(s), 'big', over ? 'disabled' : '')}${counted(S.task, s) ? btn('more', another, over && more ? 'big' : '', more ? '' : 'disabled') : ''}<output>${progress(s, w)}</output></div>`;
+    ctl = `<div class="go">${btn('work', next ? PREP_BTN[id][next] : over ? `${unitOf(id)}นี้เสร็จ ✓` : cutWord(s), 'big', over ? 'disabled' : '')}${counted(S.task, s) ? btn('more', another, over && more ? 'big' : '', more ? '' : 'disabled') : ''}<output>${progress(s, w)}</output></div>`;
   }
   if (s.kind === 'cook') {
     const t = VERBS[s.verb], need = missing(s, w), food = w.added.length > 0;
