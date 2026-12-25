@@ -168,6 +168,7 @@ export class Kitchen {
     }
     if (k === 'cook') {
       const v = this.vessel = makeVessel(desc.vessel); this.hero.add(v.group);
+      if (desc.verb === 'sear') v.tool = void v.tool?.removeFromParent(); // tongs turn a steak, not a spatula
       if (v.fire) { this.stove = makeStove(); this.hero.add(this.stove); v.group.position.y = 0.72; }
       this.contact(this.stove ?? (v.body ?? v.group));
       v.top = v.group.position.y; this.box = [desc.vessel === 'grill' ? 1.75 : 2.1, v.fire ? 2.1 : desc.vessel === 'mortar' ? 2.6 : 1.9, 1.9]; this.heat = desc.heat; this.swing = 1; this.turn = 0; this.strokes = 0; this.blending = 1; this.queue = null; this.blade = undefined; this.flowing = null; this.flareT = 1;
@@ -583,8 +584,8 @@ export class Kitchen {
     for (let i = 0; i < bare.length; i++) if (G.top[i] > B.top[i] && G.base[i] > -5) G.base[i] = Math.max(G.base[i], G.top[i]); // what comes next lies on it, also when it slides about
   }
   tearEgg(b) { const s = b.sheet, m = s.userData; b.sheet = null; if (b.bare && this.floor) { this.floor.G.base.set(b.bare); b.bare = null; } for (const p of b.list) p.big = p.size; this.tween(0.22, (u) => { m.white.opacity = 0.96 * (1 - u); m.yolk.opacity = 1 - u; if (u === 1) s.removeFromParent(); }); }
-  /** A steak lies whole on the left of the grill, along its bars; what goes with it has the right side to itself. */
-  layPiece(b, p, at) { const { G, room: all } = this.ground(); if (b.whole) { Object.assign(p, { tx: -0.42, ty: 0.667, tz: 0, big: 1, q: new THREE.Quaternion().setFromAxisAngle(UP, 0.53) }); return; } const room = this.desc.verb === 'sear' ? { ...all, x: 1.02, z: 0, r: 0.66, wide: 0.5, inside: (x, z) => x > 0.64 && x < 1.46 && Math.abs(z) < 0.8 } : all; if (fine(b) && room.float === undefined) return sprinkle(G, room, b, p, at); const few = b.list.length <= 14, r = drop(G, b.im.geometry, b.S, b.lie, room, Math.random, { one: b.list.length === 1, big: p.size, keep: few, at }); p.tx = r.x; p.ty = r.y; p.tz = r.z; p.q = r.q; p.big = r.big; }
+  /** A steak lies whole on the left of the pan; what goes with it has the right side to itself. */
+  layPiece(b, p, at) { const { G, room: all } = this.ground(); if (b.whole) { Object.assign(p, { tx: -0.42, ty: this.vessel.floor + 0.02, tz: 0, big: 1, q: new THREE.Quaternion().setFromAxisAngle(UP, 0.53) }); return; } const room = this.desc.verb === 'sear' ? { ...all, x: 1.02, z: 0, r: 0.66, wide: 0.5, inside: (x, z) => x > 0.62 && Math.hypot(x, z) < 1.34 && Math.abs(z) < 0.95 } : all; if (fine(b) && room.float === undefined) return sprinkle(G, room, b, p, at); const few = b.list.length <= 14, r = drop(G, b.im.geometry, b.S, b.lie, room, Math.random, { one: b.list.length === 1, big: p.size, keep: few, at }); p.tx = r.x; p.ty = r.y; p.tz = r.z; p.q = r.q; p.big = r.big; }
   layBit(b) { if (b.id === 'egg' && b.heat < 1 && this.vessel && ['wok', 'pan'].includes(this.desc.vessel)) return this.layEgg(b); for (const p of b.list) this.layPiece(b, p); }
   /** Everything comes to rest anew, well mixed. */
   layAll() { this.flowing = null; for (const b of this.bits) if (b.sheet) this.tearEgg(b); cleared(this.ground().G); const all = this.bits.filter((b) => !b.pool).flatMap((b) => b.list.map((p) => [b, p, Math.random() + (b.list.length === 1 ? -9 : b.S[0] > 0.2 ? 0 : 0.15)])).sort((x, y) => x[2] - y[2]); for (const [b, p] of all) this.layPiece(b, p); this.shade(); }
@@ -809,7 +810,7 @@ export class Kitchen {
     const served = d?.kind === 'dish' || (d?.kind === 'plate' && !this.serving), hot = !!(this.steamAt && (served || power)), foot = served ? -0.15 : -0.72, gap = Math.min(0.1, T - (this.steamWas ?? T)); this.steamWas = T;
     this.steamT += gap * (this.running ? 1.15 : 0.62); this.steamK += ((hot ? 1 : 0) - this.steamK) * Math.min(1, gap * 1.6); // it comes and goes slowly
     this.steam.forEach((s, i) => { s.visible = this.effects && this.steamK > 0.02 && !!this.steamAt && (this.quality > 0.7 || i < 2); if (!s.visible) return; const a = i * 2.4 + 0.5, r = served ? 0.45 : 0.72, u = s.material.uniforms; s.position.set(this.steamAt[0] + Math.sin(a) * r, this.steamAt[1] + foot, this.steamAt[2] + Math.cos(a) * r * 0.55);
-      u.time.value = this.steamT + i * 3.1; u.near.value = d?.vessel === 'grill' ? 1.6 : 0; u.tall.value = (served ? 3.3 : 2.7) * (1 - 0.13 * (i % 3)); u.wide.value = served ? 1.7 : 1.35; u.dense.value = this.steamK * (served ? 1.15 : 0.75 + power * 0.25) * [1, 0.8, 0.6, 0.5][i]; u.tint.value.lerpColors(WARM, WHITE, served ? 1 : 0.8); if (!served && this.burn) { u.dense.value *= 1 + this.burn * 1.3; u.tint.value.lerp(SMOKE, Math.min(1, this.burn * 1.1)); } });
+      u.time.value = this.steamT + i * 3.1; u.near.value = d?.vessel === 'grill' || d?.verb === 'sear' ? 1.6 : 0; u.tall.value = (served ? 3.3 : 2.7) * (1 - 0.13 * (i % 3)); u.wide.value = served ? 1.7 : 1.35; u.dense.value = this.steamK * (served ? 1.15 : 0.75 + power * 0.25) * [1, 0.8, 0.6, 0.5][i]; u.tint.value.lerpColors(WARM, WHITE, served ? 1 : 0.8); if (!served && this.burn) { u.dense.value *= 1 + this.burn * 1.3; u.tint.value.lerp(SMOKE, Math.min(1, this.burn * 1.1)); } });
     if (this.view) { coverFit(this.market, this.w / this.h); this.renderer.render(this.scene, this.cam); }
   }
 
@@ -819,7 +820,7 @@ export class Kitchen {
     const t = this.running ? this.searT : d.count || 0, side = this.running ? clamp((this.searT - 1.25) / 0.1) : t ? 1 : 0;
     for (const b of this.bits) if (b.whole) {
       if (this.running && !this.flipped && this.searT > 0.9) { this.flipped = true; b.hop = 0; const p = b.list[0]; Object.assign(p, { x0: p.tx, y0: p.ty, z0: p.tz, h: 0.55, wait: 0 }); b.dirty = true; }
-      const h = b.im.material.userData.heat; h.uBrown.value = side ? 0.5 + 0.5 * clamp((t - 1) / 8) : 0.1 * clamp(t); h.uMarks.value = side * (0.6 + 0.4 * clamp((t - 1) / 5));
+      const h = b.im.material.userData.heat; h.uBrown.value = side ? 0.5 + 0.5 * clamp((t - 1) / 8) : 0.1 * clamp(t); // a flat pan leaves a crust, no bars
     }
   }
 

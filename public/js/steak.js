@@ -39,11 +39,11 @@ export function meatGeo(kind, from = -1, to = 1) {
   };
   const put = (p, d, f) => { pos.push(p[0], p[1], p[2]); deep.push(d); fat.push(f); return deep.length - 1; };
   for (let j = 0; j <= steps; j++) for (let i = 0; i <= N; i++) { const q = j / steps, t = from <= -1 && to >= 1 ? 0.5 - 0.5 * Math.cos(q * Math.PI) : from <= -1 ? 1 - Math.cos(q * Math.PI / 2) : to >= 1 ? Math.sin(q * Math.PI / 2) : q, T = mix(from, to, t), p = edge(T, i % N); put(p, -1, p[3]); }
-  const W = N + 1; for (let j = 0; j < steps; j++) for (let i = 0; i < N; i++) { const a = j * W + i, b = a + W; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  const W = N + 1; for (let j = 0; j < steps; j++) for (let i = 0; i < N; i++) { const a = j * W + i, b = a + W; idx.push(a, b, a + 1, b, b + 1, a + 1); }
   for (const [t, way] of [[from, -1], [to, 1]]) {
     const at = deep.length;
     for (let k = 0; k <= RINGS; k++) for (let i = 0; i <= N; i++) { const p = edge(t, i % N), hh = p[4] / 2, m = (p[5] + p[6]) / 2, hw = Math.max(0, (p[6] - p[5]) / 2 - hh), f = (k / RINGS) ** 1.25, z = m + clamp(p[2] - m, -hw, hw), q = [p[0] + way * 0.012 * noise(p[1] * 9, p[2] * 9, t * 9) * f, mix(p[1], hh, f), mix(p[2], z, f)]; put(q, Math.abs(t) === 1 ? -1 : f, p[3]); } // the very ends of a steak are seared, not cut
-    for (let k = 0; k < RINGS; k++) for (let i = 0; i < N; i++) { const a = at + k * W + i, b = a + W; way > 0 ? idx.push(a, a + 1, b, b, a + 1, b + 1) : idx.push(a, b, a + 1, b, b + 1, a + 1); }
+    for (let k = 0; k < RINGS; k++) for (let i = 0; i < N; i++) { const a = at + k * W + i, b = a + W; way < 0 ? idx.push(a, a + 1, b, b, a + 1, b + 1) : idx.push(a, b, a + 1, b, b + 1, a + 1); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aDeep', new THREE.Float32BufferAttribute(deep, 1)); g.setAttribute('aFat', new THREE.Float32BufferAttribute(fat, 1)); g.setIndex(idx); g.computeVertexNormals();
   const n = g.attributes.normal; for (let j = 0; j <= steps; j++) { const a = j * W, b = a + N, x = n.getX(a) + n.getX(b), y = n.getY(a) + n.getY(b), z = n.getZ(a) + n.getZ(b), l = Math.hypot(x, y, z) || 1; for (const i of [a, b]) n.setXYZ(i, x / l, y / l, z / l); }
@@ -54,7 +54,7 @@ const pics = new Map();
 const pic = (file, srgb, grey) => { if (!pics.has(file)) { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 512; x.fillStyle = grey; x.fillRect(0, 0, 512, 512); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; const p = new Image(); p.onload = () => { x.drawImage(p, 0, 0, 512, 512); t.needsUpdate = true; }; p.src = `./models/${file}.webp`; pics.set(file, t); } return pics.get(file); };
 
 /** `sec` seconds on the grill set the middle; `brown` 0..1 the outside, `marks` 0..1 the bars of the grill. Change them through userData.heat. */
-export function meatSkin(id, { sec = 4, brown = 1, marks = 1 } = {}) {
+export function meatSkin(id, { sec = 4, brown = 1, marks = 0 } = {}) {
   const kind = cutOf(id), L = LOOK[kind], m = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.35 });
   const u = { uSec: { value: clamp((sec - 2) / 8, 0, 1) }, uBrown: { value: brown }, uMarks: { value: marks }, uBurn: { value: 0 } };
   m.userData = { heat: u, whole: true };
@@ -78,7 +78,7 @@ float mH, mGloss;
     float st = abs(fract(vOn.x * 5.0 + abs(vOn.z) * 1.6 + (mid - 0.5) * 0.25) - 0.5); raw = mix(raw, vec3(0.93, 0.62, 0.45), uStripe * (1.0 - smoothstep(0.03, 0.1, st)) * 0.7);
     float got = clamp(uBrown * 1.7 - (1.0 - big * 0.55 - mid * 0.25 - g * 0.3) * 0.75, 0.0, 1.0), pale = clamp(uBrown * 6.0, 0.0, 1.0);
     vec3 crust = uOut * (0.42 + 1.25 * g) * mix(vec3(0.62, 0.55, 0.5), vec3(1.55, 1.4, 1.15), big * 0.55 + mid * 0.45);
-    vec3 fatty = mix(vec3(0.93, 0.83, 0.74), vec3(0.66, 0.39, 0.15) * (0.55 + 0.95 * g), got);
+    vec3 fatty = mix(vec3(0.93, 0.83, 0.74), vec3(0.4, 0.2, 0.07) * (0.5 + 0.95 * g), got);
     vec3 c = mix(mix(raw, uDeep[4] * (0.65 + 0.7 * g), pale * 0.85), crust, got);
     c = mix(c, fatty, smoothstep(0.1, 0.75, vFat + (mid - 0.5) * 0.7) * uFatty * 0.85);
     float line = abs(fract((vOn.x * 0.86 + vOn.z * 0.5) * 3.6 + (big - 0.5) * 0.12) - 0.5), bar = (1.0 - smoothstep(0.1, 0.19, line + (g - 0.46) * 0.22 + (mid - 0.5) * 0.09)) * smoothstep(0.35, 0.75, vUp.y) * uMarks;

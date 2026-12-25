@@ -221,7 +221,7 @@ export const DISHES = [
   { id: 'steak', mode: 'world', name: 'สเต๊ก', look: ['steak', '#6a2e1e'], avoid: ['butter_melt', 'milk'], decoys: ['ketchup', 'mayo', 'vinegar', 'oregano', 'parmesan', 'honey', 'chili_sauce'],
     slots: { meat: ['เนื้อสเต๊ก', 'beef', 'pork', 'salmon', 'chicken', 'tuna'], side: ['เครื่องเคียง', 'asparagus', 'potato', 'corn', 'carrot', 'mushroom'] },
     steps: [pick('meat', 'side'), chop('@side'), chop('garlic'),
-      cook('grill', ['@meat', '@side'], 'sear', { as: 'ย่างสเต๊ก', n: [2, 10], sauces: [sauce('หมักก่อนย่าง', ['salt', 'olive_oil'])] }),
+      cook('pan', ['@meat', '@side'], 'sear', { as: 'ย่างสเต๊ก', n: [2, 10], heat: [1, 2], sauces: [sauce('หมักก่อนย่าง', ['salt', 'olive_oil'])] }),
       cook('pan', ['butter', 'garlic', 'stock', 'sauce_mix'], 'stir', { as: 'ทำซอสพริกไทยดำ', n: [3, 6], heat: [0, 1], sauces: [sauce('ซอสพริกไทยดำ', ['pepper', 'cream', 'mustard', 'soy'], { ref: 'sauce_mix' })] }),
       plate('tomato', 'lettuce', 'lime', 'coriander', 'fried_garlic')] },
   { id: 'mapo', mode: 'world', name: 'เต้าหู้ผัดเสฉวน', look: ['side', '#b8301a'], fresh: ['spring_onion'],
