@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { loadShapes, partsOf, pieceOf } from './assets.js';
 import { cloveShape, garlicFlesh } from './peel.js';
 import { groundOf, restOn } from './settle.js';
-import { between } from './models.js';
+import { between, ripple } from './models.js';
 
 const TAU = Math.PI * 2, C = (h) => new THREE.Color(h), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, soft = (t) => t * t * (3 - 2 * t);
 const hash = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
@@ -159,11 +159,17 @@ float sn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   mGloss = mix(0.38, mix(0.68, 0.26, pocket), got);
   mGloss = mix(mGloss, 0.88, charK);
   mCoat = mix(0.42, mix(0.12, 0.56, pocket), got) * (1.0 - charK);
-  mCoatR = mix(0.26, mix(0.44, 0.18, pocket), got); }`)
+  mCoatR = mix(0.26, mix(0.44, 0.18, pocket), got);
+  #ifdef USE_CLEARCOAT
+  float jBoost = max(0.0, (clearcoat - 0.6) * 2.1) * mix(0.28, 1.0, pocket) * (1.0 - charK);
+  mCoat = max(mCoat, jBoost);
+  if (clearcoat > 0.9) mCoatR = mix(0.34, min(mCoatR, 0.2), pocket);
+  #endif
+  }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(mGloss, 0.14, 0.92);')
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat = clamp(max(mCoat, (clearcoat - 0.6) * 2.1), 0.0, 1.0);\nmaterial.clearcoatRoughness = clamp(clearcoat > 0.9 ? min(mCoatR, 0.24) : mCoatR, 0.08, 0.85);\n#endif');
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat = clamp(mCoat, 0.0, 1.0);\nmaterial.clearcoatRoughness = clamp(mCoatR, 0.08, 0.85);\n#endif');
   };
-  m.customProgramCacheKey = () => 'rib2'; return m;
+  m.customProgramCacheKey = () => 'rib3'; return m;
 }
 /** What lies in the pan: the scan for beef once it is here, else the shaped meat. */
 export const wholeCut = (id) => { const rib = cutOf(id) === 'beef' && partsOf('ribeye')?.steak; return rib ? [rib, ribSkin(), 0.96] : [meatGeo(cutOf(id)), meatSkin(id, { brown: 0 }), 1.08]; };
@@ -240,11 +246,17 @@ export function sliceSkin(sec) {
   mRough = mix(mix(0.21, 0.46, uSec) + (0.5 - g2) * 0.12, 0.58 + 0.24 * (1.0 - g), edge);
   mRough = mix(mRough, 0.88, charK);
   mCoat = mix(0.1 + 0.12 * g, 0.74 * juicy + 0.14, 1.0 - edge) * (1.0 - charK);
-  mCoatR = mix(0.15 + 0.14 * uSec + (0.5 - g2) * 0.06, 0.44, edge); }`)
+  mCoatR = mix(0.15 + 0.14 * uSec + (0.5 - g2) * 0.06, 0.44, edge);
+  #ifdef USE_CLEARCOAT
+  float jBoost = max(0.0, (clearcoat - 0.6) * 2.1) * mix(0.26, 1.0, 1.0 - edge) * (1.0 - charK);
+  mCoat = max(mCoat, jBoost);
+  if (clearcoat > 0.9) mCoatR = mix(0.36, min(mCoatR, 0.2), 1.0 - edge);
+  #endif
+  }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(mRough, 0.14, 0.92);')
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat = clamp(max(mCoat, (clearcoat - 0.6) * 2.1), 0.0, 1.0);\nmaterial.clearcoatRoughness = clamp(clearcoat > 0.9 ? min(mCoatR, 0.24) : mCoatR, 0.08, 0.85);\n#endif');
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat = clamp(mCoat, 0.0, 1.0);\nmaterial.clearcoatRoughness = clamp(mCoatR, 0.08, 0.85);\n#endif');
   };
-  m.customProgramCacheKey = () => 'slice2'; return m;
+  m.customProgramCacheKey = () => 'slice3'; return m;
 }
 /** Soft feathered organic steak-jus and herb-butter sheen texture that pools subtly under carved slices. */
 const jusTex = () => kept('justex', () => {
@@ -256,7 +268,8 @@ const jusTex = () => kept('justex', () => {
 /** The black slate a steak is served on. Its top lies at SLATE. */
 export const SLATE = 0.1;
 export function makeSlate() {
-  const g = new THREE.Group(), p = pieceOf('slate'); if (!p) return g; // it is drawn again when the scan is here
+  const g = new THREE.Group(), p = pieceOf('slate');
+  if (!p) return g; // it is drawn again when the scan is here
   const o = new THREE.Mesh(...p), k = 4.55, b = p[0].boundingBox ?? (p[0].computeBoundingBox(), p[0].boundingBox); o.scale.setScalar(k); o.rotation.y = Math.PI / 2; o.position.y = SLATE - b.max.y * k; o.castShadow = o.receiveShadow = true; g.add(o); return g;
 }
 // What lies round the steak: [scan, x, z, longest side, turn, tip, roll].
@@ -266,9 +279,12 @@ const ROUND = [
 ];
 /** The small black bowl of pepper sauce, `w` wide. */
 export function sauceCup(w) {
-  const g = new THREE.Group(), bowl = pieceOf('ramekin'), top = pieceOf('pepper_sauce'), add = (geo, m, y, k) => { const o = new THREE.Mesh(geo, m); o.scale.setScalar(k); o.position.y = y; o.castShadow = o.receiveShadow = true; g.add(o); }; if (!bowl || !top) return g;
-  const h = bowl[0].boundingBox ?? (bowl[0].computeBoundingBox(), bowl[0].boundingBox), at = w * 0.33; add(bowl[0], bowl[1], -h.min.y * w, w); add(top[0], top[1], at, w * 0.78);
-  add(kept('pool', () => new THREE.CircleGeometry(0.403, 64).rotateX(-Math.PI / 2)), kept('poolmat', () => new THREE.MeshPhysicalMaterial({ color: '#c08d55', roughness: 0.25, clearcoat: 0.6, clearcoatRoughness: 0.2 })), w * 0.285, w); return g;
+  const g = new THREE.Group(), bowl = pieceOf('ramekin'), top = pieceOf('pepper_sauce'), add = (geo, m, y, k) => { const o = new THREE.Mesh(geo, m); o.scale.setScalar(k); o.position.y = y; o.castShadow = o.receiveShadow = true; g.add(o); return o; }; if (!bowl || !top) return g;
+  const h = bowl[0].boundingBox ?? (bowl[0].computeBoundingBox(), bowl[0].boundingBox), at = w * 0.33; add(bowl[0], bowl[1], -h.min.y * w, w);
+  const topMat = kept('saucegloss', () => { const m = new THREE.MeshPhysicalMaterial({ map: top[1].map ?? null, normalMap: top[1].normalMap ?? null, color: top[1].color ?? '#ffffff', roughness: 0.2, clearcoat: 0.85, clearcoatRoughness: 0.14, envMapIntensity: 1.25 }); return m; });
+  add(top[0], topMat, at, w * 0.78).castShadow = false;
+  const pool = add(kept('pool', () => new THREE.CircleGeometry(0.403, 64).rotateX(-Math.PI / 2)), kept('poolmat', () => new THREE.MeshPhysicalMaterial({ color: '#b57e46', roughness: 0.14, clearcoat: 0.92, clearcoatRoughness: 0.1, bumpMap: ripple(), bumpScale: 0.9, envMapIntensity: 1.3 })), w * 0.285, w);
+  pool.castShadow = false; return g;
 }
 /** The vegetables and the pepper sauce, always the same ones and always there together, so they never say which garnish is right. */
 export function beside(g) {

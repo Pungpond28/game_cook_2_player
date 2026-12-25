@@ -502,15 +502,6 @@ const spoonMat = () => geo('spoonMat', () => new THREE.MeshStandardMaterial({
   map: pbr('s_spoon', { srgb: true, flipY: false }), normalMap: pbr('s_spoon_n', { flipY: false }),
   normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.64,
 }));
-const towelTex = () => geo('towelTex', () => {
-  const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 256;
-  x.fillStyle = '#c5b49a'; x.fillRect(0, 0, 256, 256);
-  x.fillStyle = 'rgba(72,52,36,.07)';
-  for (let i = 0; i < 256; i += 4) { x.fillRect(i, 0, 1, 256); x.fillRect(0, i, 256, 1); }
-  x.fillStyle = '#7b3c26'; x.fillRect(0, 44, 256, 16); x.fillRect(0, 68, 256, 6);
-  x.fillRect(0, 192, 256, 16); x.fillRect(0, 178, 256, 6);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
-});
 const flatUV = (g) => { const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) * 0.3 + 0.5, p.getZ(i) * 0.3 + 0.5); };
 const lip = (r, y, g) => turn(mesh(new THREE.TorusGeometry(r, 0.016, 8, 96), steel('#b9b4ad'), 0, y, 0, g), Math.PI / 2);
 // Steel worn by the wok: brushed lines along it, darker at the edge, one soft light band.
