@@ -6,7 +6,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { ITEMS } from './dishes.js';
 import { mat } from './textures.js';
 import { omeletGeo, omeletMat } from './omelet.js';
-import { layCuts, snap, layParts } from './cutting.js';
+import { layCuts, snap, layParts, inBin } from './cutting.js';
 import { shrimpFlesh, SLIT, X0, LONG } from './prawn.js';
 import { real, tileOf, pieceOf, scanOf, bareOf, loadModels, partsOf, loadShapes } from './assets.js';
 import { peelBody } from './peel.js';
@@ -354,11 +354,17 @@ function shrimpBody(prep = [], old) {
   const p = partsOf('prawn'); if (!p) return builtShrimp(prep, old);
   const g = new THREE.Group(), skin = prawnSkin(), meat = mat('#efc0a4', { roughness: 0.3, side: THREE.DoubleSide }), was = old?.userData.prep; // each part turns about its own middle
   const part = (...ms) => { const b = new THREE.Box3(); for (const [q] of ms) { q.computeBoundingBox(); b.union(q.boundingBox); } const c = b.getCenter(V3(0, 0, 0)), h = new THREE.Group(), o = new THREE.Group(); h.position.copy(c); h.add(o); g.add(h); for (const [q, m] of ms) mesh(q, m, -c.x, -c.y, -c.z, o); return o; };
-  const head = part([p.head, skin], [p.headcap, meat]), rings = [p.shell1, p.shell2, p.shell3, p.legs].map((q) => part([q, skin])), body = fleshBody(p.tail, skin); g.add(body.core, body.vein); head.name = 'head'; rings.forEach((o, i) => (o.name = i < 3 ? 'shell' + (i + 1) : 'legs'));
-  layParts(g, [[head, 'head', [-1.6, 0, -2.6, 0, -0.6, 0], 0.9, [0, 1], {}], [rings[3], 'peel', [1.15, 0, -2.24, 0.5, -0.74, 0], 0.9, [0, 0.62], {}], ...[[-0.45, -2.45, -0.75, -1], [0.25, -2.75, -0.9, -0.4], [0.95, -2.72, -0.7, -1.2]].map(([x, z, a, b], i) => [rings[i], 'peel', [x, 0, z, a, b, 0], 0.9, [0.08 + i * 0.12, 0.66 + i * 0.12], {}])], prep, old, -0.38, 0.95);
+  const head = part([p.head, skin], [p.headcap, meat]), rings = [p.shell1, p.shell2, p.shell3, p.legs].map((q) => part([q, skin])), body = fleshBody(p.tail, skin), thread = new THREE.Group(); thread.add(body.vein); thread.userData.off = prep.includes('vein'); body.vein.geometry.userData.moves = true; g.add(body.core, thread);
+  const waste = (i, a, b) => { const [x, y, z, t] = inBin(i); return [x, y, z, a, b + t, 0]; };
+  head.name = 'head'; rings.forEach((o, i) => (o.name = i < 3 ? 'shell' + (i + 1) : 'legs'));
+  layParts(g, [[head, 'head', waste(0, 0, -0.6), 0.9, [0, 1], {}], [rings[3], 'peel', waste(1, 0.5, -0.74), 0.9, [0, 0.62], {}], ...[[-0.75, -1], [-0.9, -0.4], [-0.7, -1.2]].map(([a, b], i) => [rings[i], 'peel', waste(2 + i, a, b), 0.9, [0.08 + i * 0.12, 0.66 + i * 0.12], {}])], prep, old, -0.38, 0.95);
   const lay = g.userData.settle, now = (step) => prep.includes(step) && was && !was.includes(step), F = body.knife;
-  g.userData.slow = now('vein') ? 1.75 : now('peel') ? 0.95 : 0.5;
-  g.userData.settle = (t) => { lay(t); body.pose(prep.includes('peel') ? now('peel') ? Math.min(1, t * 1.15) : 1 : 0, prep.includes('vein') ? now('vein') ? t : 1 : 0); g.userData.blade = now('vein') ? F(t) : null; };
+  g.userData.slow = now('vein') ? 2.3 : now('peel') ? 0.95 : 0.5;
+  body.pose(1, 1); body.vein.geometry.computeBoundingBox(); const lies = body.vein.geometry.boundingBox.getCenter(V3(0, 0, 0)), at = inBin(5, 0.12); // once it is out, the vein goes after the shells
+  g.userData.settle = (t) => {
+    lay(t); const out = now('vein') ? Math.min(1, t * 1.3) : 1, k = !prep.includes('vein') ? 0 : now('vein') ? step01(0.78, 1, t) : 1; body.pose(prep.includes('peel') ? now('peel') ? Math.min(1, t * 1.15) : 1 : 0, prep.includes('vein') ? out : 0); g.userData.blade = now('vein') ? F(out) : null;
+    thread.position.set(0, 0, 0); if (k) { thread.position.copy(g.userData.lie(at, { f: 1, low: -0.02, c: lies })).multiplyScalar(k); thread.position.y += 3.2 * k * (1 - k); }
+  };
   g.userData.settle(1); return g;
 }
 const step01 = (a, b, t) => { t = Math.min(1, Math.max(0, (t - a) / (b - a))); return t * t * (3 - 2 * t); };

@@ -1,8 +1,8 @@
 // Garlic and onion on the board, taken apart by hand before the knife: a bulb is broken into cloves and each clove loses its skin;
 // an onion loses its two ends, then its brown paper. The papers are torn from the scan itself, so nothing jumps when they come off.
 import * as THREE from 'three';
-import { mesh, between, bunchOf, cutBunch, cutLength } from './models.js';
-import { PEEL, SLANT } from './cutting.js';
+import { mesh, between, bunchOf, cutBunch } from './models.js';
+import { PEEL, SLANT, bin, inBin } from './cutting.js';
 
 const TAU = Math.PI * 2, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), mix = (a, b, t) => a + (b - a) * t, clamp = (t) => Math.min(1, Math.max(0, t)), ease = (t) => t * t * (3 - 2 * t);
 const made = {}, once = (k, f) => (made[k] ??= f()), turn = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'YXZ'));
@@ -44,17 +44,18 @@ function curl(g, mid, at, tight, seed) {
     back(p1, i, (x - c.x) * 0.94, lift + R * Math.cos(F) - cr, R * Math.sin(F));
     const no = N.getY(i) * co + N.getZ(i) * si, ns = -N.getY(i) * si + N.getZ(i) * co, d = F - f, cd = Math.cos(d), sd = Math.sin(d); back(n1, i, N.getX(i), no * cd - ns * sd, no * sd + ns * cd);
   }
-  const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(p0.slice(), 3)); q.setAttribute('normal', new THREE.BufferAttribute(n0.slice(), 3)); q.setAttribute('uv', g.attributes.uv);
+  const q = new THREE.BufferGeometry(); q.userData.moves = true; q.setAttribute('position', new THREE.BufferAttribute(p0.slice(), 3)); q.setAttribute('normal', new THREE.BufferAttribute(n0.slice(), 3)); q.setAttribute('uv', g.attributes.uv);
   let last = 0; const set = (k) => { if (k === last) return; last = k; const a = q.attributes.position, b = q.attributes.normal; for (let i = 0; i < a.array.length; i++) { a.array[i] = p0[i] + (p1[i] - p0[i]) * k; b.array[i] = n0[i] + (n1[i] - n0[i]) * k; } a.needsUpdate = b.needsUpdate = true; };
   return { q, c, set, end: p1 };
 }
 /** One thing that is moved by hand in a step. list: [geometry about its own middle, material]; a, b: where it is before and after: [Vector3, Quaternion, scale]. It always comes to rest on the board. */
-function mover(bits, step, list, a, b, { hop = 0.5, when = [0, 1], set, end, off = false } = {}) {
-  const o = new THREE.Group(); o.userData.off = off; if (off) b[2] = PEEL; for (const [g, m] of list) mesh(g, m, 0, 0, 0, o); bits.add(o);
+function mover(bits, step, list, a, b, { hop = 0.5, when = [0, 1], set, end, off = false, size = PEEL } = {}) {
+  const o = new THREE.Group(); o.userData.off = off; if (off) b[2] = size; for (const [g, m] of list) mesh(g, m, 0, 0, 0, o); bits.add(o);
   let low = 9; const s = b[2] ?? 1; for (const P of end ? [end] : list.map(([g]) => g.attributes.position.array)) for (let i = 0; i < P.length; i += 3) low = Math.min(low, v.set(P[i], P[i + 1], P[i + 2]).applyQuaternion(b[1]).y * s);
   b[0].y += -low; if (off) { const { x, z } = b[0]; b[0].x = x * Math.cos(SLANT) - z * Math.sin(SLANT); b[0].z = x * Math.sin(SLANT) + z * Math.cos(SLANT); b[0].y -= 0.42; } bits.userData.list.push({ o, step, a, b, hop, when, set, off, k: 0 });
 }
-// Peel and ends do not stay on the board: they go on the table behind it (off), where nothing hides them. Those places are the table's own: x to the right, z towards the cook, the board ending at z = -2.
+// Peel and ends do not stay on the board: they go into the bowl on the table behind it (off). Those places are the table's own: x to the right, z towards the cook, the board ending at z = -2.
+const toBin = (i, x, y, z, out) => { const [a, b, c, t] = inBin(i, out); return [V(a, b, c), turn(x, y + t, z)]; };
 const centred = (...gs) => { const b = new THREE.Box3(); for (const g of gs) { g.computeBoundingBox(); b.union(g.boundingBox); } const c = b.getCenter(V()); for (const g of gs) g.translate(-c.x, -c.y, -c.z); return c; };
 const still = () => new THREE.Quaternion();
 
@@ -74,15 +75,16 @@ const middle = (g) => { g.boundingBox ?? g.computeBoundingBox(); return (g.bound
 function onionBits(scan) {
   const bits = new THREE.Group(), [out, inside] = paper('onion'), rings = made.rings; bits.userData.list = [];
   const end = (i, to, when) => { const [g, cap, m] = onionEnd(scan, i), c = m.clone(); mover(bits, 'trim', [[g, out], [cap, rings]], [c, still()], to, { hop: 0.9, when, off: true }); };
-  end(0, [V(-1.75, 0, -2.75), turn(0.1, 0.5, Math.PI / 2 - 0.12)], [0, 0.42]); end(1, [V(1.8, 0, -2.7), turn(0.4, -0.7, -0.1)], [0.5, 1]);
+  end(0, toBin(0, 0.1, 0.5, Math.PI / 2 - 0.12, 0.4), [0, 0.42]); end(1, toBin(1, 0.4, -0.7, -0.1, 0.4), [0.5, 1]);
   onionStrips(scan).forEach(([c, mid], i) => {
-    const to = [[V(0.85, 0, -2.8), -0.35, 0.16], [V(-0.75, 0, -2.85), 2.6, -0.22], [V(0.05, 0, -2.75), 0.6, 0.3]][i];
-    mover(bits, 'peel', [[c.q, out], [c.q, inside]], [c.c, still()], [to[0], turn(to[1] - mid, to[2], 0)], { hop: 0.95, off: true, when: [[0, 0.6], [0.2, 0.8], [0.4, 1]][i], set: c.set, end: c.end });
+    const to = [[-0.35, 0.16], [2.6, -0.22], [0.6, 0.3]][i];
+    mover(bits, 'peel', [[c.q, out], [c.q, inside]], [c.c, still()], toBin(2 + i, to[0] - mid, to[1], 0), { hop: 0.95, off: true, when: [[0, 0.6], [0.2, 0.8], [0.4, 1]][i], set: c.set, end: c.end });
   }); return bits;
 }
 
 // ---- Garlic ----
-const LONG = 1.2, CLOVES = [[-0.44, -0.86, 0.12, 1], [0.44, -0.44, -0.16, 0.95], [-0.45, 0, -0.1, 1.05], [0.43, 0.45, 0.14, 1], [-0.42, 0.87, 0.06, 0.92]]; // x, z, how it is turned, how thick
+// One clove at a time lies on the board, large enough to work on; the others of the bulb wait beside the bowls.
+const LONG = 1.2, BIG = 1.5, CLOVES = [[0, 0, 0.06, 1.05]], SPARE = [[-0.4, -2.72, 1.4], [0.03, -2.8, 1.7], [0.44, -2.7, 1.55], [0.05, -3.55, 0.3]]; // x, z, how it is turned, how thick
 /** One clove lying along x on its flat side: a round back, two flatter sides that meet in a ridge, a blunt root end and a bent tip. grow: skin over it. */
 function clove(i, grow = 0) {
   const [, , , k] = CLOVES[i], nu = 40, nv = 30, bend = [0.1, -0.12, 0.13, -0.08, 0.1][i], P = [], U = [], I = [], thick = (t) => (t < 0.34 ? mix(0.42, 1, Math.sin((Math.PI / 2) * (t / 0.34)) ** 0.8) : Math.max(0.05, Math.cos((Math.PI / 2) * ((t - 0.34) / 0.66) ** 1.25) ** 0.95 + 0.05));
@@ -93,7 +95,7 @@ function clove(i, grow = 0) {
   }
   for (const j of [0, nv]) { const q = P.length / 3, m = j * (nu + 1); let y = 0, z = 0; for (let u = 0; u < nu; u++) { y += P[(m + u) * 3 + 1] / nu; z += P[(m + u) * 3 + 2] / nu; } P.push(P[m * 3] + (j ? 0.03 : 0.012), y, z); U.push(0.5, j ? 1 : 0); for (let u = 0; u < nu; u++) I.push(...(j ? [m + u, m + u + 1, q] : [m + u + 1, m + u, q])); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); const N = g.attributes.normal; for (let j = 0; j <= nv; j++) { const a = j * (nu + 1), b = a + nu; v.set(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize(); N.setXYZ(a, v.x, v.y, v.z); N.setXYZ(b, v.x, v.y, v.z); }
-  return g.toNonIndexed();
+  g.scale(BIG, BIG, BIG); return g.toNonIndexed();
 }
 const spot = (i) => { const [x, z, yaw] = CLOVES[i]; return [V(x, 0.2, z), turn(0, yaw, 0)]; }; // where a clove lies: its middle and how it is turned
 const cloves = () => once('cloves', () => CLOVES.map((_, i) => { const g = clove(i), [p, q] = spot(i); g.applyQuaternion(q); g.computeBoundingBox(); g.translate(p.x, -g.boundingBox.min.y, p.z); g.userData.y = -g.boundingBox.min.y; return g; }));
@@ -102,16 +104,19 @@ const NECK = 0.18, FOOT = -0.95, bulbEnd = (scan, i) => once('bulbEnd' + i, () =
 const bulbStrips = (scan) => once('bulbStrips', () => { const at = middle(scan); return tear(between([scan], FOOT, NECK, false)[0], 3, at, 0.7, 4).map(([g, mid], i) => [curl(g, mid, at, [0.36, 0.42, 0.38][i], i * 3 + 2), mid]); });
 const skinOf = (i) => once('skin' + i, () => clove(i, 0.07)), halvesOf = (i) => once('halves' + i, () => tear(skinOf(i), 2, 0, 0.3 + i, i * 3).map(([h, mid], j) => [curl(h, mid, 0, 0.62, i * 2 + j), mid]));
 /** Made ready a little at a time while the whole bulb or onion still lies there, so no step has to wait for it. */
-const ready = (id, scan) => once('ready' + id, () => { const five = [0, 1, 2, 3, 4], jobs = id === 'onion' ? [() => onionBody(scan), () => onionEnd(scan, 0), () => onionEnd(scan, 1), () => onionStrips(scan)] : [cloves, () => bulbEnd(scan, 0), () => bulbEnd(scan, 1), () => bulbStrips(scan), ...five.map((i) => () => skinOf(i)), ...five.map((i) => () => halvesOf(i))]; const next = () => { jobs.shift()?.(); if (jobs.length) setTimeout(next, 40); }; setTimeout(next, 300); return true; });
+const ready = (id, scan) => once('ready' + id, () => { const five = [0], jobs = id === 'onion' ? [() => onionBody(scan), () => onionEnd(scan, 0), () => onionEnd(scan, 1), () => onionStrips(scan)] : [cloves, () => bulbEnd(scan, 0), () => bulbEnd(scan, 1), () => bulbStrips(scan), ...five.map((i) => () => skinOf(i)), ...five.map((i) => () => halvesOf(i))]; const next = () => { jobs.shift()?.(); if (jobs.length) setTimeout(next, 40); }; setTimeout(next, 300); return true; });
 function garlicBits(scan, peeled) {
   const bits = new THREE.Group(), [out, inside] = paper('garlic'), dry = made.dry ??= new THREE.MeshStandardMaterial({ color: '#d8c19a', roughness: 0.9, side: THREE.DoubleSide }), skin = cloveSkin(), at = middle(scan); bits.userData.list = [];
   const end = (i, to, when) => { const [g, cap, m] = bulbEnd(scan, i), c = m.clone(); mover(bits, 'break', [[g, out], [cap, dry]], [c, still()], to, { hop: 0.95, when, off: true }); };
-  end(1, [V(1.75, 0, -2.8), turn(0.3, 0.75, 0)], [0, 0.6]); end(0, [V(-1.9, 0, -2.75), turn(0, 0.4, 0.12 - Math.PI / 2)], [0.1, 0.7]);
-  bulbStrips(scan).forEach(([c, mid], i) => { const to = [[V(-0.1, 0, -2.95), -0.4, 0.2], [V(-1.0, 0, -2.9), 2.7, -0.4], [V(0.8, 0, -2.95), 0.5, -0.15]][i]; mover(bits, 'break', [[c.q, out], [c.q, inside]], [c.c, still()], [to[0], turn(to[1] - mid, to[2], 0)], { hop: 0.95, off: true, when: [i * 0.08, 0.62 + i * 0.08], set: c.set, end: c.end }); });
+  if (!bin.n) { // the head is broken only once: later cloves come from the ones that wait
+  end(1, toBin(0, 0.3, 0.75, 0, 0.3), [0, 0.6]); end(0, toBin(1, 0, 0.4, 0.12 - Math.PI / 2, 0.4), [0.1, 0.7]);
+  bulbStrips(scan).forEach(([c, mid], i) => { const to = [[-0.4, 0.2], [2.7, -0.4], [0.5, -0.15]][i]; mover(bits, 'break', [[c.q, out], [c.q, inside]], [c.c, still()], toBin(2 + i, to[0] - mid, to[1], 0), { hop: 0.95, off: true, when: [i * 0.08, 0.62 + i * 0.08], set: c.set, end: c.end }); });
+  SPARE.forEach(([x, z, yaw], i) => { const a = 1.8 + (i / 5) * TAU, r = 0.42; mover(bits, 'break', skin.map((m) => [skinOf(0), m]), [V(-0.42, at + r * Math.cos(a), r * Math.sin(a)), turn(a, 0, 0), 0.72 / BIG], [V(x, 0, z), turn(0, yaw, 0)], { hop: 0.6, off: true, size: 0.58, when: [0.15 + 0.07 * i, 0.7 + 0.07 * i] }); });
+  }
   CLOVES.forEach((_, i) => {
     const [p, q] = spot(i); p.y = heightOf(i);
-    if (!peeled) { const a = 0.6 + (i / 5) * TAU, r = 0.42; const from = [V(-0.42, at + r * Math.cos(a), r * Math.sin(a)), turn(a, 0, 0), 0.72]; mover(bits, 'break', skin.map((m) => [skinOf(i), m]), from, [V(p.x, 0, p.z), q], { hop: 0.3, when: [0.12 + 0.07 * i, 0.68 + 0.08 * i] }); return; }
-    halvesOf(i).forEach(([c, mid], j) => { const n = i * 2 + j, to = [V(-1.55 + ((n * 7) % 10) * 0.345, 0, -2.5 - 0.22 * ((n * 3) % 4) / 3), turn((j ? 2.4 : -0.5) - mid + n * 0.4, n * 1.3, 0)]; const start = c.c.clone().applyQuaternion(q).add(p); mover(bits, 'peel', skin.map((m) => [c.q, m]), [start, q.clone()], to, { hop: 0.85, off: true, when: [0.13 * i + 0.05 * j, 0.45 + 0.13 * i + 0.05 * j - 0.02], set: c.set, end: c.end }); });
+    if (!peeled) { const a = 0.6 + (i / 5) * TAU, r = 0.42; const from = [V(-0.42, at + r * Math.cos(a), r * Math.sin(a)), turn(a, 0, 0), 0.72 / BIG]; mover(bits, 'break', skin.map((m) => [skinOf(i), m]), from, [V(p.x, 0, p.z), q], { hop: 0.3, when: [0.12 + 0.07 * i, 0.68 + 0.08 * i] }); return; }
+    halvesOf(i).forEach(([c, mid], j) => { const n = i * 2 + j, to = toBin(bin.n ? j : 5 + j, (j ? 2.4 : -0.5) - mid + n * 0.4, n * 1.3, 0); const start = c.c.clone().applyQuaternion(q).add(p); mover(bits, 'peel', skin.map((m) => [c.q, m]), [start, q.clone()], to, { hop: 0.85, off: true, when: [0.13 * i + 0.05 * j, 0.45 + 0.13 * i + 0.05 * j - 0.02], set: c.set, end: c.end }); });
   }); return bits;
 }
 
@@ -120,7 +125,7 @@ export function peelBody(id, cuts, old, prep = []) {
   const bunch = bunchOf(id); if (!bunch?.[3]) return null;
   const scan = bunch[0][0], onion = id === 'onion', g = new THREE.Group(), D = g.userData; 
   if (cuts.length && !prep.length) prep = old?.userData.steps ?? (onion ? ['trim', 'peel'] : ['break', 'peel']); // cut in a round from before the peeling
-  const was = old?.userData.steps, now = (s) => prep.includes(s) && was && !was.includes(s), bare = prep.includes('peel'), L = onion ? ONION.L : cutLength(id); D.steps = [...prep]; D.hand = !cuts.length && (onion ? prep.length === 1 : prep.length < 2); if (!cuts.length) D.prep = [...prep];
+  const was = old?.userData.steps, now = (s) => prep.includes(s) && was && !was.includes(s), bare = prep.includes('peel'), L = onion ? ONION.L : LONG * BIG * 1.03; D.steps = [...prep]; D.hand = !cuts.length && (onion ? prep.length === 1 : prep.length < 2); if (!cuts.length) D.prep = [...prep];
   if (!prep.length) { ready(id, scan); const whole = D.whole = cutBunch(id, [], bunch, null); g.add(whole); D.top = whole.userData.top; D.place = () => (onion ? ENDS[0] : 0); D.settle = () => {}; return g; }
   let lay = () => {}, at = [0, 0, 1]; const parts = onion ? once('onionParts', () => [onionBody(scan)]) : cloves(), flesh = D.flesh = bare || onion ? cutBunch(id, cuts, [parts, FLESH[id](), true], old?.userData.flesh, { L, ends: onion, rind: onion ? '#e6eac0' : '#f3dfae' }) : null;
   if (flesh) { g.add(flesh); flesh.position.x = onion ? ONION.x : 0; made.rings = onion ? flesh.userData.face : made.rings; }

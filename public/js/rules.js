@@ -9,6 +9,15 @@ export const LEVELS = [
 export const COOK_MS = 180000, MEMO_MS = 40000, FREE_MS = 3600000, PEEK_MS = 5000, PEEKS = 2, INTRO_MS = 4000;
 /** What is done to a thing before (for the shrimp: instead of) cutting it. */
 export const PREP = { shrimp: ['head', 'peel', 'vein'], garlic: ['break', 'peel'], onion: ['trim', 'peel'] };
+/** How many of a thing the recipe takes: from, to, and what one is called. A thing that is not here is simply cut. */
+export const QTY = {
+  shrimp: [3, 6, 'ตัว'], pork: [2, 4, 'ชิ้น'], chicken: [1, 3, 'ชิ้น'], beef: [2, 4, 'ชิ้น'], squid: [1, 3, 'ตัว'], ham: [2, 5, 'แผ่น'], bacon: [2, 5, 'แผ่น'], chinese_sausage: [1, 3, 'แท่ง'], sausage: [2, 4, 'แท่ง'],
+  garlic: [2, 4, 'กลีบ'], shallot: [2, 4, 'หัว'], onion: [1, 2, 'หัว'], spring_onion: [2, 4, 'ต้น'], carrot: [1, 2, 'หัว'], kale: [2, 4, 'ต้น'], baby_corn: [2, 5, 'ฝัก'], long_bean: [1, 3, 'ฝัก'], tomato: [1, 3, 'ลูก'], bell: [1, 2, 'ลูก'], chili: [2, 5, 'เม็ด'],
+};
+/** The cook may go on preparing one more up to here. The same for every recipe, so it gives nothing away. */
+export const MOST = 12;
+/** What one of these is called when it is counted. */
+export const unitOf = (id) => QTY[id]?.[2] ?? 'ชิ้น';
 /** How big the pieces are in the wok after `n` chops: from coarse to minced. */
 export const chopScale = (n) => (!n ? 1 : n <= 7 ? Math.max(0.66, Math.min(1.34, 1.4 - n * 0.11)) : 0.66 - 0.16 * Math.min(1, (n - 7) / 25));
 /** The cook may chop for ever. Only this many cuts are drawn, though, and none leaves a piece thinner than THIN. */
@@ -23,6 +32,15 @@ export function placeCut(cuts, at) {
 }
 /** How often the knife came down in this step, drawn or not. */
 export const chops = (w) => Math.max(w?.n ?? 0, w?.cuts?.length ?? 0);
+const touched = (shrimp, w) => (shrimp ? (w.prep?.length ?? 0) > 0 : w.cuts.length > 0);
+/** Everything prepared in this step: those done before, then the one on the board once there is any work in it. */
+export const prepared = (task, picks, s, w) => [...(w.past ?? []), ...(touched(isShrimpStep(task, picks, s), w) ? [w] : [])];
+/** The recipe says how many of this to prepare (rooms from before that do not ask). */
+export const counted = (task, s) => s?.kind === 'chop' && !!s.qty && task.ask.includes(s.qty);
+/** The one on the board is finished, so the next may be taken. */
+export const mayMore = (task, picks, s, w) => counted(task, s) && (w.past?.length ?? 0) + 1 < MOST && touched(isShrimpStep(task, picks, s), w) && !nextPrep(task, picks, s, w);
+/** Time to cook. Counting takes longer, by the same amount whatever the count is. */
+export const cookTime = (task) => COOK_MS + 20000 * task.ask.filter((k) => k.endsWith(':qty')).length;
 
 export function shuffle(list, rng) {
   const a = [...list];
@@ -59,7 +77,11 @@ export function makeRound(dishId, level, rng = Math.random) {
     if (kind === 'pick') {
       steps.push({ kind, slots: a.map((s) => { const key = `slot:${s}`; const [label, ...opts] = dish.slots[s]; fact(key); return { key, label, opts: slot(key, opts) }; }) });
     } else if (kind === 'chop') {
-      steps.push({ kind, item: a[0], key: `${p}pieces` });
+      const s = { kind, item: a[0], key: `${p}pieces` }, slotted = a[0][0] === '@' && a[0].slice(1);
+      if ((slotted ? dish.slots[slotted].slice(1) : [a[0]]).every((id) => QTY[id])) { // all or none: whether it is counted must not tell what was picked
+        s.qty = `${p}qty`; answer[s.qty] = between(rng, ...QTY[slotted ? answer[`slot:${slotted}`] : a[0]]); fact(s.qty);
+      }
+      steps.push(s);
     } else if (kind === 'cook') {
       const [vessel, add, verb, lo, hi, { as, heat, swap, oil, eggs, sauces }] = a, s = { kind, vessel, verb, items: shuffle(add, rng), count: `${p}count` };
       if (as) s.title = as;
@@ -114,7 +136,7 @@ export function ready(task, work) {
   const s = task.steps[work.at], w = work.st[work.at];
   if (!s) return false;
   if (s.kind === 'pick') return s.slots.every((x) => work.picks[x.key]);
-  if (s.kind === 'chop') return isShrimpStep(task, work.picks, s) ? (w.prep?.length ?? 0) > 0 : w.cuts.length > 0;
+  if (s.kind === 'chop') return prepared(task, work.picks, s, w).length > 0;
   if (s.kind === 'cook') return !missing(s, w) && w.count > 0 && !unseasoned(s, w);
   if (s.kind === 'plate') return !!work.picks.garnish;
   return !unseasoned(s, w);
@@ -152,6 +174,10 @@ export function apply(task, work, act) {
       if (!next || act.step !== next) return false;
       (w.prep ??= []).push(next); return true; // a room from before this step had no list
     }
+    case 'more': // the next one onto the board
+      if (act.n !== (w.past?.length ?? 0) || !mayMore(task, work.picks, s, w)) return false; // `n` makes a double tap harmless
+      (w.past ??= []).push({ n: chops(w), cuts: w.cuts, prep: w.prep });
+      w.n = 0; w.cuts = []; w.prep = resolve(task, work.picks, s.item) === 'garlic' ? ['break'] : []; return true; // the head of garlic is broken only once
     case 'egg':
       if (s.kind !== 'cook' || !s.eggs || (s.oil && !w.oil) || !num(act.q, 0, 1) || w.eggs.length >= 6) return false;
       w.eggs.push(act.q); if (!w.added.includes('egg')) w.added.push('egg'); return true;
@@ -206,6 +232,7 @@ function made(task, work) {
   task.steps.forEach((s, i) => {
     const w = work.st[i], reached = i < work.at;
     if (s.kind === 'cook') { if (s.order) m[s.order] = w.added.length ? w.added : undefined; m[s.count] = w.count || undefined; if (s.heat) m[s.heat] = w.heat ?? undefined; if (s.eggs) m[s.eggs] = w.eggs.length || undefined; }
+    if (counted(task, s)) m[s.qty] = prepared(task, work.picks, s, w).length || undefined;
     for (const id of bottlesOf(s)) m[`sauce:${id}`] = reached || w.spoons[id] ? w.spoons[id] ?? 0 : undefined;
   });
   return m;
@@ -224,7 +251,7 @@ export function score(task, answer, work, { left = 0, peeks = 0, burn = false } 
   const timed = new Set(task.steps.filter((s) => s.kind === 'cook' && VERBS[s.verb].timed).map((s) => s.count));
   let sum = 0, got = 0;
   const lines = answer.facts.filter((f) => f.secret).map(({ key, w }) => {
-    let g = grade(key, answer[key], m[key], timed.has(key)); if (task.level === 0 && g === 0.5 && typeof answer[key] === 'number') g = 1; // easy forgives being off by one
+    let g = grade(key, answer[key], m[key], timed.has(key)); if (task.level === 0 && g === 0.5 && !key.endsWith(':qty') && typeof answer[key] === 'number') g = 1; // easy forgives being off by one, but a wrong number of things was asked to cost points
     sum += w; got += g * w;
     return { key, want: answer[key], got: m[key] ?? null, g };
   });
@@ -235,16 +262,13 @@ export function score(task, answer, work, { left = 0, peeks = 0, burn = false } 
   task.steps.forEach((s, i) => {
     const w = work.st[i];
     if (s.kind === 'chop') {
+      const all = prepared(task, work.picks, s, w), mean = (f) => q.push(all.length ? all.reduce((t, x) => t + f(x), 0) / all.length : 0);
       if (isShrimpStep(task, work.picks, s)) {
-        const p = w.prep ?? [];
-        q.push(p.length / PREP.shrimp.length);
-        if (i < work.at || p.length) {
-          if (!p.includes('peel')) prepNotes.push('ลืมแกะเปลือกกุ้ง!');
-          if (!p.includes('vein')) prepNotes.push('ลืมเอาขี้กุ้งออก!');
-        }
-      } else {
-        const n = chops(w); q.push(n ? Math.min(1, n / 4) * (0.45 + 0.55 * Math.max(evenness(w.cuts), Math.min(1, (n - 14) / 16))) : 0); // minced is even enough
-      }
+        mean((x) => (x.prep?.length ?? 0) / PREP.shrimp.length);
+        const no = (step) => (all.length ? all.some((x) => !x.prep?.includes(step)) : i < work.at);
+        if (no('peel')) prepNotes.push('ลืมแกะเปลือกกุ้ง!');
+        if (no('vein')) prepNotes.push('ลืมเอาขี้กุ้งออก!');
+      } else mean((x) => { const n = chops(x); return Math.min(1, n / 4) * (0.45 + 0.55 * Math.max(evenness(x.cuts), Math.min(1, (n - 14) / 16))); }); // minced is even enough
     }
     if (s.eggs) q.push(w.eggs.length ? w.eggs.reduce((a, b) => a + b, 0) / w.eggs.length : 0);
   });
@@ -268,6 +292,7 @@ export function describe(task, picks, key) {
   if (key.startsWith('sauce:')) return { icon: 'season', title: sauceName(key.slice(6)), say: (v) => (v ? `${v} ช้อน` : 'ไม่ใส่') };
   const i = Number(key.split(':')[0]), s = task.steps[i], where = s.title ?? VESSELS[s.vessel], what = key.split(':')[1];
   if (what === 'pieces') return { icon: 'chop', title: `หั่น${refName(task, picks, s.item)}`, say: (v) => `${v} ชิ้น` };
+  if (what === 'qty') { const id = resolve(task, picks, s.item); return { icon: 'chop', title: `ใช้${itemName(id)}`, say: (v) => `${v} ${unitOf(id)}` }; }
   if (what === 'eggs') return { icon: 'egg', title: 'ตอกไข่', say: (v) => `${v} ฟอง` };
   if (what === 'heat') return { icon: 'heat', title: `ไฟตอน${s.title ?? cookTitle(s.verb, s.vessel)}`, say: (v) => HEATS[v] };
   if (what === 'count') return { icon: 'cook', title: s.title ?? cookTitle(s.verb, s.vessel), say: (v) => `${v} ${VERBS[s.verb].unit}` };

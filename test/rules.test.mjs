@@ -2,7 +2,7 @@ import { perfect } from './perfect.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DISHES, HIDDEN, ITEMS, SAUCES, SPOONS, VERBS } from '../public/js/dishes.js';
-import { LEVELS, COOK_MS, missing, inTray, makeRound, newWork, apply, ready, finished, score, describe, resolve, evenness, placeCut, chopScale, DRAWN, THIN, charring, burnOf } from '../public/js/rules.js';
+import { LEVELS, COOK_MS, MOST, cookTime, missing, inTray, makeRound, newWork, apply, ready, finished, score, describe, resolve, evenness, placeCut, chopScale, DRAWN, THIN, charring, burnOf } from '../public/js/rules.js';
 
 export function rng(seed) { return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -48,7 +48,7 @@ test('the task never holds a secret value', () => {
     assert.deepEqual([...task.ask].sort(), secret.sort());
     for (const s of task.steps) if (s.kind === 'cook') assert.ok(!(s.heat && 'preset' in s));
     assert.deepEqual(Object.keys(task).sort(), ['ask', 'dish', 'given', 'level', 'steps', 'sweep']);
-    for (const s of task.steps) for (const k of Object.keys(s)) assert.ok(['kind', 'slots', 'slot', 'item', 'key', 'vessel', 'verb', 'items', 'order', 'count', 'heat', 'bottles', 'title', 'preset', 'oil', 'eggs', 'sauces'].includes(k), k);
+    for (const s of task.steps) for (const k of Object.keys(s)) assert.ok(['kind', 'qty', 'slots', 'slot', 'item', 'key', 'vessel', 'verb', 'items', 'order', 'count', 'heat', 'bottles', 'title', 'preset', 'oil', 'eggs', 'sauces'].includes(k), k);
     for (const s of task.steps) if (s.kind === 'cook') for (const k of ['order', 'count', 'heat', 'eggs']) if (s[k]) assert.match(s[k], /^\d+:/);
   }
 });
@@ -246,6 +246,36 @@ test('garlic and onion are peeled first, and can then be chopped for ever', () =
 test('a round from before the peeling goes on', () => {
   const { task } = makeRound('khao_pad', 2, rng(3)), w = newWork(task); w.at = 1; task.steps[1].item = 'garlic'; w.st[1] = { cuts: [0.3, 0.6] };
   assert.ok(ready(task, w)); assert.ok(apply(task, w, { k: 'cut', at: 0.8 })); assert.equal(w.st[1].n, 3);
+});
+const withMeat = (meat, level) => { for (let seed = 1; ; seed++) { const r = makeRound('khao_pad', level, rng(seed)); if (r.answer['slot:meat'] === meat) return r; } };
+/** The perfect cook, but with `n` things prepared in step `at`. */
+const cookWith = ({ task, answer }, at, n, extra = []) => { const w = newWork(task); for (const a of perfect(task, { ...answer, [task.steps[at].qty]: n })) { if (a.k === 'done' && a.at === at) for (const x of extra) assert.ok(apply(task, w, x), x.k); assert.ok(apply(task, w, a), `${a.k} ${a.at}`); } return w; };
+test('a wrong number of things costs points on every level, the right number none', () => {
+  for (const level of [0, 1, 2]) {
+    const r = withMeat('shrimp', level), { task, answer } = r, total = (n) => score(task, answer, cookWith(r, 1, n), { left: COOK_MS }).total;
+    answer['1:qty'] = 6;
+    assert.equal(total(6), 100); assert.ok(total(7) < 100, `7 on ${level}`); assert.ok(total(4) < total(7), `4 on ${level}`); assert.ok(total(1) <= total(4));
+    assert.equal(describe(task, { 'slot:meat': 'shrimp' }, '1:qty').say(6), '6 ตัว');
+  }
+});
+test('one more taken but not touched neither counts nor stops the cook', () => {
+  const r = withMeat('shrimp', 1), at = 2, n = r.answer[`${at}:qty`]; // garlic
+  const w = cookWith(r, at, n, [{ k: 'more', n: n - 1 }]); assert.equal(score(r.task, r.answer, w, { left: COOK_MS }).total, 100);
+  assert.equal(w.st[at].past.length, n); assert.deepEqual(w.st[at].prep, ['break']);
+});
+test('the next one only comes after this one is finished, once per tap, and never without end', () => {
+  const { task } = withMeat('shrimp', 1), w = newWork(task); w.at = 1; w.picks['slot:meat'] = 'shrimp';
+  assert.ok(!apply(task, w, { k: 'more', n: 0 })); for (const step of ['head', 'peel']) apply(task, w, { k: 'prep', step }); assert.ok(!apply(task, w, { k: 'more', n: 0 }));
+  apply(task, w, { k: 'prep', step: 'vein' }); assert.ok(apply(task, w, { k: 'more', n: 0 })); assert.ok(!apply(task, w, { k: 'more', n: 0 }));
+  for (let i = 1; i < 40; i++) { for (const step of ['head', 'peel', 'vein']) apply(task, w, { k: 'prep', step }); apply(task, w, { k: 'more', n: i }); }
+  assert.equal(w.st[1].past.length, MOST - 1); assert.ok(ready(task, w));
+});
+test('the cook is never told a number, and an older round without numbers goes on', () => {
+  for (const d of DISHES) for (let seed = 1; seed <= 20; seed++) { const { task, answer } = makeRound(d.id, 1, rng(seed)), same = makeRound(d.id, 1, rng(seed)); 
+    for (const s of task.steps) if (s.qty) { same.answer[s.qty] = 99; assert.ok(answer[s.qty] >= 1 && answer[s.qty] < MOST); for (const k of Object.keys(s)) assert.ok(['kind', 'item', 'key', 'qty'].includes(k), k); }
+    assert.equal(cookTime(task), cookTime(same.task)); }
+  const { task, answer } = withMeat('shrimp', 1); task.ask = task.ask.filter((k) => !k.endsWith(':qty')); answer.facts = answer.facts.filter((f) => !f.key.endsWith(':qty')); for (const s of task.steps) delete s.qty;
+  const w = newWork(task); for (const x of w.st) delete x.past; for (const a of perfect(task, answer)) assert.ok(apply(task, w, a)); assert.equal(score(task, answer, w, { left: COOK_MS }).total, 100); assert.equal(cookTime(task), COOK_MS);
 });
 test('more chops, smaller pieces, never a worse score', () => {
   let was = 9; for (let n = 1; n <= 60; n++) { const k = chopScale(n); assert.ok(k <= was && k >= 0.499, String(n)); was = k; } assert.equal(chopScale(0), 1);

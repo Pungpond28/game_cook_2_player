@@ -2,8 +2,12 @@
 // cut faces up, each one resting on the one before. The food runs along x; every piece turns about the foot of its own middle.
 import * as THREE from 'three';
 
-export const PEEL = 0.85, SLANT = 0.78; // how large what is thrown away is drawn; how the cutting line lies on the board (as in kitchen.js)
+export const PEEL = 0.6, SLANT = 0.78; // how large what is thrown away is drawn; how the cutting line lies on the board (as in kitchen.js)
 const V3 = () => new THREE.Vector3(), STEPS = 24, v = new THREE.Vector3(), mix = (a, b, t) => a + (b - a) * t;
+/** The bowl for peel and shells, on the table behind the board (its place is the table's own). n: how many were peeled into it before. */
+export const BOWL = { r: 1.2, h: 0.72, z: -3.25, x: 1.8 }, bin = { n: 0 };
+/** Where the i-th thing thrown away from one of the food lies in the bowl, and how much further it is turned: each heap on top of the one before. */
+export function inBin(i, out = 0.26) { const k = Math.min(bin.n, 3), a = 0.7 + i * 2.4 + k * 1.3; return [BOWL.x + Math.cos(a) * out, 0.11 + 0.045 * i + 0.13 * k, BOWL.z + Math.sin(a) * out, k * 1.9]; }
 /** Height of the lowest point of a piece turned by each of a few angles, so it always rests on the board. */
 function measure(piece) {
   piece.updateMatrixWorld(true); const low = new Float32Array(STEPS + 1).fill(9e9), seen = []; let H = 0, foot = 9e9;
@@ -25,8 +29,8 @@ export function layParts(g, parts, prep, old, knifeAt, top) {
     o.traverse((c) => { if (!c.isMesh) return; const P = c.geometry.attributes.position; for (let i = 0; i < P.count; i++) low = Math.min(low, v.fromBufferAttribute(P, i).applyMatrix4(c.matrixWorld).y); });
     const f = o.parent.getWorldScale(v).y; if (off) { o.scale.setScalar(1); o.parent.getWorldPosition(v); Object.assign(off, { f, low: low - v.y, c: v.clone() }); } else to[1] = -low / f;
   }
-  const lie = (to, off) => { if (!off) return rest.set(to[0], to[1], to[2]); const [x, z, s] = at; return rest.set((to[0] * Math.cos(SLANT) - to[2] * Math.sin(SLANT) - x) / s, (-0.42 - off.low) / s, (to[0] * Math.sin(SLANT) + to[2] * Math.cos(SLANT) - z) / s).sub(off.c).divideScalar(off.f); };
-  Object.assign(g.userData, { prep: [...prep], slow: 0.5, top, place: () => knifeAt, sat: (s) => { if (s.every((q, i) => q === at[i])) return; at = [...s]; g.userData.settle(last); }, settle: (t) => { last = t; for (const [o, step, to, hop = 0.5, [a, b] = [0, 1], off] of parts) {
+  const lie = (to, off) => { if (!off) return rest.set(to[0], to[1], to[2]); const [x, z, s] = at; return rest.set((to[0] * Math.cos(SLANT) - to[2] * Math.sin(SLANT) - x) / s, (to[1] - 0.42 - off.low) / s, (to[0] * Math.sin(SLANT) + to[2] * Math.cos(SLANT) - z) / s).sub(off.c).divideScalar(off.f); };
+  Object.assign(g.userData, { prep: [...prep], slow: 0.5, top, place: () => knifeAt, lie, sat: (s) => { if (s.every((q, i) => q === at[i])) return; at = [...s]; g.userData.settle(last); }, settle: (t) => { last = t; for (const [o, step, to, hop = 0.5, [a, b] = [0, 1], off] of parts) {
     const k = !prep.includes(step) ? 0 : was && !was.includes(step) ? ease(Math.min(1, Math.max(0, (t - a) / (b - a)))) : 1; o.position.copy(lie(to, off)).multiplyScalar(k); o.position.y += hop * 4 * k * (1 - k); if (off) o.scale.setScalar(mix(1, PEEL / at[2], k)); o.rotation.set(to[3] * k, to[4] * k, to[5] * k); } } });
   g.userData.settle(1); return g;
 }

@@ -1,6 +1,6 @@
 // One room for two players. Plain functions on a plain object, so the tests need no server.
 import { MODES, dishById, dishesFor, readyFor } from './dishes.js';
-import { LEVELS, COOK_MS, MEMO_MS, PEEK_MS, PEEKS, INTRO_MS, FREE_MS, makeRound, newWork, apply, finished, score, shuffle } from './rules.js';
+import { LEVELS, cookTime, MEMO_MS, PEEK_MS, PEEKS, INTRO_MS, FREE_MS, makeRound, newWork, apply, finished, score, shuffle } from './rules.js';
 
 export const IDLE_MS = 2 * 3600 * 1000;
 const PLAYING = ['intro', 'memo', 'cook'];
@@ -55,7 +55,7 @@ export function setOnline(room, seat, online, now) {
 }
 
 /** Cooking without a clock still has an end, far away, because no end at all means the clock is stopped. */
-const cookMs = (room) => (room.settings.cook === 'free' ? FREE_MS : COOK_MS);
+const cookMs = (room) => (room.settings.cook === 'free' ? FREE_MS : cookTime(room.round.task));
 
 function finishRound(room, now) {
   const r = room.round, left = room.endsAt === null ? room.left : Math.max(0, room.endsAt - now);
