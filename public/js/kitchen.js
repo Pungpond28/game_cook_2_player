@@ -96,9 +96,16 @@ function context(canvas) {
   for (const o of [{ antialias: true, powerPreference: 'high-performance' }, { antialias: false }, { antialias: false, powerPreference: 'low-power' }]) { const gl = canvas.getContext('webgl2', { alpha: true, ...o }); if (gl) return gl; }
   throw new Error('no WebGL 2' + (why && `: ${why}`));
 }
+/** The shapes and pictures that a group is drawn with. */
+function drawnWith(root, out = new Set(), skip = null) {
+  if (root === skip) return out;
+  if (root.geometry) out.add(root.geometry);
+  for (const m of [root.material].flat()) if (m) { for (const v of Object.values(m)) if (v?.isTexture && !v.isRenderTargetTexture) out.add(v); for (const u of Object.values(m.uniforms ?? {})) if (u?.value?.isTexture && !u.value.isRenderTargetTexture) out.add(u.value); }
+  for (const c of root.children) drawnWith(c, out, skip); return out;
+}
 export class Kitchen {
   constructor(canvas, layer, onTap) {
-    this.warmed = new Map(); // kept, so that their programs stay
+    this.warmed = new Map(); this.used = new Set(); // what lies on the graphics card since the last forget()
     this.soy = new THREE.Color('#4a2210');
     Object.assign(this, { canvas, layer, onTap, spots: [], tweens: [], bits: [], time: 0, desc: null, rect: { x: 0, y: 0, w: 1, h: 1 }, thumbs: new Map(), quality: 1, running: false, knife: null, live: false, camView: 0, camYaw: 0, targetYaw: 0, viewPitch: 0, targetPitch: 0, viewDist: 1, targetDist: 1, plateHold: 0 });
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, context: context(canvas), antialias: true, alpha: true });
@@ -179,7 +186,7 @@ export class Kitchen {
     this.arrange();
     if (k === 'cook') { for (const [ref] of desc.stays ?? []) this.addBits(ref, false); for (const [id, n] of desc.before ?? []) if (n) this.seep(id, n, true); for (const ref of desc.added) this.addBits(ref, false); for (const [id, n] of Object.entries(desc.spoons ?? {})) if (n) this.seep(id, n, true); }
     if (k === 'plate' && !desc.garnish) this.serve(tipOut(this.plate, ['wok', 'pan', 'mortar', 'bowl'].includes(desc.from) ? makeVessel(desc.from) : null, this.hero));
-    this.mark(); this.pop();
+    this.mark(); this.pop(); this.trim();
   }
   /** The food goes brown, then black. What is added later starts out fresh. */
   scorch(dt) {
@@ -226,7 +233,17 @@ export class Kitchen {
     m.rotation.x = -Math.PI / 2; m.position.set((b.max.x + b.min.x) / 2, 0.01, (b.max.z + b.min.z) / 2); m.scale.set(w * 1.3, d * 1.3, 1); m.renderOrder = -0.5; parent.add(m); return m;
   }
   pop() { const s = this.stage; this.tween(0.32, (t) => s.scale.setScalar(0.94 + 0.06 * (1 - (1 - t) ** 3))); }
+  /** A new round begins: the graphics card lets go of everything the last one drew, before anything new goes there. What is drawn again is handed over again by itself.
+   *  Phones have little of this memory, and take the whole 3D away when a page wants too much. The materials stay, and with them their programs. */
+  forget() {
+    this.clear(); if (this.speck) { this.speck.removeFromParent(); this.speck = null; } this.cold = [];
+    for (const g of this.warmed.values()) drawnWith(g, this.used); this.warmed.clear(); this.trim();
+  }
+  /** Lets go of what earlier stations drew and this one does not. */
+  trim() { const keep = this.kept(); for (const o of this.used) if (!keep.has(o)) o.dispose(); this.used.clear(); }
+  kept() { const keep = drawnWith(this.scene, new Set([this.touchGeo])); for (const g of this.warmed.values()) drawnWith(g, keep); return keep; }
   clear() {
+    drawnWith(this.stage, this.used);
     this.stage.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });
     for (const b of this.bits) b.im.material.dispose(); for (const o of [this.drops, this.grains, this.oil, this.sauce]) o?.material.dispose(); this.oil?.geometry.dispose(); this.pool?.dispose(); this.sauce?.geometry.dispose();
     if (this.food) this.dropFood();
@@ -748,6 +765,7 @@ export class Kitchen {
     r.setViewport(0, 0, px / pr, px / pr); r.setScissor(0, 0, px / pr, px / pr); r.setScissorTest(true); r.clear(); const ex = r.toneMappingExposure; r.toneMappingExposure = 1.12; r.render(this.pic, c); r.toneMappingExposure = ex;
     const out = document.createElement('canvas'); out.width = out.height = px; out.getContext('2d').drawImage(this.canvas, 0, this.canvas.height - px, px, px, 0, 0, px, px);
     r.setScissorTest(false); r.setViewport(0, 0, this.w, this.h); this.pic.remove(g); g.traverse((o) => o.isInstancedMesh && o.dispose());
+    { const keep = this.kept(); for (const o of drawnWith(g)) if (!keep.has(o)) o.dispose(); } // only the small picture is wanted
     const url = out.toDataURL('image/png'); this.thumbs.set(key, url); return url;
   }
   itemPic(id) { return this.thumb('i' + id, () => makeItem(id), 128); }

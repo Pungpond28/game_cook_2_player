@@ -54,6 +54,7 @@ let preloaded = null; loadModels(['board']); loadShapes(['turner', 'knife']); lo
 function preload(v) { const d = playing() && v.dish; if (d && d !== preloaded) { preloaded = d; const x = dishById(d); loadModels([...idsIn(x), ...(ALSO[x.look[0]] ?? []), ...(x.look[2] ?? [])]); if (idsIn(x).has('shrimp')) loadPrawn(); } if (v.task) loadModels([...idsIn(v.task)]); }
 function onView(v) {
   const old = S.v, now = performance.now(), fresh = !old || old.n !== v.n || old.phase !== v.phase;
+  if (!old || old.n !== v.n) { kitchen.forget(); station.key = null; }
   S.v = v; preload(v); S.end = v.left === null || v.paused ? null : now + v.left; S.peekEnd = v.peekLeft ? now + v.peekLeft : null;
   if (v.paused) S.timing = 0;
   if (v.phase === 'cook') {
