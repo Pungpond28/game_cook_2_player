@@ -187,7 +187,7 @@ export class Kitchen {
       this.sauce.material.color.copy(this.sauceColor);
       this.pourGear();
     }
-    if (k === 'plate' || k === 'dish') { this.plate = makePlate(desc.look, desc.foods, desc.garnish, desc.extra); this.hero.add(this.plate); this.contact(this.plate.children[0]); { const top = new THREE.Box3().setFromObject(this.plate).max.y; const w = desc.look[0] === 'soup' ? 1.85 : PLATE_R + 0.04; this.box = [w, Math.min(1.7, Math.max(0.7, top)), w]; } if (k === 'dish') this.hero.add(makeSetting(desc.sticks, desc.leaf)); this.spinning = k === 'dish' && !desc.still; if (desc.steam) this.steamAt = [0, 0.45, 0.1]; }
+    if (k === 'plate' || k === 'dish') { this.plate = makePlate(desc.look, desc.foods, desc.garnish, desc.extra); this.hero.add(this.plate); this.contact(this.plate.children[0]); { const top = new THREE.Box3().setFromObject(this.plate).max.y; const w = desc.look[0] === 'soup' ? 1.85 : PLATE_R + 0.04; this.box = [w, Math.min(1.7, Math.max(0.7, top)), w]; } if (k === 'dish') this.hero.add(makeSetting(desc.sticks, desc.leaf, desc.look[0] === 'steak')); this.spinning = k === 'dish' && !desc.still; if (desc.steam) this.steamAt = [0, 0.45, 0.1]; }
     this.resetView(true);
 
     for (const d of desc.spots ?? []) this.addSpot(d);
@@ -568,7 +568,7 @@ export class Kitchen {
   }
   /** Height map of the bare vessel, and where food may lie in it. */
   ground() {
-    const v = this.vessel; if (this.floor) return this.floor; const G = groundOf(v.group, [v.tool, v.pestle, v.spoon, v.liquid, this.pool?.group, ...this.bits.map((b) => b.im)].filter(Boolean)), [R, Y, D] = v.rim, cz = v.z ?? 0; if (v.level) levelled(G, v.level);
+    const v = this.vessel; if (this.floor) return this.floor; const G = groundOf(v.group, [v.tool, v.shell, v.pestle, v.spoon, v.liquid, this.pool?.group, ...this.bits.map((b) => b.im)].filter(Boolean)), [R, Y, D] = v.rim, cz = v.z ?? 0; if (v.level) levelled(G, v.level);
     const room = { x: 0, z: cz, r: v.r, wide: v.wide, heap: this.desc.vessel === 'wok', float: v.float ? 0.98 : undefined, inside: D ? (x, z) => Math.abs(x) < R && Math.abs(z) < D : (x, z) => Math.hypot(x, z - cz) < R, lid: D ? () => Y : (x, z) => Y - 0.03 + 0.34 * (1 - Math.min(1, Math.hypot(x, z - cz) / R)) };
     return (this.floor = { G, room });
   }
@@ -584,7 +584,7 @@ export class Kitchen {
   }
   tearEgg(b) { const s = b.sheet, m = s.userData; b.sheet = null; if (b.bare && this.floor) { this.floor.G.base.set(b.bare); b.bare = null; } for (const p of b.list) p.big = p.size; this.tween(0.22, (u) => { m.white.opacity = 0.96 * (1 - u); m.yolk.opacity = 1 - u; if (u === 1) s.removeFromParent(); }); }
   /** A steak lies whole on the left of the grill, along its bars; what goes with it has the right side to itself. */
-  layPiece(b, p, at) { const { G, room: all } = this.ground(); if (b.whole) { Object.assign(p, { tx: -0.42, ty: 0.75, tz: 0.02, big: 1, q: new THREE.Quaternion().setFromAxisAngle(UP, 0.53) }); return; } const room = this.desc.verb === 'sear' ? { ...all, x: 1.02, z: 0, r: 0.8, wide: 0.4, inside: (x, z) => x > 0.66 && x < 1.46 && Math.abs(z) < 0.98 } : all; if (fine(b) && room.float === undefined) return sprinkle(G, room, b, p, at); const few = b.list.length <= 14, r = drop(G, b.im.geometry, b.S, b.lie, room, Math.random, { one: b.list.length === 1, big: p.size, keep: few, at }); p.tx = r.x; p.ty = r.y; p.tz = r.z; p.q = r.q; p.big = r.big; }
+  layPiece(b, p, at) { const { G, room: all } = this.ground(); if (b.whole) { Object.assign(p, { tx: -0.42, ty: 0.667, tz: 0, big: 1, q: new THREE.Quaternion().setFromAxisAngle(UP, 0.53) }); return; } const room = this.desc.verb === 'sear' ? { ...all, x: 1.02, z: 0, r: 0.66, wide: 0.5, inside: (x, z) => x > 0.64 && x < 1.46 && Math.abs(z) < 0.8 } : all; if (fine(b) && room.float === undefined) return sprinkle(G, room, b, p, at); const few = b.list.length <= 14, r = drop(G, b.im.geometry, b.S, b.lie, room, Math.random, { one: b.list.length === 1, big: p.size, keep: few, at }); p.tx = r.x; p.ty = r.y; p.tz = r.z; p.q = r.q; p.big = r.big; }
   layBit(b) { if (b.id === 'egg' && b.heat < 1 && this.vessel && ['wok', 'pan'].includes(this.desc.vessel)) return this.layEgg(b); for (const p of b.list) this.layPiece(b, p); }
   /** Everything comes to rest anew, well mixed. */
   layAll() { this.flowing = null; for (const b of this.bits) if (b.sheet) this.tearEgg(b); cleared(this.ground().G); const all = this.bits.filter((b) => !b.pool).flatMap((b) => b.list.map((p) => [b, p, Math.random() + (b.list.length === 1 ? -9 : b.S[0] > 0.2 ? 0 : 0.15)])).sort((x, y) => x[2] - y[2]); for (const [b, p] of all) this.layPiece(b, p); this.shade(); }
@@ -794,7 +794,7 @@ export class Kitchen {
     const cooking = d?.kind === 'cook' && !COLD.includes(d.vessel) && (this.heat !== null || !this.stove) && (this.bits.length > 0 || !!d.oil), power = cooking ? [0.55, 1, 1.5][this.heat ?? 1] : 0;
     let hue = false; if (power) for (const b of this.bits) if (b.t > 0.6 && b.heat < 1) { b.heat = Math.min(1, b.heat + dt * power * (this.running ? 0.22 : 0.1)); if (b.pool) { b.im.material.color.lerpColors(b.raw, b.done, ease(b.heat)); if (b.im.material.userData.done) b.im.material.userData.done.value = b.heat; } else { hue = true; if (b.id === 'butter') b.dirty = true; } } // butter melts away in the heat
     if (hue && !this.flowing) this.shade(true); if (d?.kind === 'cook' && this.burnTo) this.scorch(dt);
-    const lit = this.stove ? (this.heat === null ? 0 : [1.1, 1.6, 2.2][this.heat]) : this.vessel?.glow || d?.vessel === 'grill' ? 9 : 0, fl = this.flareT < 1 ? Math.sin(this.flareT * Math.PI) : 0;
+    const lit = this.stove ? (this.heat === null ? 0 : [1.1, 1.6, 2.2][this.heat]) : this.vessel?.glow || 0, fl = this.flareT < 1 ? Math.sin(this.flareT * Math.PI) : 0;
     if (this.stove && this.heat !== null) this.fire.color.lerp(FIRE_COL[this.heat], Math.min(1, dt * 8));
     this.fire.target.position.y = this.stove ? -1 : 2; this.fire.intensity = lit * (0.92 + 0.08 * Math.sin(T * 17)) + fl * 1.5;
     this.flareT = Math.min(1, this.flareT + dt / 0.55);

@@ -78,4 +78,6 @@ export const CREDITS = [
   ["Lime slices.jpg", "Wikimedia Commons", "https://commons.wikimedia.org/wiki/File:Lime_slices.jpg", "CC0"],
   ["Florence Steak", "Alejandro Soriano", "https://sketchfab.com/3d-models/ba324110e80b4ada8da103497040a9b0", "CC BY 4.0"],
   ["Florence Steak - Fiorentina bistecca", "Shahriar Shahrabi", "https://sketchfab.com/3d-models/969285ae788c41cd914387cecf088708", "CC BY 4.0"],
+  ["SilverCrest Panini/Grill machine", "Loïc ALIX", "https://sketchfab.com/3d-models/fcd515ee2cb5429191ba83fbecec375e", "CC BY 4.0"],
+  ["Metal cutlery", "Okayest", "https://sketchfab.com/3d-models/8f59435c14c74e9dbe82a4c488882df9", "CC BY 4.0"],
 ];
