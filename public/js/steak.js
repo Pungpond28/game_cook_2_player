@@ -216,8 +216,8 @@ function ribCut(rib, cuts, sec, burn) {
     if (pos.length) { const c = new THREE.BufferGeometry(); for (const [n, v, s] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['aSide', side, 1], ['aDeep', deep, 1]]) c.setAttribute(n, new THREE.Float32BufferAttribute(v, s)); add(c, m); }
     g.add(p);
   }
-  const at = face(3); // a cut across the slices shows the same meat, side on
-  return { g, L: 2 * k, edges, skin: m, look: (v) => { const z = clamp(v[2] / 0.8, -0.9, 0.9), y = clamp(v[1] / (0.3 * k) - 1, -0.9, 0.9); return at(Math.atan2(y, z), Math.min(0.9, Math.hypot(y, z))); } };
+  const at = face(3), o = at(0, 0), way = (a) => { const p = at(a, 0.62), q = at(a + Math.PI, 0.62); return [(p[0] - q[0]) / 2, (p[1] - q[1]) / 2]; }, X = way(0), Y = way(Math.PI / 2); // a cut across the slices shows the same meat, side on
+  return { g, L: 2 * k, edges, skin: m, look: (v) => { const z = clamp(v[2] / 0.8, -0.9, 0.9), y = clamp(v[1] / (0.3 * k) - 1, -0.9, 0.9); return [o[0] + z * X[0] + y * Y[0], o[1] + z * X[1] + y * Y[1]]; } };
 }
 /** The cut faces: the picture's own colours are medium rare; longer in the pan the pink closes in from the edge, then goes. */
 export function sliceSkin(sec) {

@@ -198,7 +198,7 @@ export class Kitchen {
     this.arrange();
     if (k === 'cook') { for (const [ref] of desc.stays ?? []) this.addBits(ref, false); for (const [id, n] of desc.before ?? []) if (n) this.seep(id, n, true); for (const ref of desc.added) this.addBits(ref, false); for (const [id, n] of Object.entries(desc.spoons ?? {})) if (n) this.seep(id, n, true); }
     if (k === 'plate' && !desc.garnish) this.serve(tipOut(this.plate, ['wok', 'pan', 'mortar', 'bowl'].includes(desc.from) ? makeVessel(desc.from) : null, this.hero));
-    this.mark(); this.pop(); this.trim();
+    if (k === 'plate' || k === 'dish') this.cool(); this.mark(); this.pop(); this.trim();
   }
   /** The food goes brown, then black. What is added later starts out fresh. */
   scorch(dt) {
@@ -248,9 +248,10 @@ export class Kitchen {
   /** A new round begins: the graphics card lets go of everything the last one drew, before anything new goes there. What is drawn again is handed over again by itself.
    *  Phones have little of this memory, and take the whole 3D away when a page wants too much. The materials stay, and with them their programs. */
   forget() {
-    this.clear(); if (this.speck) { this.speck.removeFromParent(); this.speck = null; } this.cold = [];
-    for (const g of this.warmed.values()) drawnWith(g, this.used); this.warmed.clear(); this.trim();
+    this.clear(); this.cool(); this.trim();
   }
+  /** What was made ready for the pans is not wanted any more (the plate needs the room). */
+  cool() { if (this.speck) { this.speck.removeFromParent(); this.speck = null; } this.cold = []; for (const g of this.warmed.values()) drawnWith(g, this.used); this.warmed.clear(); }
   /** Lets go of what earlier stations drew and this one does not. */
   trim() { const keep = this.kept(); for (const o of this.used) if (!keep.has(o)) o.dispose(); this.used.clear(); }
   kept() { const keep = drawnWith(this.scene, new Set([this.touchGeo])); for (const g of this.warmed.values()) drawnWith(g, keep); return keep; }
@@ -898,6 +899,7 @@ export class Kitchen {
   thumb(key, make, size = 192) {
     if (this.thumbs.has(key)) return this.thumbs.get(key);
     const r = this.renderer, pr = r.getPixelRatio(), px = Math.min(size, this.canvas.width, this.canvas.height), g = make(), box = new THREE.Box3().setFromObject(g), sp = box.getBoundingSphere(new THREE.Sphere());
+    if (key[0] === 'd') { const mine = drawnWith(g); for (const o of this.kept()) if (!mine.has(o)) o.dispose(); } // two whole dishes at once are too much for a phone; the one on the table is handed over again with the next frame
     this.pic.add(g); const c = this.picCam, d = sp.radius / Math.sin(12 * Math.PI / 180) * 0.88; const low = key[0] === "s"; c.position.set(sp.center.x, sp.center.y + d * (low ? 0.24 : 0.66), sp.center.z + d * (low ? 0.97 : 0.75)); c.lookAt(sp.center); // a bottle is seen from the front, so it stands tall
     r.setViewport(0, 0, px / pr, px / pr); r.setScissor(0, 0, px / pr, px / pr); r.setScissorTest(true); r.clear(); const ex = r.toneMappingExposure; r.toneMappingExposure = 1.12; r.render(this.pic, c); r.toneMappingExposure = ex;
     const out = document.createElement('canvas'); out.width = out.height = px; out.getContext('2d').drawImage(this.canvas, 0, this.canvas.height - px, px, px, 0, 0, px, px);
