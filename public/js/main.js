@@ -139,7 +139,7 @@ function work(mode) { // the big button of a cooking or chopping step; mode is '
     const w = mine(), next = nextPrep(S.task, S.work.picks, s, w), id = resolve(S.task, S.work.picks, s.item), at = kitchen.knifeAt();
     if (next) return act({ k: 'prep', step: next });
     if (byHand(S.task, S.work.picks, s)) return;
-    return act(kitchen.facing() ? { k: 'cut', x: 1, at: cutSpot(id, w, at, 1) ?? at } : { k: 'cut', at: cutSpot(id, w, at) ?? at }); // the way the camera looks is the way it is cut
+    return act(kitchen.facing() ? { k: 'cut', x: 1, at: cutSpot(id, w, at, 1) ?? at } : { k: 'cut', at: cutSpot(id, w, at, 0, s.cooked) ?? at }); // the way the camera looks is the way it is cut
   }
   if (s.kind === 'season' && s.on && !mine().dry) return act({ k: 'dry' });
   if (s.kind !== 'cook') return;
@@ -275,7 +275,7 @@ function card() {
   const sauce = (id) => fact(`sauce:${id}`, `${sauceName(id)} ${answer[`sauce:${id}`]} ช้อน`, pic('s:' + id));
   const facts = (s, i) => ({
     pick: () => raw[i].slice(1).map((x) => fact(`slot:${x}`, `<small>${dishById(task.dish).slots[x][0]}</small> ${name('@' + x)}`, shot('@' + x))),
-    chop: () => [counted(task, s) ? fact(s.qty, say(s.qty)) : '', s.crush ? '<span>แกะกลีบ · ปอกเปลือก · บุบ</span>' : s.cooked ? '<span>หั่นพอดีคำ</span>' : isShrimpStep(task, picks, s) ? '<span>ปาดหัว · แกะเปลือก · ดึงเส้นดำ</span>' : `<span>${prepOf(task, picks, s).length ? 'ปอกเปลือก · ' : ''}${cutWord(s)}ละเอียดตามใจ</span>`],
+    chop: () => [counted(task, s) ? fact(s.qty, say(s.qty)) : '', s.crush ? '<span>แกะกลีบ · ปอกเปลือก · บุบ</span>' : s.cooked ? '<span>หั่นบางๆ</span>' : isShrimpStep(task, picks, s) ? '<span>ปาดหัว · แกะเปลือก · ดึงเส้นดำ</span>' : `<span>${prepOf(task, picks, s).length ? 'ปอกเปลือก · ' : ''}${cutWord(s)}ละเอียดตามใจ</span>`],
     cook: () => {
       const order = s.order && task.ask.includes(s.order), items = s.order ? answer[s.order] : s.items, v = VERBS[s.verb], count = v.doneness ? `${DONE[answer[s.count]].name}</b> <span>${DONE[answer[s.count]].temp}</span> <b>พลิก ${answer[s.count]} ครั้ง` : v.min ? `${v.do} ${minutes(answer[s.count], s.verb)}${v.atLeast ? 'ขึ้นไป' : ''}` : `${v.do} ${answer[s.count]} ${v.unit}`;
       const pour = (g) => `<small>${g.title}</small> ${g.ids.map(sauce).join(' ')}`, groups = raw[i][6].sauces;
@@ -303,7 +303,7 @@ function hints() {
   const { task, work: { at } } = S, s = task.steps[at], raw = dishById(task.dish).steps[at], out = [];
   const fact = (key, ask, free) => out.push(task.ask.includes(key) ? chip(`ถาม: ${ask}`, 'ask') : chip(free));
   if (s.kind === 'pick') { out.push(chip('ถาม: ใช้อะไร', 'ask')); if (s.slots.length < raw.length - 1) out.push(chip('อย่างอื่นเตรียมให้แล้ว')); }
-  if (s.kind === 'chop') { const id = resolve(task, S.work.picks, s.item); if (counted(task, s)) out.push(chip(`ถาม: ใช้กี่${unitOf(id)}`, 'ask')); out.push(chip(s.crush ? 'แกะกลีบ → ปอกเปลือก → บุบ' : id === 'shrimp' || nextPrep(task, S.work.picks, s, mine()) ? PREP_HINT[id] : SAWN.has(id) ? 'ลากมีดไปมาเพื่อเฉือน · แตะครั้งเดียวก็ได้ · หมุนกล้องแล้วเฉือนอีกทางได้' : `${cutWord(s)}กี่ทีก็ได้ สับซ้ำให้ละเอียดได้เรื่อยๆ · หมุนกล้องแล้วหั่นอีกทางได้`)); }
+  if (s.kind === 'chop') { const id = resolve(task, S.work.picks, s.item); if (counted(task, s)) out.push(chip(`ถาม: ใช้กี่${unitOf(id)}`, 'ask')); out.push(chip(s.crush ? 'แกะกลีบ → ปอกเปลือก → บุบ' : id === 'shrimp' || nextPrep(task, S.work.picks, s, mine()) ? PREP_HINT[id] : s.cooked ? 'หั่นบางๆ ทีละชิ้น · ลากมีดไปมา หรือแตะครั้งเดียวก็ได้' : SAWN.has(id) ? 'ลากมีดไปมาเพื่อเฉือน · แตะครั้งเดียวก็ได้ · หมุนกล้องแล้วเฉือนอีกทางได้' : `${cutWord(s)}กี่ทีก็ได้ สับซ้ำให้ละเอียดได้เรื่อยๆ · หมุนกล้องแล้วหั่นอีกทางได้`)); }
   if (s.kind === 'cook') {
     const t = VERBS[s.verb], unit = t.min ? 'นาที' : t.timed ? 'วินาที' : 'ที';
     if (s.hot) fact(s.hot, 'ไฟตอนวางเนื้อ กับไฟตอนย่าง', '');
@@ -328,7 +328,7 @@ function progress(s, w) { // one line saying how far this step is
     const done = counted(S.task, s) ? `<b>${ordinal(s, (w.past?.length ?? 0) + 1)}</b> · ` : '';
     if (byHand(S.task, S.work.picks, s) || nextPrep(S.task, S.work.picks, s, w)) return `${done}${w.prep?.length ?? 0}/${prepOf(S.task, S.work.picks, s).length} ขั้น`;
     const n = chops(w);
-    return done + (n === 0 ? `ยังไม่${cutWord(s)}` : `${n} มีด · ${n <= 2 ? 'ชิ้นใหญ่' : n <= 5 ? 'พอดีคำ' : n < 20 ? 'ละเอียด' : 'ละเอียดมาก'}`);
+    return done + (n === 0 ? `ยังไม่${cutWord(s)}` : s.cooked && !w.cross?.length ? `${w.cuts.length} ชิ้นบาง` : `${n} มีด · ${n <= 2 ? 'ชิ้นใหญ่' : n <= 5 ? 'พอดีคำ' : n < 20 ? 'ละเอียด' : 'ละเอียดมาก'}`);
   }
   if (s.kind === 'cook') {
     const v = VERBS[s.verb];

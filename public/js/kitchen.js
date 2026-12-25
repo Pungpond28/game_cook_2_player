@@ -11,7 +11,7 @@ import { omeletGeo, omeletMat } from './omelet.js';
 import { panSauce } from './models.js';
 const PAN_SAUCE = '#5e3c1a'; // reads as the plate's sauce cup does, under the hob's warmer light
 import { BOWL, bin } from './cutting.js';
-import { chops, chopScale, FINEST, SAWN } from './rules.js';
+import { chops, chopScale, cutSpot, FINEST, SAWN } from './rules.js';
 import { living, soak, flakes, eggSheet, yolkAt, SHEET } from './live.js';
 import { counterMaps } from './textures.js';
 import { flameMap, makeSteam } from './air.js';
@@ -38,7 +38,7 @@ const PITCH = { chop: 0.8, egg: 0.72, season: 0.7, plate: 0.66, dish: 0.56, pick
 // What has to be on screen while cooking: half width, bottom, top and half depth of each vessel.
 const FRAME = { wok: [1.93, 0.5, 1.34, 1.93], pan: [1.75, 0.6, 1.2, 1.75], pot: [1.85, 0.5, 2.1, 1.6], fryer: [1.85, 0.5, 2.1, 1.6], grill: [1.7, 0, 0.8, 1.2], mortar: [1.5, 0, 2.7, 1.4], bowl: [1.8, 0, 1.6, 1.8], mat: [1.6, 0, 0.4, 1.5], tray: [1.85, 0, 0.9, 1.5], oven: [2.1, 0, 2.1, 1.5] };
 const DEEP = new THREE.Color();
-const COLD = ['mortar', 'bowl', 'mat', 'tray'], SLAB = ['sear', 'baste', 'rest'], BROWN = (s) => 1 - Math.exp(-s / 3), WARM = new THREE.Color('#ff9a50'), WHITE = new THREE.Color('#ffffff'), SMOKE = new THREE.Color('#37322f'), DAMP = new THREE.Color('#e3b9ae'), SOOT = new THREE.Color(), AMBER = new THREE.Color('#b5672a');
+const SLICED = 1 / 15, COLD = ['mortar', 'bowl', 'mat', 'tray'], SLAB = ['sear', 'baste', 'rest'], BROWN = (s) => 1 - Math.exp(-s / 3), WARM = new THREE.Color('#ff9a50'), WHITE = new THREE.Color('#ffffff'), SMOKE = new THREE.Color('#37322f'), DAMP = new THREE.Color('#e3b9ae'), SOOT = new THREE.Color(), AMBER = new THREE.Color('#b5672a');
 /** A flat puddle with an uneven edge, the way oil lies in a hot wok. */
 const raggedDisc = (R, n = 96) => { const g = new THREE.CircleGeometry(R, n), p = g.attributes.position; for (let i = 1; i < p.count; i++) { const a = ((i - 1) / n) * Math.PI * 2, k = 1 + 0.07 * Math.sin(a * 3 + 1) + 0.05 * Math.sin(a * 7 + 2.4) + 0.025 * Math.sin(a * 17); p.setXY(i, Math.cos(a) * R * k, Math.sin(a) * R * k); } return g; };
 /** Hot oil: clear and golden, thin at its edge, with the light caught along the rim and in ripples. */
@@ -776,7 +776,8 @@ export class Kitchen {
     if (this.sauce) { const l = Math.min(1, this.spoons / 14), h = 0.115 + l * 0.47, r = this.spoons ? (1.06 + (h - 0.1) * 0.93) * Math.min(1, 0.5 + l * 3.5) : 0.01, /* a puddle first, then up the wall of the bowl */ k = Math.min(1, dt * 6); this.sauce.position.y += (h - this.sauce.position.y) * k; const s = this.sauce.scale.x + (r - this.sauce.scale.x) * k; this.sauce.scale.set(s, s, 1); this.sauce.material.color.lerp(this.sauceColor, k); }
     if (this.knife) {
       const hit = this.toCut; const saws = this.saws; if (hit) { if (saws && this.knifeDown < 1) this.sway = DRAW * Math.sin(this.knifeDown * TAU * STROKES); this.knifeDown += dt / (saws ? SAW : DROP); if (this.knifeDown >= 1) { this.knifeDown = 1; this.splitFood(); this.knifeFree = 0; } } else if (!this.sawn) { this.sway *= Math.max(0, 1 - dt * 12); this.knifeDown = Math.max(0, this.knifeDown - dt / LIFT); this.knifeFree = Math.min(1, this.knifeFree + dt * 2.5); }
-      const F = this.food.userData; if (hit || this.sawn) ; else if (this.live) { this.knifeT0 = (this.knifeT0 + dt / this.sweep) % 2; this.knifeT = this.knifeT0 < 1 ? this.knifeT0 : 2 - this.knifeT0; }
+      const F = this.food.userData; if (hit || this.sawn) ; else if (this.live && this.desc.cooked && !this.quarter()) this.knifeT = cutSpot(this.desc.item, this.desc, 0, 0, true) ?? SLICED; // it waits where the next thin slice comes off
+      else if (this.live) { this.knifeT0 = (this.knifeT0 + dt / this.sweep) % 2; this.knifeT = this.knifeT0 < 1 ? this.knifeT0 : 2 - this.knifeT0; }
       if (this.live && !hit && this.knifeDown === 0) this.turnKnife(F.hand || (F.prep && !F.prep.includes('peel')) ? 0 : this.quarter());
       const q = this.knifeQ, down = saws ? this.knifeDown : ease(this.knifeDown), x = q ? -q * this.reach(this.knifeT) : this.over(this.knifeT), up = 1 - down; this.knifeTop = this.knifeTop ? this.knifeTop + (F.top - this.knifeTop) * Math.min(1, dt * 6) : F.top;
       this.knifeX = this.knifeX === null || hit ? x : this.knifeX + (x - this.knifeX) * Math.min(1, dt * (14 + 60 * this.knifeFree)); // eases over to where the slices went, then keeps up exactly
