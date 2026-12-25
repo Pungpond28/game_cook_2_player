@@ -1,5 +1,6 @@
 // Shapes of food that simple solids cannot give: noodles, leaves, wedges, slices, shreds, cut meat.
 // Noodles lie in the xy plane, thin in z. Leaves grow from 0 to 1 along +y. Slices are round about y.
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ITEMS } from './dishes.js';
@@ -176,6 +177,11 @@ export const crossMap = (id, rind, flesh, core) => once('x' + id + rind, () => {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = PHOTO.has(id) ? 8 : 4; if (PHOTO.has(id)) { const p = new Image(); p.onload = () => { x.drawImage(p, -1, -1, 2, 2); t.needsUpdate = true; }; p.src = `./models/x_${id}.webp`; } return t;
 });
 export const crossMat = (id, rind, flesh, core, rough = 0.32) => once('m' + id + rind, () => { const map = crossMap(id, rind, flesh, core); if (PHOTO.has(id)) return new THREE.MeshStandardMaterial({ map, normalMap: later(768, '#8080ff', `x_${id}_n`), roughnessMap: later(384, '#606060', `x_${id}_r`), roughness: 1, side: THREE.DoubleSide }); return new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 0.6, roughness: rough, side: THREE.DoubleSide }); });
+/** Raw meat, drawn by us: 'face' is what a cut shows (fat rim and marbling), 'skin' goes once round the outside. Nothing for other foods. */
+const RAWMEAT = { pork: '#e08d88', beef: '#a4312f', chicken: '#f0c9b6', ham: '#eea6a7' };
+export const meatMat = (id, part) => (!RAWMEAT[id] || (part === 'skin' && id === 'ham') ? null : once('meat' + id + part, () => { const map = later(512, RAWMEAT[id], `m_${id}_${part}`); map.colorSpace = THREE.SRGBColorSpace; map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = 8; return new THREE.MeshStandardMaterial({ map, color: '#e4dcda', bumpMap: map, bumpScale: 0.9, roughness: id === 'ham' ? 0.42 : 0.36, side: THREE.DoubleSide }); }));
+/** A bar or cube of meat, 2 long each way, soft at the edges. Its sides show the middle of the picture. */
+export const barGeo = () => once('meatbar', () => { const g = new RoundedBoxGeometry(2, 2, 2, 3, 0.3), U = g.attributes.uv; for (let i = 0; i < U.count; i++) U.setXY(i, 0.24 + U.getX(i) * 0.5, 0.2 + U.getY(i) * 0.5); return g; });
 // A quarter of a round fruit: skin outside, two flat cut faces.
 export const wedgeGeo = (id, skin, flesh, core, arc = Math.PI / 2) => cross('w' + id, () => {
   const S = col(skin), F = col(flesh), C = col(core), shell = tint(new THREE.SphereGeometry(1, 9, 12, 0, arc), () => S); shell.attributes.uv.array.fill(0.01);

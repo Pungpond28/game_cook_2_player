@@ -12,7 +12,7 @@ import { shrimpFlesh, SLIT, X0, LONG } from './prawn.js';
 import { real, tileOf, pieceOf, scanOf, bareOf, loadModels, partsOf, loadShapes } from './assets.js';
 import { peelBody } from './peel.js';
 import { mince } from './mince.js';
-import { noodleGeo, nestGeo, noodleMat, leafGeo as greenGeo, leafMat, vegMat, wedgeGeo, petalGeo, sliceGeo, shredGeo, cutGeo, crumbGeo, crossMat, flat, made } from './food.js';
+import { noodleGeo, nestGeo, noodleMat, leafGeo as greenGeo, leafMat, vegMat, wedgeGeo, petalGeo, sliceGeo, shredGeo, cutGeo, crumbGeo, crossMat, meatMat, barGeo, flat, made } from './food.js';
 export { mat };
 
 const TAU = Math.PI * 2, V = (x, y) => new THREE.Vector2(x, y);
@@ -153,6 +153,12 @@ const TRIM = { ham: [2, 0.58], chinese_sausage: [1.9, 0.55], sausage: [2, 0.55],
   eggplant: [1.6, 0.62], avocado: [1.5, 0.62], pumpkin: [1.6, 0.62], potato: [2, 0.5], lime: [1, 0.62], tomato: [1.1, 0.8], peas: [2.2, 0.45], peanut: [1.8, 0.55], cashew: [1.2, 0.78], strawberry: [1.2, 0.8], papaya: [1.7, [0.5, 0.72, 0.5]], mushroom: [1.2, 0.85],
   galangal: [1, 0.8], carrot: [1.6, 0.62], cucumber: [1, 0.85], egg: [2.6, 0.5], rice: [0.95, [0.76, 0.76, 0.86]], brown_rice: [0.95, [0.76, 0.76, 0.86]] };
 const TRIMS = { slab: [2, 0.54], mince: [1.9, 0.56] };
+export const blockShape = (id) => (meatMat(id, 'face') ? [barGeo(), meatMat(id, 'face')] : null);
+/** The pieces of one meat as they were cut on the board: half their size each way, thinnest first. Nothing for foods that are not cut from a block. */
+export function blocksOf(id, w) {
+  if (!meatMat(id, 'face')) return null; const d = bodyOf(id), nx = (w?.cuts?.length ?? 0) + 1, nz = (w?.cross?.length ?? 0) + 1, ham = id === 'ham', L = ham ? cutLength(id) : d.L, W = ham ? 1.1 : 1.6, H = ham ? 0.95 : 0.72;
+  const one = [L / nx, H, W / nz].map((v) => Math.min(0.34, v * 0.2)).sort((a, b) => a - b); return { size: [one[2], one[0], one[1]], n: Math.min(30, nx * nz) };
+}
 /** Cut finer, the same food makes more pieces; cut coarse, fewer. */
 export const manyOf = (cut) => Math.min(2.2, Math.max(0.75, cut ** -1.4));
 export function bitsOf(id) {
@@ -203,7 +209,7 @@ function shapeOf(id) {
   switch (shape) {
     case 'mince': return [crumbGeo(), mat(a, { roughness: 0.45, tex: 'crumb' }), 34, 0.125];
     case 'slab': return [cutGeo(id, new THREE.Color(a).lerp(new THREE.Color(b), 0.5).getStyle(), id === 'duck' ? '#8a4420' : new THREE.Color(b).lerp(new THREE.Color('#fff4e4'), 0.7).getStyle()), vegMat(0.34, 'meat'), 12, 0.3, lying()];
-    case 'sausage': return [discGeo(), mat(b), 12, [0.17, 0.08, 0.17]];
+    case 'sausage': if (id === 'ham') return [barGeo(), meatMat('ham', 'face'), 12, [0.2, 0.1, 0.13], lying(0, 1.2)]; return [discGeo(), mat(b), 12, [0.17, 0.08, 0.17]];
     case 'ball': 
       if (id === 'garlic') return [crumbGeo(), mat(b, { roughness: 0.4 }), 26, [0.085, 0.05, 0.07]];
       if (id === 'shallot') return [petalGeo(id, a, '#f6e6ee', 0.5), vegMat(0.3), 20, 0.2];
@@ -337,14 +343,14 @@ function strewn(list, seed, w) {
 function kept(old, key, e0, e1, w) { return old?.userData.key === key ? old.children.find((p) => p.userData.e0 === e0 && p.userData.e1 === e1 && p.userData.w === w) : null; }
 /** `L`: how long it is when that is not the usual length; `ends`: its two ends are cut flat too; `rind`: colour round the cut faces. */
 export function cutBunch(id, cuts, [parts, m, capped], old, { L = cutLength(id), ends, rind, cross, fine } = {}) {
-  const g = new THREE.Group(), key = g.userData.key = parts, was = snap(old), again = (i, w) => cuts.length > 1 && kept(old, key, edges[i], edges[i + 1], w), edges = [0, ...cuts, 1], [, , skinColour, inner = '#e6efc6'] = ITEMS[id], flesh = g.userData.face = crossMat(id, rind ?? skinColour, inner, new THREE.Color(inner).lerp(new THREE.Color('#fffbe0'), 0.5).getStyle());
+  const g = new THREE.Group(), key = g.userData.key = parts, was = snap(old), again = (i, w) => cuts.length > 1 && kept(old, key, edges[i], edges[i + 1], w), edges = [0, ...cuts, 1], [, , skinColour, inner = '#e6efc6'] = ITEMS[id], flesh = g.userData.face = meatMat(id, 'face') ?? crossMat(id, rind ?? skinColour, inner, new THREE.Color(inner).lerp(new THREE.Color('#fffbe0'), 0.5).getStyle());
   for (let i = 0; i < edges.length - 1; i++) {
     const piece = new THREE.Group(), x0 = i || ends ? (edges[i] - 0.5) * L : -9, x1 = i < edges.length - 2 || ends ? (edges[i + 1] - 0.5) * L : 9, w = (edges[i + 1] - edges[i]) * L, same = again(i, w); if (same) { g.add(same); continue; }
     const [body, cap] = capped && parts.length > 1 && cuts.length ? strewn(parts.map((p) => between([p], x0, x1, true)).filter(([b]) => b.attributes.position.count), id + edges[i] + edges[i + 1], w) : between(parts, x0, x1, capped);
     const mid = ((edges[i] + edges[i + 1]) / 2 - 0.5) * L; if (body) mesh(body, m, -mid, 0, 0, piece); if (cap) mesh(cap, flesh, -mid, 0, 0, piece); g.add(piece);
   }
   parts.wide ??= parts.reduce((w, p) => { p.computeBoundingBox(); return [Math.min(w[0], p.boundingBox.min.z), Math.max(w[1], p.boundingBox.max.z)]; }, [9, -9]);
-  return mince(dice(layCuts(g, L, edges, capped && parts.length === 1, was), cross, flesh, parts.wide, !capped ? 'open' : parts.length === 1 ? 'whole' : 'many'), fine, id, cross, old);
+  return mince(dice(layCuts(g, L, edges, capped && parts.length === 1, was), cross, flesh, parts.wide, !capped ? 'open' : parts.length === 1 ? (meatMat(id, 'face') ? 'meat' : 'whole') : 'many'), fine, id, cross, old);
 }
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 /** A raw prawn, from a scan by ffish.asia (see credits.js): whole, then without head, shell and vein, which stay on the board beside it. */
@@ -419,8 +425,8 @@ export function cutBody(id, cuts, old, prep, cross, fine) {
   const bunch = bunchOf(id); if (bunch) return cutBunch(id, cuts, bunch, old, { cross, fine });
   const [, shape, a, b = new THREE.Color(a).lerp(new THREE.Color('#fff'), 0.45).getStyle()] = ITEMS[id], d = bodyOf(id), g = new THREE.Group();
   const green = shape === 'leaf', tint = green ? { vertexColors: true, roughness: 0.75 } : { roughness: shape === 'slab' ? 0.62 : 0.5, tex: shape === 'slab' ? 'meat' : 'skin' };
-  const photo = !green && surface(id, 'skin', { roughness: shape === 'slab' ? 0.5 : 0.42, ...(id === 'shallot' && { color: new THREE.Color().setRGB(0.42, 1.5, 1.7) }) });
-  const skin = photo || mat(a, { ...tint, side: THREE.DoubleSide }), inside = green || d.box ? mat(b, { ...tint, roughness: 0.65, side: THREE.DoubleSide }) : shape === 'slab' ? photo || mat(b, { ...tint, side: THREE.DoubleSide }) : crossMat(id, a, b, new THREE.Color(b).lerp(new THREE.Color('#fffbe0'), 0.5).getStyle()), edges = [0, ...cuts, 1], sy = d.y ?? 1, up = (d.box ? 0.95 * Math.SQRT1_2 : d.many ? 0.13 : Math.max(...[...Array(20)].map((_, i) => d.r(i / 19)))) * sy, seg = d.box ? 4 : green ? 110 : 30;
+  const own = meatMat(id, 'skin'), photo = own || !green && surface(id, 'skin', { roughness: shape === 'slab' ? 0.5 : 0.42, ...(id === 'shallot' && { color: new THREE.Color().setRGB(0.42, 1.5, 1.7) }) });
+  const skin = photo || mat(a, { ...tint, side: THREE.DoubleSide }), inside = green || d.box ? mat(b, { ...tint, roughness: 0.65, side: THREE.DoubleSide }) : own ? meatMat(id, 'face') : shape === 'slab' ? photo || mat(b, { ...tint, side: THREE.DoubleSide }) : crossMat(id, a, b, new THREE.Color(b).lerp(new THREE.Color('#fffbe0'), 0.5).getStyle()), edges = [0, ...cuts, 1], sy = d.y ?? 1, up = (d.box ? 0.95 * Math.SQRT1_2 : d.many ? 0.13 : Math.max(...[...Array(20)].map((_, i) => d.r(i / 19)))) * sy, seg = d.box ? 4 : green ? 110 : 30;
   // A bunch of leaves: deep folds that open towards the tip, pale stems at the root. Cut faces use the same folds, so slices fit together.
   const key = g.userData.key = id + !!photo, was = snap(old), ruffle = (ge, at) => { if (!green) return ge; const P = ge.attributes.position, C = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { const [t, ph] = at(P.getX(i), P.getY(i), P.getZ(i)), open = Math.max(0, Math.min(1, (t - 0.22) / 0.4)), f = Math.sin(ph * 11 + Math.sin(t * 13) * 1.6) * 0.6 + Math.sin(ph * 23 + t * 31) * 0.4, k = 1 + f * (0.1 + 0.24 * open); P.setXYZ(i, P.getX(i) * k, P.getY(i), P.getZ(i) * k); if (ge.type === 'CircleGeometry') { P.setY(i, P.getY(i) * k); P.setZ(i, 0); } const v = 0.62 + 0.38 * f * 0.9, s = 1 - open; C.set([v * (1 + s * 1.5), v * (1 + s * 0.75), v * (1 + s * 1.2)], i * 3); } ge.setAttribute('color', new THREE.BufferAttribute(C, 3)); ge.computeVertexNormals(); return ge; };
   for (let i = 0; i < edges.length - 1; i++) {
@@ -429,17 +435,17 @@ export function cutBody(id, cuts, old, prep, cross, fine) {
     const pts = [...Array(n + 1)].map((_, k) => { const t = t0 + ((t1 - t0) * k) / n; return V(Math.max(0.001, d.r(t)), (t - 0.5) * d.L); });
     for (let j = 0; j < (d.many ?? 1); j++) {
       const p = new THREE.Group(); p.rotation.set(d.box ? 0 : 0, 0, -Math.PI / 2);
-      const side = ruffle(new THREE.LatheGeometry(pts, seg), (x, y, z) => [y / d.L + 0.5, Math.atan2(x, z)]); if (d.box) side.computeVertexNormals(); else { const U = side.attributes.uv, P = side.attributes.position; for (let q = 0; q < U.count; q++) U.setXY(q, U.getX(q) * 2, (P.getY(q) / d.L + 0.5) * 2); }
+      const side = ruffle(new THREE.LatheGeometry(pts, seg), (x, y, z) => [y / d.L + 0.5, Math.atan2(x, z)]); if (d.box) side.computeVertexNormals(); else { const U = side.attributes.uv, P = side.attributes.position; for (let q = 0; q < U.count; q++) U.setXY(q, U.getX(q) * (own ? 1 : 2), (P.getY(q) / d.L + 0.5) * 2); }
       const rot = d.box ? Math.PI / 4 : 0;
       mesh(side, skin, 0, 0, 0, p).rotation.y = rot;
-      for (const [t, up] of [[t0, -1], [t1, 1]]) if (d.r(t) > 0.02) { const c = mesh(ruffle(new THREE.CircleGeometry(d.r(t), seg), (x, y) => [t, Math.atan2(x, -up * y)]), inside, 0, (t - 0.5) * d.L + up * 0.002, 0, p); c.rotation.set(-Math.PI / 2 * up, 0, 0); if (d.box) c.rotateZ(Math.PI / 4); }
+      for (const [t, up] of [[t0, -1], [t1, 1]]) if (d.r(t) > 0.02) { const c = mesh(ruffle(new THREE.CircleGeometry(d.r(t), seg), (x, y) => [t, Math.atan2(x, -up * y)]), inside, 0, (t - 0.5) * d.L + up * 0.002, 0, p); c.rotation.set(-Math.PI / 2 * up, 0, 0); if (own && up < 0) { const U = c.geometry.attributes.uv; for (let q = 0; q < U.count; q++) U.setY(q, 1 - U.getY(q)); } /* the fat lies on the same side of both faces */ if (d.box) c.rotateZ(Math.PI / 4); }
       if (d.many) p.position.set((j % 2) * 0.06, j > 2 ? 0.24 : 0, j > 2 ? (j - 3.5) * 0.27 : (j - 1) * 0.27);
       body.add(p);
     }
     body.position.set((0.5 - (t0 + t1) / 2) * d.L, up, 0); body.scale.y = sy; piece.add(body); g.add(piece);
   }
   const wide = d.box ? 0.95 * Math.SQRT1_2 : d.many ? 0.4 : Math.max(...[...Array(20)].map((_, i) => d.r(i / 19)));
-  return mince(dice(layCuts(g, d.L, edges, !d.many && !green, was), cross, inside, [-wide, wide], green ? 'open' : d.many ? 'many' : d.box || shape === 'slab' ? 'flat' : 'whole'), fine, id, cross, old);
+  return mince(dice(layCuts(g, d.L, edges, !d.many && !green, was), cross, inside, [-wide, wide], green ? 'open' : d.many ? 'many' : own ? 'meat' : d.box || shape === 'slab' ? 'flat' : 'whole'), fine, id, cross, old);
 }
 
 // ---- Tools and tableware ----

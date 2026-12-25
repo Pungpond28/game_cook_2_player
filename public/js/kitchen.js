@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { onArrival, loadWood, WOODS } from './assets.js';
-import { lengthOf, mat, mesh, makeItem, bitsOf, manyOf, poolOf, cutBody, dishOf, makeBottle, spoutOf, makeKnife, knifeSteel, makeBoard, makeVessel, makeStove, makePlate, makeSetting, LIE, doneTint, charTone, ripple, spin as yaw } from './models.js';
+import { lengthOf, mat, mesh, makeItem, bitsOf, blocksOf, blockShape, manyOf, poolOf, cutBody, dishOf, makeBottle, spoutOf, makeKnife, knifeSteel, makeBoard, makeVessel, makeStove, makePlate, makeSetting, LIE, doneTint, charTone, ripple, spin as yaw } from './models.js';
 import { groundOf, cleared, levelled, drop, lightAt, heightAt, topAt, raise } from './settle.js';
 import { flow, lights } from './flow.js';
 import { fine, sprinkle, gather, carry, paint } from './grains.js';
@@ -393,19 +393,19 @@ export class Kitchen {
   pile() {
     if (this.heap) { this.heap.removeFromParent(); this.heap.material.dispose(); this.heap.dispose(); this.heap = null; }
     const id = this.desc.item, past = this.desc.past ?? []; if (!past.length) return;
-    const [geo, m, n0, s, lie = LIE(id)] = bitsOf(id), near = { shrimp: 1.35, garlic: 2.6 }[id] ?? 1.75, S = (Array.isArray(s) ? s : [s, s, s]).map((v) => v * near), /* seen closer than in the pan */ sizes = past.flatMap((w) => { const k = id === 'shrimp' ? 1 : chopScale(chops(w)); return Array(id === 'shrimp' ? 1 : Math.max(2, Math.round(Math.min(n0, 30) * manyOf(k) * 0.8))).fill(k); });
-    const im = this.heap = new THREE.InstancedMesh(geo, living(m, id, false, this.soy), sizes.length), N = 24, R = BOWL.r * 0.86, cell = 2 * R / N, H = new Float32Array(N * N), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), c = new THREE.Color(), rad0 = girth(geo, S), wide0 = reachOf(geo, S);
+    const block = blockShape(id), [, , n0, s, lie0 = LIE(id)] = bitsOf(id), [geo, m] = block ?? bitsOf(id), lie = block ? { rx: 0, j: 0.24 } : lie0, near = { shrimp: 1.35, garlic: 2.6 }[id] ?? 1.75, S = (Array.isArray(s) ? s : [s, s, s]).map((v) => v * near), /* seen closer than in the pan */ sizes = past.flatMap((w) => { const b = blocksOf(id, w); if (b) return Array(b.n).fill(b.size); const k = id === 'shrimp' ? 1 : chopScale(chops(w)); return Array(id === 'shrimp' ? 1 : Math.max(2, Math.round(Math.min(n0, 30) * manyOf(k) * 0.8))).fill(k); });
+    const im = this.heap = new THREE.InstancedMesh(geo, living(m, id, false, this.soy), sizes.length), N = 24, R = BOWL.r * 0.86, cell = 2 * R / N, H = new Float32Array(N * N), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), c = new THREE.Color();
     let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (let j = 0; j < N * N; j++) { const r = Math.hypot((j % N + 0.5) * cell - R, (Math.floor(j / N) + 0.5) * cell - R) / BOWL.r; H[j] = r < 0.6 ? 0.1 : 0.1 + (BOWL.h * 0.62 - 0.1) * Math.min(1.6, (r - 0.6) / 0.26); }
     const under = (x, z, w, set) => { let h = 0; for (let j = Math.max(0, Math.floor((z - w + R) / cell)); j <= Math.min(N - 1, Math.floor((z + w + R) / cell)); j++) for (let i = Math.max(0, Math.floor((x - w + R) / cell)); i <= Math.min(N - 1, Math.floor((x + w + R) / cell)); i++) { const o = j * N + i; if (set) H[o] = Math.max(H[o], set); else h = Math.max(h, H[o]); } return h; };
-    sizes.forEach((k, n) => {
-      const rad = rad0 * k, w = Math.min(0.45, wide0 * k * 0.6); let best = 9, bx = 0, bz = 0;
+    let put = 0; sizes.forEach((k, n) => {
+      const B = Array.isArray(k) ? k.map((v) => v * (0.9 + 0.2 * rnd())) : S.map((v) => v * k), rad = block ? B[1] + 0.1 * B[0] : girth(geo, B), w = block ? Math.min(0.6, Math.hypot(B[0], B[2])) : Math.min(0.45, reachOf(geo, B) * 0.6); /* a block's corners must stay inside the bowl */ let best = 9, bx = 0, bz = 0;
       for (let t = 0; t < 9; t++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * Math.max(0.05, R - w - 0.1), x = Math.cos(a) * r, z = Math.sin(a) * r, h = under(x, z, w * 0.7) + r * 0.12; if (h < best) { best = h; bx = x; bz = z; } }
-      best = Math.min(under(bx, bz, w * 0.7), 0.95); under(bx, bz, w * 0.7, best + rad * 1.5);
+      best = under(bx, bz, w * 0.7); if (block && best > 0.8) return; /* the bowl is full */ best = Math.min(best, 0.95); under(bx, bz, w * (block ? 0.5 : 0.7), best + (block ? B[1] * 1.35 : rad * 1.5)); n = put++;
       q.setFromEuler(e.set(lie.rx + (rnd() - 0.5) * lie.j, 0, (rnd() - 0.5) * lie.j)).premultiply(new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, rnd() * 6.283));
-      im.setMatrixAt(n, new THREE.Matrix4().compose(p.set(bx, best + rad, bz), q, new THREE.Vector3(...S).multiplyScalar(k))); im.setColorAt(n, c.setRGB(0.92 + rnd() * 0.14, 0, 0));
+      im.setMatrixAt(n, new THREE.Matrix4().compose(p.set(bx, best + rad, bz), q, new THREE.Vector3(...B))); im.setColorAt(n, c.setRGB(0.92 + rnd() * 0.14, 0, 0));
     });
-    im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.position.copy(this.bowls[0].position); this.hero.add(im);
+    im.count = put; im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.position.copy(this.bowls[0].position); this.hero.add(im);
   }
   /** This one is ready: it goes into the bowl for the pan, and the next one comes onto the board. */
   nextOne(w) {
