@@ -190,7 +190,7 @@ export class Kitchen {
       this.sauce.material.color.copy(this.sauceColor);
       this.pourGear();
     }
-    if (k === 'plate' || k === 'dish') { this.plate = makePlate(desc.look, desc.foods, desc.garnish, desc.extra); this.hero.add(this.plate); this.contact(this.plate.children[0]); { const top = new THREE.Box3().setFromObject(this.plate).max.y; const w = desc.look[0] === 'soup' ? 1.85 : PLATE_R + 0.04; this.box = [w, Math.min(1.7, Math.max(0.7, top)), w]; } if (k === 'dish') this.hero.add(makeSetting(desc.sticks, desc.leaf, desc.look[0] === 'steak')); this.spinning = k === 'dish' && !desc.still; if (desc.steam) this.steamAt = [0, 0.45, 0.1]; }
+    if (k === 'plate' || k === 'dish') { this.plate = makePlate(desc.look, desc.foods, desc.garnish, desc.extra); this.hero.add(this.plate); this.plateShadow = this.contact(this.plate.children[0]); { const top = new THREE.Box3().setFromObject(this.plate).max.y; const w = desc.look[0] === 'soup' ? 1.85 : PLATE_R + 0.04; this.box = [w, Math.min(1.7, Math.max(0.7, top)), w]; } if (k === 'dish') this.hero.add(makeSetting(desc.sticks, desc.leaf, desc.look[0] === 'steak')); this.spinning = k === 'dish' && !desc.still; if (desc.steam) this.steamAt = [0, 0.45, 0.1]; }
     this.resetView(true);
 
     for (const d of desc.spots ?? []) this.addSpot(d);
@@ -241,7 +241,8 @@ export class Kitchen {
   }
   /** Soft dark patch on the table under a thing. */
   contact(obj, parent = this.hero) {
-    const b = new THREE.Box3().setFromObject(obj), w = b.max.x - b.min.x, d = b.max.z - b.min.z, m = new THREE.Mesh(this.touchGeo ??= new THREE.PlaneGeometry(1, 1), this.touch);
+    const b = new THREE.Box3().setFromObject(obj); if (b.isEmpty()) return null;
+    const w = b.max.x - b.min.x, d = b.max.z - b.min.z, m = new THREE.Mesh(this.touchGeo ??= new THREE.PlaneGeometry(1, 1), this.touch);
     m.rotation.x = -Math.PI / 2; m.position.set((b.max.x + b.min.x) / 2, 0.01, (b.max.z + b.min.z) / 2); m.scale.set(w * 1.3, d * 1.3, 1); m.renderOrder = -0.5; parent.add(m); return m;
   }
   pop() { const s = this.stage; this.tween(0.32, (t) => s.scale.setScalar(0.94 + 0.06 * (1 - (1 - t) ** 3))); }
@@ -892,7 +893,7 @@ export class Kitchen {
   }
 
   /** Puts the dish together again, now that all its models are here. */
-  replated() { const d = this.desc, old = this.plate; if (!old || !d?.look || !old.parent) return; this.plate = makePlate(d.look, d.foods, d.garnish, d.extra); this.plate.rotation.copy(old.rotation); old.parent.add(this.plate); old.removeFromParent(); }
+  replated() { const d = this.desc, old = this.plate; if (!old || !d?.look || !old.parent) return; const p = old.parent; this.plate = makePlate(d.look, d.foods, d.garnish, d.extra); this.plate.rotation.copy(old.rotation); p.add(this.plate); old.removeFromParent(); this.plateShadow?.removeFromParent(); this.plateShadow = this.contact(this.plate.children[0], p); }
 
   // ---- Pictures for menus and cards ----
   thumb(key, make, size = 192) {
