@@ -12,7 +12,7 @@ function measure(piece) {
 }
 function setPose(piece, x, a) { const k = (a / Math.PI + 0.5) * STEPS, i = Math.min(STEPS - 1, Math.max(0, Math.floor(k))), low = piece.userData.low; piece.position.set(x, -mix(low[i], low[i + 1], k - i), 0); piece.rotation.z = a; }
 
-/** Food that is taken apart step by step (a shrimp). `parts`: name, its object, the step that takes it off, where it lies then ([x, 0, z, turn x, y, z]).
+/** Food that is taken apart step by step (a shrimp). `parts`: name, its object, the step that takes it off, where it lies then ([x, 0, z, turn x, y, z]), how high it hops, and from when to when in the step it moves.
  * Only `prep`, the steps done, says how it looks; from `old`, the food before the last step, the newly taken parts move to their place. */
 export function layParts(g, parts, prep, old, knifeAt, top) {
   const was = old?.userData.prep, ease = (t) => t * t * (3 - 2 * t);
@@ -21,8 +21,8 @@ export function layParts(g, parts, prep, old, knifeAt, top) {
     o.traverse((c) => { if (!c.isMesh) return; const P = c.geometry.attributes.position; for (let i = 0; i < P.count; i++) low = Math.min(low, v.fromBufferAttribute(P, i).applyMatrix4(c.matrixWorld).y); });
     to[1] = -low / o.parent.getWorldScale(v).y;
   }
-  Object.assign(g.userData, { prep: [...prep], slow: 0.5, top, place: () => knifeAt, settle: (t) => { for (const [o, step, to, hop = 0.5] of parts) {
-    const k = !prep.includes(step) ? 0 : was && !was.includes(step) ? ease(t) : 1; o.position.set(to[0] * k, to[1] * k + hop * 4 * k * (1 - k), to[2] * k); o.rotation.set(to[3] * k, to[4] * k, to[5] * k); } } });
+  Object.assign(g.userData, { prep: [...prep], slow: 0.5, top, place: () => knifeAt, settle: (t) => { for (const [o, step, to, hop = 0.5, [a, b] = [0, 1]] of parts) {
+    const k = !prep.includes(step) ? 0 : was && !was.includes(step) ? ease(Math.min(1, Math.max(0, (t - a) / (b - a)))) : 1; o.position.set(to[0] * k, to[1] * k + hop * 4 * k * (1 - k), to[2] * k); o.rotation.set(to[3] * k, to[4] * k, to[5] * k); } } });
   g.userData.settle(1); return g;
 }
 

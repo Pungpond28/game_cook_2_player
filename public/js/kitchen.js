@@ -350,6 +350,10 @@ export class Kitchen {
   }
   /** Where along the cutting line the knife is, over the food as it lies now. */
   over(t) { const f = this.food; return f.position.x + f.scale.x * f.userData.place(t); }
+  /** The tip of the knife runs along the back of a shrimp, the handle towards the cook. */
+  slit([x, y, z, off]) {
+    const f = this.food, k = this.knife; k.visible = true; k.rotation.set(-0.42 - 0.2 * off, 1.15, 0); k.position.set(0, -0.1, 1.2).multiplyScalar(k.scale.x).applyEuler(k.rotation); k.position.x += f.position.x + f.scale.x * x + 0.5 * off; k.position.y += f.scale.x * y + 0.9 * off; k.position.z += f.position.z + f.scale.x * z + 0.35 * off;
+  }
   /** The blade is through: the slice comes away from where it was cut and falls over. */
   splitFood() {
     if (!this.toCut) return; this.toCut = false; const d = this.desc; this.setCuts(d.item, d.cuts, this.food, d.prep); const f = this.food, x = this.over(this.knifeT);
@@ -645,6 +649,7 @@ export class Kitchen {
       this.knifeX = this.knifeX === null || hit ? x : this.knifeX + (x - this.knifeX) * Math.min(1, dt * (14 + 60 * this.knifeFree)); // eases over to where the slices went, then keeps up exactly
       this.knife.visible = this.knifeDown > 0 || hit || !F.prep?.includes('head'); // a shrimp is peeled by hand
       this.knife.position.set(this.knifeX, up * (this.knifeTop + 0.2), 0.2 + 0.35 * up); this.knife.rotation.set(-0.12 * up, 0, -0.3 * up); // held a little open, so the whole blade shows; upright when it cuts
+      if (F.blade) this.slit(F.blade);
     }
     if (this.flowing) this.moving(Math.min(dt, 0.1)); else { if (this.queue) this.tidy(); if (this.blending < 1) { this.blending = 1; for (const b of this.bits) if (!b.pool) for (const p of b.list) if (p.blend < 1) { p.blend = Math.min(1, p.blend + dt / 0.2); if (p.blend < 1) this.blending = 0; b.dirty = true; } } }
     if (!this.flowing && this.bits.some((b) => b.tumble && b.t >= 1)) this.wake();

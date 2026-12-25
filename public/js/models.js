@@ -7,6 +7,7 @@ import { ITEMS } from './dishes.js';
 import { mat } from './textures.js';
 import { omeletGeo, omeletMat } from './omelet.js';
 import { layCuts, snap, layParts } from './cutting.js';
+import { shrimpFlesh, SLIT, X0, LONG } from './prawn.js';
 import { real, tileOf, pieceOf, bareOf, loadModels, partsOf, loadShapes } from './assets.js';
 import { noodleGeo, nestGeo, noodleMat, leafGeo as greenGeo, leafMat, vegMat, wedgeGeo, petalGeo, sliceGeo, shredGeo, cutGeo, crumbGeo, crossMat, flat, made } from './food.js';
 export { mat };
@@ -345,12 +346,42 @@ const prawnSkin = () => geo('prawnSkin', () => {
 export const loadPrawn = () => { prawnSkin(); return loadShapes(['prawn']); };
 function shrimpBody(prep = [], old) {
   const p = partsOf('prawn'); if (!p) return builtShrimp(prep, old);
-  const g = new THREE.Group(), skin = prawnSkin(), meat = mat('#efc0a4', { roughness: 0.3, side: THREE.DoubleSide }); // each part turns about its own middle
+  const g = new THREE.Group(), skin = prawnSkin(), meat = mat('#efc0a4', { roughness: 0.3, side: THREE.DoubleSide }), was = old?.userData.prep; // each part turns about its own middle
   const part = (...ms) => { const b = new THREE.Box3(); for (const [q] of ms) { q.computeBoundingBox(); b.union(q.boundingBox); } const c = b.getCenter(V3(0, 0, 0)), h = new THREE.Group(), o = new THREE.Group(); h.position.copy(c); h.add(o); g.add(h); for (const [q, m] of ms) mesh(q, m, -c.x, -c.y, -c.z, o); return o; };
-  mesh(p.flesh, skin.userData.meat, 0, 0, 0, g); mesh(p.tail, skin, 0, 0, 0, g);
-  const head = part([p.head, skin], [p.headcap, meat]), shell = part([p.shell, skin]), vein = part([p.vein, mat('#1f1310', { roughness: 0.3 })]);
-  return layParts(g, [[head, 'head', [-0.32, 0, 0.18, 0, 0.42, 0]], [shell, 'peel', [0.05, 0, -0.98, -0.5, -0.16, 0]], [vein, 'vein', [0.1, 0, 0.72, 1.2, 0.12, 0]]], prep, old, -0.38, 0.95);
+  const head = part([p.head, skin], [p.headcap, meat]), rings = [p.shell1, p.shell2, p.shell3, p.legs].map((q) => part([q, skin])), body = fleshBody(p.tail, skin); g.add(body.core, body.vein); head.name = 'head'; rings.forEach((o, i) => (o.name = i < 3 ? 'shell' + (i + 1) : 'legs'));
+  layParts(g, [[head, 'head', [-0.32, 0, 0.18, 0, 0.42, 0]], [rings[3], 'peel', [-0.95, 0, 0.95, 0.5, 0.35, 0], 0.35, [0, 0.62]], ...[[-0.3, -0.98, -0.75, 0.3], [0.02, -1.02, -0.9, -0.25], [0.12, -0.95, -0.7, -0.5]].map(([x, z, a, b], i) => [rings[i], 'peel', [x, 0, z, a, b, 0], 0.45, [0.08 + i * 0.12, 0.66 + i * 0.12]])], prep, old, -0.38, 0.95);
+  const lay = g.userData.settle, now = (step) => prep.includes(step) && was && !was.includes(step), F = body.knife;
+  g.userData.slow = now('vein') ? 1.75 : now('peel') ? 0.95 : 0.5;
+  g.userData.settle = (t) => { lay(t); body.pose(prep.includes('peel') ? now('peel') ? Math.min(1, t * 1.15) : 1 : 0, prep.includes('vein') ? now('vein') ? t : 1 : 0); g.userData.blade = now('vein') ? F(t) : null; };
+  g.userData.settle(1); return g;
 }
+const step01 = (a, b, t) => { t = Math.min(1, Math.max(0, (t - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** The flesh under the shell with the tail on it, and the vein. pose(roll, cut): roll 0 = on its side as in the shell, 1 = on its belly, back up; cut 0-1 = the whole step that opens the back and takes the vein out. */
+const fleshShape = () => geo('fleshShape', () => { const s = shrimpFlesh({ gap: 0.56, deep: 0.8 }), shut = s.pose(0), open = s.pose(1); return Object.assign(s, { shut, open }); });
+const fleshSkin = () => geo('fleshSkin', () => { const m = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.18, side: THREE.DoubleSide, normalScale: new THREE.Vector2(0.7, 0.7) }), load = (f, set) => new THREE.TextureLoader().load(`./models/${f}.webp`, (t) => { t.flipY = false; t.anisotropy = 8; set(t); m.needsUpdate = true; }); load('shrimp_raw', (t) => { t.colorSpace = THREE.SRGBColorSpace; m.map = t; }); load('shrimp_n', (t) => (m.normalMap = t)); return m; });
+const AXIS = [0.05, -0.54], JOINT = [1.32, -0.01, -0.45], THREAD = 44, CUT = [0.13, 0.6];
+function fleshBody(tailShape, skin) {
+  const s = fleshShape(), q = new THREE.BufferGeometry(), P = new THREE.BufferAttribute(s.shut.P.slice(), 3), N = new THREE.BufferAttribute(s.shut.N.slice(), 3); q.setAttribute('position', P); q.setAttribute('normal', N); q.setAttribute('uv', new THREE.BufferAttribute(s.uv, 2)); q.setIndex(s.idx);
+  const core = new THREE.Group(), hinge = new THREE.Group(), turned = new THREE.Group(); core.name = 'flesh'; hinge.name = 'tail'; core.add(hinge); hinge.position.set(...JOINT); mesh(q, fleshSkin(), 0, 0, 0, core); hinge.add(turned); turned.rotation.x = -Math.PI / 2; // the scan lies on its side
+  mesh(tailShape, skin, -JOINT[0], JOINT[2], -JOINT[1], turned);
+  // On its belly: how high the flesh is, and how far the tail has to be lifted to lie flat on the board with it.
+  let foot = 9; for (let i = 1; i < s.shut.P.length; i += 3) foot = Math.min(foot, s.shut.P[i]); const T = tailShape.attributes.position; let lift = 0;
+  for (; lift < 0.9; lift += 0.01) { let low = 9; for (let i = 0; i < T.count; i += 2) low = Math.min(low, JOINT[1] + (T.getX(i) - JOINT[0]) * Math.sin(lift) + (T.getZ(i) - JOINT[1]) * Math.cos(lift)); if (low >= foot) break; }
+  const thread = new THREE.TubeGeometry(new THREE.LineCurve3(V3(0, 0, 0), V3(1, 0, 0)), THREAD, 0.02, 6, false); const vein = mesh(thread, mat('#2a1712', { roughness: 0.35 }), 0, 0, 0, null); vein.name = 'vein'; const line = Array.from({ length: THREAD + 1 }, () => V3(0, 0, 0)), a = V3(0, 0, 0), b = V3(0, 0, 0), c = V3(0, 0, 0);
+  const u0 = SLIT[0] + 0.03, along = (i) => u0 + i / THREAD * (SLIT[1] - 0.05 - u0), back = line.map((_, i) => s.skin(along(i), 0)), deep = line.map((_, i) => s.floor(along(i), 1));
+  let last = -1;
+  const pose = (roll, cut) => {
+    const r = roll * roll * (3 - 2 * roll), th = Math.PI / 2 * (1 - r), co = Math.cos(th), si = Math.sin(th); core.rotation.x = th; core.position.set(0, mix2(0.54, AXIS[0] - foot, r) + 0.3 * r * (1 - r) - (AXIS[0] * co - AXIS[1] * si), mix2(0.05, 0.02, r) - (AXIS[0] * si + AXIS[1] * co)); hinge.rotation.z = lift * r; core.updateMatrix();
+    const edge = mix2(-0.1, 1.15, Math.min(1, Math.max(0, (cut - CUT[0]) / (CUT[1] - CUT[0])))), o = (u) => step01(0, 0.16, edge - u) * (0.55 + 0.45 * step01(0.55, 0.8, cut)); // the two sides part behind the blade, and a little more as the vein comes out
+    if (cut !== last) { last = cut; const mixRow = (i, n, from) => { const k = o(i), e = (from + n) * 3; for (let v = from * 3; v < e; v++) { P.array[v] = s.shut.P[v] + (s.open.P[v] - s.shut.P[v]) * k; N.array[v] = s.shut.N[v] + (s.open.N[v] - s.shut.N[v]) * k; } }; for (let i = 0; i < s.nu; i++) mixRow(i / (s.nu - 1), s.row, i * s.row); P.needsUpdate = N.needsUpdate = true; }
+    for (let i = 0; i <= THREAD; i++) { const u = along(i), k = o(u), w = i / THREAD, off = step01(0.62 + 0.16 * w, 0.84 + 0.16 * w, cut); a.set(X0 + u * LONG, mix2(back[i][0] + 0.001, deep[i][0] + 0.02, k), mix2(back[i][1], deep[i][1], k)).applyMatrix4(core.matrix); b.set(0.3 + 1.36 * w, 0.02, 0.66 + 0.055 * Math.sin(w * 9) + 0.03 * Math.sin(w * 21 + 1)); line[i].lerpVectors(a, b, off); line[i].y += 1.5 * off * (1 - off); }
+    const Q = thread.attributes.position, R = thread.attributes.normal; for (let i = 0; i <= THREAD; i++) { a.subVectors(line[Math.min(THREAD, i + 1)], line[Math.max(0, i - 1)]).normalize(); b.set(0, 1, 0).addScaledVector(a, -a.y).normalize(); c.crossVectors(a, b); const thick = 0.02 * (0.35 + 0.65 * Math.min(1, 9 * Math.min(i, THREAD - i) / THREAD)) * (1 + 0.18 * Math.sin(i * 1.7)); for (let k = 0; k <= 6; k++) { const f = k / 6 * Math.PI * 2, x = Math.cos(f), y = Math.sin(f), n = i * 7 + k; R.setXYZ(n, b.x * x + c.x * y, b.y * x + c.y * y, b.z * x + c.z * y); Q.setXYZ(n, line[i].x + R.getX(n) * thick, line[i].y + R.getY(n) * thick, line[i].z + R.getZ(n) * thick); } } Q.needsUpdate = R.needsUpdate = true; thread.computeBoundingSphere();
+  };
+  /** Where the tip of the knife is in the vein step: [x, y, z, how far away it is held], or nothing once it is gone. */
+  const knife = (t) => { if (t >= 0.74) return null; const u = mix2(SLIT[0] + 0.02, SLIT[1] - 0.04, Math.min(1, Math.max(0, (t - CUT[0]) / (CUT[1] - CUT[0])))), [y, z] = s.skin(u, 0), d = 0.1 * step01(0, 0.12, u) * (1 - 0.6 * step01(0.7, 0.8, u)); a.set(X0 + u * LONG, y - d, z).applyMatrix4(core.matrix); return [a.x, a.y, a.z, t < CUT[0] ? 1 - step01(0, CUT[0], t) : step01(CUT[1], 0.74, t)]; };
+  pose(0, 0); return { core, vein, pose, knife };
+}
+const mix2 = (a, b, t) => a + (b - a) * t;
 /** The same built by hand, until the scan is here. */
 function builtShrimp(prep = [], old) {
   const g = new THREE.Group(), all = new THREE.Group(), part = (x, y, z) => { const o = new THREE.Group(), i = new THREE.Group(); o.add(i); i.position.set(-x, -y, -z); const h = new THREE.Group(); h.position.set(x, y, z); h.add(o); all.add(h); return [o, i]; };

@@ -241,8 +241,9 @@ export const sfx = {
   },
   vein: () => {
     const j = jit(0.1);
-    tone(460 * j, 0, 0.09, { type: 'sine', vol: 0.15, to: 980 * j, attack: 0.006 });
-    tex(0.01, 0.07, 0.14, 2400 * j, 'bandpass', { q: 3, attack: 0.005 });
+    tex(0.22, 0.8, 0.2, 1500 * j, 'bandpass', { q: 1.4, to: 3100 * j, attack: 0.12 }); // the knife along the back, then the vein comes out
+    tone(460 * j, 1.22, 0.09, { type: 'sine', vol: 0.15, to: 980 * j, attack: 0.006 });
+    tex(1.23, 0.07, 0.14, 2400 * j, 'bandpass', { q: 3, attack: 0.005 });
   },
   done: () => [523, 659, 784].forEach((f, i) => chime(f, i * 0.075, 0.2, 0.15)),
   tick: () => chime(980, 0, 0.04, 0.06),
