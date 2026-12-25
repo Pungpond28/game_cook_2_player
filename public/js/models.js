@@ -1,7 +1,7 @@
 // Everything on the counter: scanned models where there are some (assets.js), otherwise built from simple geometry.
 import { groundOf, levelled, ledge, drop, lightAt, restOn } from './settle.js';
 import * as THREE from 'three';
-import { chinaPlate, leafSquare } from './china.js';
+import { chinaPlate, leafSquare, plateAt } from './china.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { ITEMS } from './dishes.js';
 import { mat } from './textures.js';
@@ -587,10 +587,19 @@ const rough = (e, from) => { const p = e.attributes.position; for (let i = 0; i 
 const puddle = (g, color, r, x = 0, z = 0) => { const l = scaled(mesh(geo('puddle', () => { const e = topUV(lathe([[0, 0], [1, 0], [0.95, 0.03], [0.8, 0.045], [0, 0.05]], 72)), p = e.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + 0.035 * Math.sin(a * 3 + 1) + 0.03 * Math.sin(a * 5) + 0.025 * Math.sin(a * 11 + 2); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } e.computeVertexNormals(); return e; }), mat(color, { roughness: 0.14 }), x, 0.075, z, g), r, 1, r); l.castShadow = false; return l; };
 // A small white bowl of sauce that stands on the plate.
 const cup = (g, color, x, z, r = 0.36) => { const c = new THREE.Group(), d = dishOf(1.75, 0.95); d.scale.setScalar(r / 1.75); c.add(d); const l = mesh(new THREE.CircleGeometry(r * 0.9, 40), mat(color, { roughness: 0.18 }), 0, 0.72 * r / 1.75, 0, c); l.rotation.x = -Math.PI / 2; c.position.set(x, 0.1, z); g.add(c); return c; };
-// Slices laid in a row along the rim, each one leaning on the one before it.
-function row(g, id, a0, n, r = 1.36, size = 1) {
+// Slices laid in a row beside the food, each one leaning on the one before it. Every slice lies on the real plate: where the plate
+// begins to rise it tips up with it, and it is let down (the far one first, so that the cut faces look at the cook) until its first point touches the china or the slice below.
+function row(g, id, a0, n, r = 1.17, size = 1) {
   const [ge, m, , s] = bitsOf(id); ge.computeBoundingBox(); const q = ge.boundingBox.getSize(new THREE.Vector3()), S = (Array.isArray(s) ? s : [s, s, s]).map((k) => k * size), w = Math.max(q.x * S[0], q.z * S[2]), th = q.y * S[1], da = w * 0.52 / r;
-  for (let i = 0; i < n; i++) { const a = a0 + i * da, p = new THREE.Group(); scaled(mesh(ge, m, 0, 0, 0, p), ...S).rotation.set(0, i * 2.2, i % 2 * Math.PI); p.rotation.order = 'YXZ'; p.rotation.set(0, -a, 0); p.children[0].rotation.x = i ? -Math.min(0.5, th / (w * 0.4)) - 0.08 : 0; p.position.set(Math.cos(a) * r, 0.13 + th / 2 + (i ? w * 0.09 : 0), Math.sin(a) * r); p.name = 'side'; g.add(p); }
+  const lean = Math.min(0.5, th / (w * 0.4)) + 0.08, tip = Math.atan2(plateAt(r + w / 2) - plateAt(r - w / 2), w), v = new THREE.Vector3(), up = new THREE.Vector3(), ring = []; let last = null;
+  for (const f of [0.35, 0.7, 1]) for (let k = 0; k < 40; k++) ring.push([Math.cos(k / 40 * TAU) * f * w / 2, Math.sin(k / 40 * TAU) * f * w / 2]);
+  for (let i = 0; i < n; i++) {
+    const a = a0 + (n - 1 - i) * da, p = new THREE.Group(), one = scaled(mesh(ge, m, 0, 0, 0, p), ...S); one.rotation.set(0, i * 2.2, i % 2 * Math.PI); p.rotation.order = 'YZX'; p.rotation.set(i ? -lean : 0, -a, tip); p.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); p.name = 'side'; p.updateMatrix();
+    const at = ([x, z], y) => v.set(x, y, z).applyMatrix4(p.matrix); let y = 0;
+    for (const e of ring) { at(e, -th / 2); y = Math.max(y, plateAt(Math.hypot(v.x, v.z)) - v.y); if (last) { const h = last.over(v.x, v.z); if (h !== null) y = Math.max(y, h - v.y); } }
+    p.position.y = y + 0.003; p.updateMatrix(); up.set(0, 1, 0).transformDirection(p.matrix); const c = at([0, 0], th / 2).clone(), N = up.clone(); // the top face of this one, for the next to lie on
+    last = { over: (x, z) => { const h = c.y - (N.x * (x - c.x) + N.z * (z - c.z)) / N.y; return Math.hypot(x - c.x, h - c.y, z - c.z) <= w / 2 ? h : null; } }; g.add(p);
+  }
 }
 // Rice turned out of a bowl: a round dome whose skin is real grains, with little pieces of `bits` pressed in among them.
 const domeAt = (R, h, u, a) => { const t = u ** 0.62 * Math.PI / 2, r = Math.sin(t) ** 0.88, y = Math.cos(t) ** 0.88; return [R * r * Math.cos(a), h * y, R * r * Math.sin(a)]; };

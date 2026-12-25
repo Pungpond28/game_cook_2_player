@@ -35,13 +35,15 @@ function turned(pts, f) {
   for (let i = 0; i < n; i++) for (let j = 0; j <= SEG; j++) { const a = (j / SEG) * TAU, r = f(pts[i][0], a); P.push(Math.cos(a) * r, pts[i][1], Math.sin(a) * r); U.push(j / SEG, 1 - i / (n - 1)); if (i && j) { const o = i * (SEG + 1) + j, q = o - SEG - 1; X.push(q - 1, q, o - 1, q, o, o - 1); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(X); g.computeVertexNormals(); return g;
 }
+const WELL = [[0.001, 0.09], [0.7, 0.09], [1.36, 0.09], [1.46, 0.098], [1.54, 0.122], [1.62, 0.165]], RIM = Array.from({ length: 9 }, (_, i) => { const t = i / 8; return [1.62 + (R - 1.62) * t, 0.165 + 0.05 * t + 0.09 * t * t]; });
+/** Height of the plate's upper surface at a distance from its middle. */
+export function plateAt(d) { const r = d / FIT, p = [...WELL, ...RIM.slice(1)], i = p.findIndex(([q]) => q >= r); if (i < 0) return p.at(-1)[1]; if (!i) return p[0][1]; const [a, y] = p[i - 1], [b, z] = p[i]; return y + (z - y) * (r - a) / (b - a); }
 const add = (g, e, m) => { const o = new THREE.Mesh(e, m); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
 export function chinaPlate(id) {
   const s = STYLES[id] ?? STYLES.cream, g = new THREE.Group(), f = wavy(s), rough = s.rough ?? 0.24;
   const e = once('g' + id, () => {
-    const rim = []; for (let i = 0; i <= 8; i++) { const t = i / 8; rim.push([1.62 + (R - 1.62) * t, 0.165 + 0.05 * t + 0.09 * t * t]); }
     const edge = new THREE.CatmullRomCurve3(Array.from({ length: 180 }, (_, i) => { const a = (i / 180) * TAU, r = f(R, a); return new THREE.Vector3(Math.cos(a) * r, 0.3, Math.sin(a) * r); }), true);
-    return { well: turned([[0.001, 0.09], [0.7, 0.09], [1.36, 0.09], [1.46, 0.098], [1.54, 0.122], [1.62, 0.165]], f), rim: turned(rim, f), under: turned([[R, 0.29], [1.95, 0.17], [1.6, 0.07], [1.45, 0.05], [1.4, 0], [1.32, 0], [1.28, 0.04], [0.001, 0.04]], f), edge: new THREE.TubeGeometry(edge, 360, 0.026, 8, true) };
+    return { well: turned(WELL, f), rim: turned(RIM, f), under: turned([[R, 0.29], [1.95, 0.17], [1.6, 0.07], [1.45, 0.05], [1.4, 0], [1.32, 0], [1.28, 0.04], [0.001, 0.04]], f), edge: new THREE.TubeGeometry(edge, 360, 0.026, 8, true) };
   });
   const m = once('m' + id, () => { const o = { roughness: rough, side: THREE.DoubleSide, envMapIntensity: 0.9 }; return { well: new THREE.MeshStandardMaterial({ ...o, color: s.well }), rim: new THREE.MeshStandardMaterial({ ...o, map: rimMap(id) }), edge: s.edge ? new THREE.MeshStandardMaterial({ color: s.edge, roughness: 0.5 }) : new THREE.MeshStandardMaterial({ color: '#d9a64e', metalness: 0.9, roughness: 0.28 }) }; });
   add(g, e.well, m.well); add(g, e.rim, m.rim); add(g, e.under, m.well); add(g, e.edge, m.edge); for (const o of g.children) o.scale.set(FIT, 1, FIT); return g;
