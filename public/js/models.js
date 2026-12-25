@@ -462,7 +462,8 @@ export function dishOf(r, h, rim = true) { // enamel plate or bowl
   if (rim) turn(mesh(new THREE.TorusGeometry(r * 0.98, 0.032, 8, 64), blue(), 0, h, 0, g), Math.PI / 2);
   return g;
 }
-export { makeBottle, loadBottles, spoutOf } from './bottles.js';
+import { makeBottle, loadBottles, spoutOf } from './bottles.js';
+export { makeBottle, loadBottles, spoutOf };
 /** The chef's knife: "Clean Chef / Kitchen Knife" by JackofSpades261 (see credits.js). Edge along z at height 0, handle towards +z. */
 export const knifeSteel = () => geo('knifesteel', () => { const m = new THREE.MeshStandardMaterial({ color: '#dfe4ea', metalness: 1, roughness: 0.17, side: THREE.DoubleSide, envMapIntensity: 1 }); new THREE.TextureLoader().load('./models/knife_steel.webp', (t) => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; m.map = t; m.color.set('#ffffff'); m.needsUpdate = true; }); return m; });
 export function makeKnife() {
@@ -502,6 +503,54 @@ const spoonMat = () => geo('spoonMat', () => new THREE.MeshStandardMaterial({
   map: pbr('s_spoon', { srgb: true, flipY: false }), normalMap: pbr('s_spoon_n', { flipY: false }),
   normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.64,
 }));
+const turnWood = () => geo('turnWood', () => new THREE.MeshStandardMaterial({
+  color: '#9c6c46', map: pbr('s_spoon', { srgb: true, repeat: [2, 2] }), normalMap: pbr('s_spoon_n', { repeat: [2, 2] }),
+  normalScale: new THREE.Vector2(0.95, 0.95), roughness: 0.56,
+}));
+/** Low-VRAM scanned CC0 counter dressing along the far left/right back rail (hidden on plate/dish/pick). */
+export function makeCounterProps(dim) {
+  const g = new THREE.Group(); g.name = 'counterProps';
+  const put = (o, x, y, z, ry = 0, s = 1) => { o.scale.setScalar(s); o.rotation.y = ry; o.position.set(x, y, z); o.traverse((c) => { if (c.isMesh) { c.castShadow = false; c.receiveShadow = true; } }); g.add(o); return o; };
+  // Dark unlabelled kitchen condiment bottles tucked against the far back rail (no brand names, shared bottles.js geometry)
+  for (const [id, x, z, ry, s] of [['olive_oil', -4.45, 0.42, 0.45, 0.94], ['soy', -4.1, 0.28, -0.3, 0.88], ['pepper', 4.42, 0.44, -0.5, 0.94], ['salt', 3.1, 0.36, 0.35, 0.84]]) {
+    put(makeBottle(id), x, 0, z, ry, s);
+  }
+  const crockMat = geo('crockMat', () => {
+    const m = new THREE.MeshPhysicalMaterial({ map: pbr('s_crock', { srgb: true, flipY: false }), normalMap: pbr('s_crock_n', { flipY: false }), normalScale: new THREE.Vector2(0.9, 0.9), color: '#cfc4b6', roughness: 0.52, clearcoat: 0.35, clearcoatRoughness: 0.38 });
+    dim?.(m); return m;
+  });
+  const bowlMat = geo('woodBowlMat', () => {
+    const m = new THREE.MeshStandardMaterial({ map: pbr('s_woodbowl', { srgb: true, flipY: false }), normalMap: pbr('s_woodbowl_n', { flipY: false }), normalScale: new THREE.Vector2(0.95, 0.95), color: '#cbb9a6', roughness: 0.72 });
+    dim?.(m); return m;
+  });
+  const spoonPropMat = geo('spoonPropMat', () => { const m = spoonMat().clone(); dim?.(m); return m; });
+  const ground = (o, y0 = 0) => { o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o); if (!b.isEmpty()) o.position.y += y0 - b.min.y; return o; };
+  loadShapes(['woodbowl', 'crock', 'spoon']).then(() => {
+    const wb = partsOf('woodbowl')?.bowl;
+    if (wb) {
+      const dish = ground(put(new THREE.Mesh(wb, bowlMat), -3.55, 0, 0.66, 0.4, 4.6), 0.002);
+      const topY = new THREE.Box3().setFromObject(dish).max.y - 0.08;
+      loadModels(['garlic', 'chili']).then(() => {
+        const gp = pieceOf('garlic', true), cp = pieceOf('chili', true);
+        if (gp) ground(put(new THREE.Mesh(...gp), -3.68, 0, 0.62, 0.7, 0.44), topY);
+        if (cp) {
+          for (const [dx, dz, ry] of [[0.14, 0.08, 0.5], [0.06, -0.1, 1.35]]) {
+            const c = new THREE.Mesh(...cp); c.rotation.set(Math.PI / 2, ry, 0.12); c.scale.setScalar(0.5); c.position.set(-3.55 + dx, 0, 0.66 + dz); c.castShadow = false; c.receiveShadow = true; g.add(c); ground(c, topY);
+          }
+        }
+      });
+    }
+    const cr = partsOf('crock')?.crock;
+    if (cr) {
+      ground(put(new THREE.Mesh(cr, crockMat), 3.74, 0, 0.56, -0.7, 1.85), 0.002);
+      const sp = partsOf('spoon')?.spoon;
+      if (sp) {
+        const s = new THREE.Mesh(sp, spoonPropMat); s.scale.setScalar(4.6); s.rotation.set(-Math.PI / 2 + 0.28, -0.5, 0.14); s.position.set(3.8, 0, 0.56); s.castShadow = false; s.receiveShadow = true; g.add(s); ground(s, 0.1);
+      }
+    }
+  });
+  return g;
+}
 const flatUV = (g) => { const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) * 0.3 + 0.5, p.getZ(i) * 0.3 + 0.5); };
 const lip = (r, y, g) => turn(mesh(new THREE.TorusGeometry(r, 0.016, 8, 96), steel('#b9b4ad'), 0, y, 0, g), Math.PI / 2);
 // Steel worn by the wok: brushed lines along it, darker at the edge, one soft light band.
@@ -514,7 +563,7 @@ function spatula(g) {
 }
 export function makeVessel(kind) {
   const g = new THREE.Group(), out = { group: g, floor: 0.2, r: 1.1, curve: 0, fire: true, liquid: null };
-  const handle = (y, z, len = 1.5, m = wood('#5a3420')) => turn(mesh(new THREE.CapsuleGeometry(0.11, len, 6, 14), m, 0, y, z, g), Math.PI / 2 - 0.12);
+  const handle = (y, z, len = 1.5, m = turnWood()) => turn(mesh(new THREE.CapsuleGeometry(0.11, len, 6, 14), m, 0, y, z, g), Math.PI / 2 - 0.12);
   const ears = (r, y) => { for (const s of [-1, 1]) turn(mesh(new THREE.TorusGeometry(0.24, 0.06, 10, 20, Math.PI), blue(), s * r, y, 0, g), Math.PI / 2, 0, -s * Math.PI / 2); };
   if (kind === 'pot') { out.deep = mesh(new THREE.CircleGeometry(1.42, 48), new THREE.MeshStandardMaterial({ color: '#b9b196', roughness: 1, transparent: true, depthWrite: false, alphaMap: softDisc() }), 0, 0.6, 0, g); out.deep.rotation.x = -Math.PI / 2; out.deep.castShadow = false; } // the depth of the soup, seen through its surface
   const wet = (r, y, color, o = {}) => { out.liquid = mesh(new THREE.CircleGeometry(r, 48), new THREE.MeshStandardMaterial({ color, roughness: 0.08, transparent: true, opacity: 0.86, ...o }), 0, y, 0, g); out.liquid.rotation.x = -Math.PI / 2; out.liquid.castShadow = false; };
@@ -525,7 +574,7 @@ export function makeVessel(kind) {
     fill(); if (bed.visible) loadPan().then(fill); out.tool = spatula(g); Object.assign(out, { floor: 0.1, r: 1.2 }); }
   if (kind === 'pot' || kind === 'fryer') { mesh(lathe([[0, 0.06], [1.35, 0.06], [1.46, 0.16], [1.46, 1.22], [1.55, 1.25], [1.55, 1.2], [1.5, 1.18], [1.5, 0.1], [1.38, 0], [0, 0]], 64), enamel(), 0, 0.05, 0, g); turn(mesh(new THREE.TorusGeometry(1.53, 0.05, 8, 64), blue(), 0, 1.29, 0, g), Math.PI / 2); ears(1.62, 1.02); wet(1.45, 0.98, kind === 'pot' ? '#dfe3d6' : '#e5a52a', kind === 'pot' ? { opacity: 0.3, depthWrite: false } : {}); Object.assign(out, { floor: 0.9, r: 1.12, float: true }); }
   if (kind === 'grill') { mesh(new RoundedBoxGeometry(3.3, 0.5, 2, 4, 0.12), mat('#1a1a1c', { roughness: 0.5 }), 0, 0.36, 0, g); out.shell = new THREE.Group(); g.add(out.shell); const fill = () => { const p = partsOf('grill'); if (p && !out.shell.children.length) mesh(p.body, grillSkin(), 0, 0, 0, out.shell); }; fill(); if (!out.shell.children.length) loadGrill().then(fill); Object.assign(out, { floor: 0.69, r: 0.8, wide: 1.8, fire: false }); }
-  if (kind === 'mortar') { mesh(lathe([[0, 0], [0.75, 0], [0.82, 0.12], [0.8, 0.3], [1.05, 0.6], [1.3, 1.2], [1.36, 1.55], [1.2, 1.55], [1.08, 1.15], [0.8, 0.62], [0.4, 0.42], [0, 0.38]], 56), clayPbr(), 0, 0, 0, g); out.pestle = new THREE.Group(); mesh(lathe([[0, 0], [0.24, 0.05], [0.3, 0.25], [0.22, 0.6], [0.13, 1.1], [0.14, 2], [0.2, 2.2], [0, 2.32]], 24), mat('#7a4a28', { tex: 'wood', roughness: 0.58 }), 0, 0, 0, out.pestle); out.pestle.position.set(0.35, 1.05, 0.1); out.pestle.rotation.z = -0.28; g.add(out.pestle); Object.assign(out, { floor: 0.62, r: 0.72, curve: 0.25, fire: false }); }
+  if (kind === 'mortar') { mesh(lathe([[0, 0], [0.75, 0], [0.82, 0.12], [0.8, 0.3], [1.05, 0.6], [1.3, 1.2], [1.36, 1.55], [1.2, 1.55], [1.08, 1.15], [0.8, 0.62], [0.4, 0.42], [0, 0.38]], 56), clayPbr(), 0, 0, 0, g); out.pestle = new THREE.Group(); mesh(lathe([[0, 0], [0.24, 0.05], [0.3, 0.25], [0.22, 0.6], [0.13, 1.1], [0.14, 2], [0.2, 2.2], [0, 2.32]], 24), turnWood(), 0, 0, 0, out.pestle); out.pestle.position.set(0.35, 1.05, 0.1); out.pestle.rotation.z = -0.28; g.add(out.pestle); Object.assign(out, { floor: 0.62, r: 0.72, curve: 0.25, fire: false }); }
   if (kind === 'tray') { out.shell = makeTray(); out.shell.rotation.y = 0.32; g.add(out.shell); Object.assign(out, { floor: TRAY, r: 0.95, curve: 0, fire: false }); }
   if (kind === 'mat') { for (let i = 0; i < 17; i++) turn(mesh(new THREE.CapsuleGeometry(0.085, 2.9, 4, 10), wood(i % 2 ? '#d9b777' : '#cfa964'), 0, 0.09, (i - 8) * 0.165, g)).rotation.z = Math.PI / 2; for (const x of [-0.9, 0.9]) mesh(new THREE.BoxGeometry(0.05, 0.03, 2.7), mat('#f4efe2'), x, 0.18, 0, g); Object.assign(out, { floor: 0.2, r: 0.95, curve: 0, fire: false }); }
   if (kind === 'bowl') {

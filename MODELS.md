@@ -216,6 +216,8 @@
 | Wooden Spoon | Poly Haven | https://polyhaven.com/a/wooden_spoon | CC0 |
 | Clay Plaster | Poly Haven | https://polyhaven.com/a/clay_plaster | CC0 |
 | Metal Plate 02 | Poly Haven | https://polyhaven.com/a/metal_plate_02 | CC0 |
+| Ceramic Pot | Poly Haven | https://polyhaven.com/a/ceramic_pot | CC0 |
+| Carved Wooden Plate | Poly Haven | https://polyhaven.com/a/carved_wooden_plate | CC0 |
 
 ## ของที่สร้างด้วยโค้ด (ไม่มีไฟล์โมเดล)
 

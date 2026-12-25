@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { onArrival, loadWood, WOODS } from './assets.js';
-import { lengthOf, mat, mesh, makeItem, bitsOf, blocksOf, blockShape, manyOf, poolOf, cutBody, dishOf, makeBottle, spoutOf, makeKnife, knifeSteel, makeBoard, makeVessel, makeStove, makePlate, makeSetting, makeTray, TRAY, LIE, doneTint, charTone, ripple, spin as yaw } from './models.js';
+import { lengthOf, mat, mesh, makeItem, bitsOf, blocksOf, blockShape, manyOf, poolOf, cutBody, dishOf, makeBottle, spoutOf, makeKnife, knifeSteel, makeBoard, makeVessel, makeStove, makePlate, makeSetting, makeTray, makeCounterProps, TRAY, LIE, doneTint, charTone, ripple, spin as yaw } from './models.js';
 import { groundOf, cleared, levelled, drop, lightAt, heightAt, topAt, raise } from './settle.js';
 import { flow, lights } from './flow.js';
 import { fine, sprinkle, gather, carry, paint } from './grains.js';
@@ -133,6 +133,7 @@ export class Kitchen {
       const g = new THREE.ExtrudeGeometry(s, { depth: 78, bevelEnabled: false, curveSegments: 6 }), P = g.attributes.position, U = g.attributes.uv; for (let i = 0; i < P.count; i++) U.setXY(i, P.getZ(i) / 26, (P.getX(i) + P.getY(i)) / 13 + 0.37); g.translate(0, 0, -39); g.rotateY(-Math.PI / 2); // its x becomes depth
       const rail = mesh(g, wood, 0, 0, -w, bench); rail.castShadow = true; this.rail = rail; } this.woods = { wood, planks };
     { const brass = new THREE.MeshStandardMaterial({ color: '#c79a4a', metalness: 0.85, roughness: 0.34 }), line = mesh(new THREE.PlaneGeometry(78, 0.035), brass, 0, 0.004, 0.42, bench); line.rotation.x = -Math.PI / 2; line.castShadow = false; this.brass = line; }
+    this.props = makeCounterProps(dimAway); bench.add(this.props);
     onArrival((ids) => this.arrived(ids)); this.warmth = 1; this.paused = false; this.faces = [0, 0]; this.turned = 0;
     this.cam = new THREE.PerspectiveCamera(27, 1, 1, 90);
     this.stage = new THREE.Group(); this.scene.add(this.stage);
@@ -157,7 +158,7 @@ export class Kitchen {
 
   // ---- Building a station ----
   show(desc) {
-    this.clear(); this.desc = desc; this.burn = this.burnTo = desc.burn ?? 0; const s = this.stage, k = desc.kind; this.top.material = this.rail.material = this.woods[k === 'dish' || k === 'plate' ? 'planks' : 'wood']; this.rail.visible = this.brass.visible = k !== 'dish' && k !== 'plate'; this.hero = new THREE.Group(); s.add(this.hero); this.box = null; this.steamAt = null; this.spinning = false;
+    this.clear(); this.desc = desc; this.burn = this.burnTo = desc.burn ?? 0; const s = this.stage, k = desc.kind; this.top.material = this.rail.material = this.woods[k === 'dish' || k === 'plate' ? 'planks' : 'wood']; this.rail.visible = this.brass.visible = k !== 'dish' && k !== 'plate'; this.props.visible = !['dish', 'plate', 'pick'].includes(k); this.hero = new THREE.Group(); s.add(this.hero); this.box = null; this.steamAt = null; this.spinning = false;
     if (k === 'chop') {
       this.board = makeBoard(); this.hero.add(this.board); this.contact(this.board); this.box = [2.3, 1.5, 2.15]; this.food = null; this.cutting = new THREE.Group(); this.cutting.position.y = 0.42; this.cutting.rotation.y = SLANT; this.hero.add(this.cutting);
       this.bowls = [-1, 1].map((k) => { const b = dishOf(BOWL.r, BOWL.h); b.position.set(k * BOWL.x, 0, BOWL.z); this.hero.add(b); this.contact(b); return b; }); // on the left what goes into the pan, on the right the peel
@@ -352,7 +353,7 @@ export class Kitchen {
     }
     for (const p of this.spots) { // each label button covers its tray
       const a = this.screen(p.home.x, 0, p.home.z + (p.sauce ? 0.55 : SPOT)), e = this.screen(p.home.x + 1, 0, p.home.z), m = this.screen(p.home.x, p.sauce ? 1.8 : 0.7, p.home.z - (p.sauce ? 0 : SPOT * 0.8)), u = e.x - this.screen(p.home.x, 0, p.home.z).x;
-      const w = u * (p.sauce ? 1.68 : 2.42); p.el.style.cssText = `left:${a.x - w / 2}px;top:${m.y}px;width:${w}px;height:${a.y - m.y + 16}px`;
+      const w = Math.max(44, u * (p.sauce ? 1.68 : 2.42)), h = Math.max(44, a.y - m.y + 16); p.el.style.cssText = `left:${a.x - w / 2}px;top:${Math.min(m.y, a.y + 16 - h)}px;width:${w}px;height:${h}px`;
     }
   }
   screen(x, y, z) { v3.set(x, y, z).project(this.cam); return { x: (v3.x + 1) / 2 * this.w, y: (1 - v3.y) / 2 * this.h }; }

@@ -87,6 +87,8 @@ export const CREDITS = [
   ["Wooden Spoon", "Poly Haven", "https://polyhaven.com/a/wooden_spoon", "CC0"],
   ["Clay Plaster", "Poly Haven", "https://polyhaven.com/a/clay_plaster", "CC0"],
   ["Metal Plate 02", "Poly Haven", "https://polyhaven.com/a/metal_plate_02", "CC0"],
+  ["Ceramic Pot", "Poly Haven", "https://polyhaven.com/a/ceramic_pot", "CC0"],
+  ["Carved Wooden Plate", "Poly Haven", "https://polyhaven.com/a/carved_wooden_plate", "CC0"],
   ["Slate Board", "pablorsuarez", "https://sketchfab.com/3d-models/66d75a0df7fa49fa8c915205c195922d", "CC BY 4.0"],
   ["Small Black Bowl", "kons127", "https://sketchfab.com/3d-models/50dfa773d29448519cc9a5fc9274ebfb", "CC BY 4.0"],
   ["Broccoli (3d Scan)", "E.Uralsky", "https://sketchfab.com/3d-models/0acdfc046a5149cc890c992da89b48c0", "CC BY 4.0"],
