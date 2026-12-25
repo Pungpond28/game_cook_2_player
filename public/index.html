@@ -97,7 +97,7 @@ var boot = (function () {
     <div id="where"></div>
     <div id="clock" role="timer"></div>
     <div id="views" hidden><button data-do="cam-l" aria-label="หมุนซ้าย">↺</button><button id="cam-name" data-do="cam-next" aria-label="เปลี่ยนมุมกล้อง">มุม</button><button data-do="cam-r" aria-label="หมุนขวา">↻</button></div>
-    <button id="sound" class="round" data-do="sound" aria-label="เสียง"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.500 9.500z"/><path class="wave" d="M15.500 9a4.500 4.500 0 010 6M18 6.500a8 8 0 010 11"/><path class="mute" d="M16 9.500l5 5m0-5l-5 5"/></svg></button>
+    <button id="more" class="round" data-do="menu" aria-label="เมนู" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   </header>
   <div id="stage"></div>
   <section id="panel" aria-live="off"></section>
@@ -105,6 +105,16 @@ var boot = (function () {
 <div id="spots"></div>
 <div id="cover" hidden></div>
 <dialog id="ask"><p></p><div class="row"><button class="btn ghost" data-do="ask-no">เล่นต่อ</button><button class="btn" data-do="ask-yes">ออก</button></div></dialog>
+<dialog id="menu" aria-label="เมนู">
+  <label class="opt"><span>เสียง</span><input id="volume" type="range" min="0" max="100" step="5"><output id="volume-now" for="volume"></output></label>
+  <button class="opt" role="switch" data-do="effects"><span>เอฟเฟกต์<small>ควัน ไฟลุก น้ำมันกระเด็น</small></span><i></i></button>
+  <div id="menu-room">
+    <button class="opt" role="switch" data-do="burn"><span>โหมดไหม้<small>ทิ้งไว้นานหรือไฟแรงไป อาหารจะไหม้</small></span><i></i></button>
+    <button class="opt" role="switch" data-do="free"><span>โหมดอิสระ<small>ทำอาหารแบบไม่จับเวลา</small></span><i></i></button>
+    <div id="menu-skip"><p>ข้ามไปทำเมนูอื่น</p><div id="skips"></div></div>
+  </div>
+  <button class="btn" data-do="menu-close">ปิด</button>
+</dialog>
 <dialog id="credits"><h2>เครดิตโมเดล</h2><div class="list"></div><button class="btn" data-do="credits-close">ปิด</button></dialog>
 <div id="toast" role="status"></div>
 <noscript><style>#boot{display:none}</style>เกมนี้ต้องเปิด JavaScript</noscript>

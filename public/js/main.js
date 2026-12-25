@@ -1,6 +1,6 @@
 // The game on one device: what the room says, what the player taps, and what is on screen.
 import { DISHES, MODES, HEATS, VERBS, cookTitle, VESSELS, dishById, dishesFor, HIDDEN, READY, readyFor } from './dishes.js';
-import { LEVELS, PEEKS, PEEK_MS, MEMO_MS, SHRIMP_STEPS, isShrimpStep, chopScale, apply, finished, ready, resolve, unseasoned, itemName, sauceName, refName, describe, fired, missing, inTray, shelfNow } from './rules.js';
+import { LEVELS, COOK_MS, PEEKS, PEEK_MS, MEMO_MS, SHRIMP_STEPS, isShrimpStep, chopScale, apply, finished, ready, resolve, unseasoned, itemName, sauceName, refName, describe, fired, missing, inTray, shelfNow } from './rules.js';
 import { Kitchen, CAM_VIEWS } from './kitchen.js';
 import { Net, createRoom } from './net.js';
 import { Solo } from './solo.js';
@@ -8,7 +8,7 @@ import { Echo } from './echo.js';
 import { loadModels, loadShapes } from './assets.js';
 import { loadBottles, loadPrawn } from './models.js';
 import { CREDITS } from './credits.js';
-import { sfx, unlock, setSound, sizzling, pause as pauseSound } from './audio.js';
+import { sfx, unlock, setVolume, sizzling, pause as pauseSound } from './audio.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -19,7 +19,7 @@ const S = {
   v: null, status: 'off', end: null, peekEnd: null, // the room
   task: null, work: null, seq: 0, unacked: [], slot: null, // the cooking, possibly a step ahead of the room
   name: load('cook-name', ''), invited: (new URLSearchParams(location.search).get('r') ?? '').match(/^\d{4}$/)?.[0] ?? '',
-  busy: false, dark: false, sound: load('cook-sound', '1') === '1', demo: 0, timing: 0,
+  busy: false, dark: false, volume: Math.min(100, Math.max(0, Number(load('cook-volume', load('cook-sound', '1') === '1' ? 100 : 0)) || 0)), effects: load('cook-effects', '1') === '1', demo: 0, timing: 0,
 };
 const kitchen = new Kitchen($('gl'), $('spots'), tapSpot);
 const on = { message, refused, status(s) { S.status = s; render(); } }, online = new Net(on), alone = new Solo(on);
@@ -73,7 +73,7 @@ function onView(v) {
     if (v.phase === 'result') sfx.end(v.result.stars);
     $('panel').scrollTop = 0;
   }
-  if ($('ask').open && !playing()) $('ask').close();
+  if ($('ask').open && (!playing() || (old && old.n !== v.n))) $('ask').close();
   S.busy = false;
   render();
   skipEmpty();
@@ -231,6 +231,8 @@ function streakOf(history = []) {
   for (let i = history.length - 1; i >= 0; i--) { if (history[i].stars >= 2) n++; else break; }
   return n;
 }
+/** One way of playing that is on or off by itself, with what that means right now under its name. */
+const way = (what, yes, no, is, name, off, on) => `<button data-do="${what}" data-v="${is ? no : yes}" aria-pressed="${!!is}">${name}<small>${is ? on : off}</small></button>`;
 function lobby() {
   const v = S.v, s = v.settings, both = v.players.every((p) => p?.online), st = streakOf(v.history);
   const stTag = st >= 2 ? `<span class="streak-badge">🔥 ติดกัน ${st} จาน</span>` : '';
@@ -241,7 +243,7 @@ function lobby() {
     ${seg('mode', Object.entries(MODES), s.mode)}
     <div class="strip" id="strip"><button data-do="dish" data-v="" aria-pressed="${!s.dish}"><span class="dice">?</span><b>สุ่มเมนู</b></button>${dishesFor(s.mode).sort((a, b) => READY.includes(b.id) - READY.includes(a.id)).map((d) => { const open = READY.includes(d.id); return `<button data-do="dish" data-v="${d.id}" aria-pressed="${s.dish === d.id}" ${open ? '' : 'disabled'}>${pic('d:' + d.id)}<b>${d.name}</b>${open ? '' : '<small>เร็วๆ นี้</small>'}</button>`; }).join('')}</div>
     ${seg('level', LEVELS.map((l, i) => [i, `${l.name}<small>${l.note}</small>`]), s.level)}
-    ${seg('memo', [['timed', `จับเวลาจำ<small>${MEMO_MS / 1000} วินาที</small>`], ['free', 'จำแบบอิสระ<small>ไม่จำกัดเวลา</small>']], s.memo ?? 'timed')}
+    <div class="ways">${way('memo', 'free', 'timed', s.memo === 'free', 'จำอิสระ', `จำได้ ${MEMO_MS / 1000} วิ`, 'ไม่จับเวลา')}${way('cooktime', 'free', 'timed', s.cook === 'free', 'ทำอิสระ', `ทำได้ ${COOK_MS / 60000} นาที`, 'ไม่จับเวลา')}${way('heatmode', 'on', 'off', s.burn, 'โหมดไหม้', 'ปิดอยู่', 'ระวังไหม้')}</div>
     <div class="foot">${btn('start', both ? 'เริ่มทำอาหาร' : 'รออีกคนเข้าห้อง', 'big', both ? '' : 'disabled')}</div>`;
 }
 function intro() {
@@ -407,10 +409,20 @@ function render() {
   html($('where'), !v ? '' : v.phase === 'cook' && S.work ? `<b>${dishById(v.dish).name}</b><span class="dots">${S.task.steps.map((_, i) => `<i class="${i < S.work.at ? 'did' : i === S.work.at ? 'now' : ''}"></i>`).join('')}</span>` : v.phase === 'lobby' ? '<b>ครัวสองใจ</b>' : v.solo ? '<b>เล่นคนเดียว</b>' : `<b>ห้อง ${v.code}</b>`);
   const views = $('views');
   if (views) { views.hidden = !['cook', 'watch'].includes(screen) || step()?.kind !== 'cook'; $('cam-name').textContent = CAM_VIEWS[kitchen.camView]?.name ?? 'มุม'; }
-  document.body.classList.toggle('mute', !S.sound);
+  menu();
   const lost = v && S.status !== 'open', paused = v?.paused && !lost;
   $('cover').hidden = !(S.dark || lost || paused);
   html($('cover'), S.dark ? `<div><h2>ภาพหายไป</h2><p>เครื่องพักภาพ 3D ไว้ กำลังรอเปิดเกมใหม่ให้เอง ปกติไม่เกิน 2 นาที${v?.solo ? ' แต่จานนี้ต้องเริ่มใหม่' : ''}</p>${btn('again', 'เปิดเกมใหม่')}</div>` : lost ? '<div><h2>สัญญาณหลุด</h2><p>กำลังต่อใหม่ให้อยู่…</p></div>' : paused ? `<div><h2>พักก่อน</h2><p>รอ ${who(1 - v.seat)} กลับเข้ามา เวลาหยุดไว้ให้แล้ว</p>${btn('share', 'ส่งลิงก์ชวนอีกครั้ง', 'ghost')}${btn('leave', 'ออกจากห้อง', 'text')}</div>` : '');
+}
+/** What the menu shows. The slider is left alone while a finger is on it. */
+function menu() {
+  const v = S.v, set = (what, is) => document.querySelector(`#menu [data-do=${what}]`).setAttribute('aria-checked', String(!!is));
+  if (document.activeElement !== $('volume')) $('volume').value = S.volume;
+  $('volume-now').textContent = S.volume || 'ปิด'; set('effects', S.effects);
+  $('menu-room').hidden = !v; if (!v) return;
+  set('burn', v.settings.burn); set('free', v.settings.cook === 'free');
+  $('menu-skip').hidden = !playing();
+  html($('skips'), readyFor(v.settings.mode).filter((d) => d.id !== v.dish).map((d) => btn('skip', d.name, 'ghost', `data-v="${d.id}"`)).join('') + btn('skip', 'สุ่มเมนู', 'ghost', 'data-v=""'));
 }
 let toastTimer;
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 3200); }
@@ -454,7 +466,17 @@ const DO = {
   'cam-r'() { if (document.body.dataset.screen === 'result') kitchen.spinPlate(0.55); else kitchen.nudgeYaw(0.34); },
   'cam-next'() { kitchen.setView((kitchen.camView + 1) % CAM_VIEWS.length); const el = $('cam-name'); if (el) el.textContent = CAM_VIEWS[kitchen.camView].name; },
   admire() { S.admire = true; render(); },
-  sound() { S.sound = !S.sound; keep('cook-sound', S.sound ? '1' : '0'); setSound(S.sound); render(); },
+  menu() { menu(); $('menu').showModal(); },
+  'menu-close'() { $('menu').close(); },
+  effects() { S.effects = !S.effects; keep('cook-effects', S.effects ? '1' : '0'); kitchen.effects = S.effects; render(); },
+  burn() { net.send({ t: 'set', burn: !S.v.settings.burn }); },
+  free() { net.send({ t: 'set', cook: S.v.settings.cook === 'free' ? 'timed' : 'free' }); },
+  heatmode(v) { net.send({ t: 'set', burn: v === 'on' }); },
+  cooktime(v) { net.send({ t: 'set', cook: v }); },
+  skip(v) {
+    const { n } = S.v, name = v ? dishById(v).name : 'เมนูใหม่'; $('menu').close();
+    ask(`เลิกจานนี้แล้วไปทำ${name}ไหม`, 'ทำต่อ', 'ไปเลย', () => { if (!net.send({ t: 'skip', n, dish: v || null })) toast('ยังต่อเน็ตไม่ได้ ลองใหม่อีกที'); });
+  },
   leave() {
     if (playing() && !S.v.paused) ask('เลิกทำจานนี้แล้วกลับไปเลือกเมนูไหม', 'ทำต่อ', 'เลิกจานนี้', () => net.send({ t: 'lobby', n: S.v.n }));
     else if (S.v?.solo) leave(); else ask('ออกจากห้องนี้ไหม', 'อยู่ต่อ', 'ออกจากห้อง', leave);
@@ -475,6 +497,11 @@ document.addEventListener('click', (e) => {
   if (b.dataset.do === 'work' && e.detail && cutBy) { cutBy = 0; return; }
   if (!['work', 'stir', 'done', 'reset', 'heat', 'oil'].includes(b.dataset.do)) sfx.tap();
   DO[b.dataset.do]?.(b.dataset.v);
+});
+$('volume').addEventListener('input', (e) => { S.volume = Number(e.target.value); keep('cook-volume', S.volume); setVolume(S.volume / 100); $('volume-now').textContent = S.volume || 'ปิด'; });
+$('volume').addEventListener('change', () => { sfx.tap(); $('volume').blur(); }); // hear how loud it is now
+$('menu').addEventListener('click', (e) => { // a tap beside the menu closes it
+  const r = $('menu').getBoundingClientRect(); if (e.target === $('menu') && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) $('menu').close();
 });
 document.addEventListener('submit', (e) => {
   e.preventDefault(); if (e.target.dataset.form !== 'join') return;
@@ -522,7 +549,7 @@ document.addEventListener('pointerup', (e) => {
 });
 document.addEventListener('pointercancel', () => { echo.up(); kitchen.gripped = false; swipe = null; });
 document.addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT') return;
+  if (e.target.tagName === 'INPUT' || document.querySelector('dialog[open]')) return;
   if (e.key >= '1' && e.key <= '5' && !$('views')?.hidden) { kitchen.setView(Number(e.key) - 1); const el = $('cam-name'); if (el) el.textContent = CAM_VIEWS[kitchen.camView].name; }
   if (e.key === 'ArrowLeft' && !$('views')?.hidden) DO['cam-l']();
   if (e.key === 'ArrowRight' && !$('views')?.hidden) DO['cam-r']();
@@ -561,8 +588,8 @@ function frame(now) {
   }
   const left = S.end === null ? v?.left ?? null : Math.max(0, S.end - now), s = left === null ? -1 : Math.ceil(left / 1000);
   if (s !== sec) {
-    sec = s; const c = $('clock'); c.textContent = s < 0 || v.phase === 'lobby' || v.phase === 'result' || (v.phase === 'memo' && v.free) ? '' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-    c.classList.toggle('low', v?.phase === 'cook' && s <= 20); if (v?.phase === 'cook' && !v.paused && s <= 10 && s > 0) sfx.tick();
+    sec = s; const c = $('clock'); c.textContent = s < 0 || v.phase === 'lobby' || v.phase === 'result' || v.free ? '' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    c.classList.toggle('low', v?.phase === 'cook' && !v.free && s <= 20); if (v?.phase === 'cook' && !v.paused && !v.free && s <= 10 && s > 0) sfx.tick();
   }
   const bar = $('bar'); if (bar) bar.style.transform = `scaleX(${v.phase === 'memo' ? left / MEMO_MS : Math.max(0, S.peekEnd - now) / PEEK_MS})`;
   if (S.timing) { const t = (now - S.timing) / 1000, c = $('count'); if (c) c.textContent = t.toFixed(1); if (t >= 60) stopTimer(); }
@@ -577,7 +604,7 @@ function frame(now) {
     kitchen.tick(dt); tune(dt);
   }
 }
-setSound(S.sound); size(); render(); boot.done();
+setVolume(S.volume / 100); kitchen.effects = S.effects; size(); render(); boot.done();
 if (S.invited && load(`cook-seat-${S.invited}`, null) !== null) enter(S.invited); // back to the room this device was in
  requestAnimationFrame(frame);
 if (location.hash === '#debug') window.cook = { S, kitchen, dishDesc, get net() { return net; }, act };

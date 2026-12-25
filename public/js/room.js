@@ -7,7 +7,7 @@ const PLAYING = ['intro', 'memo', 'cook'];
 
 export const newRoom = (code, now) => ({
   code, phase: 'lobby', touched: now, n: 0, holder: 0, seats: [null, null],
-  settings: { mode: 'th', level: 0, dish: null, memo: 'timed' }, recent: [], history: [],
+  settings: { mode: 'th', level: 0, dish: null, memo: 'timed', cook: 'timed', burn: false }, recent: [], history: [],
   endsAt: null, left: null, round: null,
 });
 
@@ -53,6 +53,9 @@ export function setOnline(room, seat, online, now) {
   return true;
 }
 
+/** Cooking without a clock still has an end, far away, because no end at all means the clock is stopped. */
+const cookMs = (room) => (room.settings.cook === 'free' ? FREE_MS : COOK_MS);
+
 function finishRound(room, now) {
   const r = room.round, left = room.endsAt === null ? room.left : Math.max(0, room.endsAt - now);
   r.result = score(r.task, r.answer, r.work, { left, peeks: r.peeks });
@@ -67,7 +70,7 @@ export function tick(room, now) {
   while (room.endsAt !== null && now >= room.endsAt) {
     const at = room.endsAt; changed = true;
     if (room.phase === 'intro') enter(room, 'memo', room.settings.memo === 'free' ? FREE_MS : MEMO_MS, at);
-    else if (room.phase === 'memo') enter(room, 'cook', COOK_MS, at);
+    else if (room.phase === 'memo') enter(room, 'cook', cookMs(room), at);
     else finishRound(room, at);
   }
   if (room.round?.peekEnds && now >= room.round.peekEnds) { room.round.peekEnds = 0; changed = true; }
@@ -80,9 +83,9 @@ export function nextAlarm(room) {
   return t.length ? Math.min(...t) : null;
 }
 
-function start(room, now, rng) {
+function start(room, now, rng, not = null) {
   const { mode, level, dish } = room.settings;
-  const pool = readyFor(mode).map((d) => d.id), fresh = pool.filter((id) => !room.recent.includes(id));
+  const all = readyFor(mode).map((d) => d.id), other = all.filter((id) => id !== not), pool = other.length ? other : all, fresh = pool.filter((id) => !room.recent.includes(id));
   const id = dish ?? shuffle(fresh.length ? fresh : pool, rng)[0];
   room.recent = [id, ...room.recent.filter((x) => x !== id)].slice(0, 7);
   const { task, answer } = makeRound(id, level, rng);
@@ -111,8 +114,14 @@ export function handle(room, seat, msg, now, rng = Math.random) {
   room.touched = now;
   switch (msg.t) {
     case 'set': {
-      if (!idle) return out(null);
-      const s = room.settings;
+      const s = room.settings; let turned = false;
+      // these two may be turned in the middle of a round
+      if (typeof msg.burn === 'boolean') { s.burn = msg.burn; turned = true; }
+      if ((msg.cook === 'timed' || msg.cook === 'free') && msg.cook !== (s.cook ?? 'timed')) {
+        s.cook = msg.cook; turned = true;
+        if (room.phase === 'cook') enter(room, 'cook', cookMs(room), now);
+      }
+      if (!idle) return out(turned ? 'view' : null);
       if (Object.hasOwn(MODES, msg.mode ?? '')) { s.mode = msg.mode; if (s.dish && !dishesFor(s.mode).some((d) => d.id === s.dish)) s.dish = null; }
       if (LEVELS[msg.level] && Number.isInteger(msg.level)) s.level = msg.level;
       if (msg.dish === null || (typeof msg.dish === 'string' && dishById(msg.dish))) s.dish = msg.dish;
@@ -125,13 +134,19 @@ export function handle(room, seat, msg, now, rng = Math.random) {
       if (!idle || msg.n !== room.n || !bothOnline(room)) return out(null);
       if (room.phase === 'result') { room.holder = 1 - room.holder; room.settings.dish = null; }
       start(room, now, rng); return 'view';
+    case 'skip': { // another dish at once, with the same person telling
+      if (!PLAYING.includes(room.phase) || msg.n !== room.n || !bothOnline(room)) return out(null);
+      const { settings } = room, pool = readyFor(settings.mode).map((d) => d.id), id = msg.dish ?? null;
+      if (id !== null && !pool.includes(id)) return out(null);
+      settings.dish = id; start(room, now, rng, r.task.dish); return 'view';
+    }
     case 'lobby':
       if (msg.n !== room.n || room.phase === 'lobby') return out(null);
       if (room.phase === 'result') room.holder = 1 - room.holder;
       room.phase = 'lobby'; room.endsAt = room.left = null; room.round = null; return 'view';
     case 'ready':
       if (room.phase !== 'memo' || seat !== room.holder || room.endsAt === null) return out(null);
-      enter(room, 'cook', COOK_MS, now); return 'view';
+      enter(room, 'cook', cookMs(room), now); return 'view';
     case 'peek':
       if (room.phase !== 'cook' || seat !== room.holder || room.endsAt === null || r.peeks >= PEEKS || r.peekEnds) return out(null);
       r.peeks++; r.peekEnds = now + PEEK_MS; return 'view';
@@ -154,7 +169,7 @@ export function view(room, seat, now) {
     players: room.seats.map((s) => s && { name: s.name, online: s.online }),
     left: room.endsAt === null ? room.left : Math.max(0, room.endsAt - now),
   };
-  if (room.phase === 'memo' && room.settings.memo === 'free') v.free = true; // read for as long as you like
+  if ((room.phase === 'memo' && room.settings.memo === 'free') || (room.phase === 'cook' && room.settings.cook === 'free')) v.free = true; // take as long as you like
   if (!r) return v;
   v.dish = r.task.dish; v.level = r.task.level; v.peeks = r.peeks;
   if (room.phase === 'cook' || room.phase === 'result') { v.task = r.task; v.work = r.work; v.seq = r.seq; }

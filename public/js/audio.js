@@ -1,7 +1,7 @@
 // ASMR procedural kitchen audio: warm stereo synthesis with zero audio files.
 // The AudioContext is unlocked on first user gesture (required by iOS/Safari).
 let ctx, master, comp, warmEq, silkEq, pinkBuf, crackleBuf;
-let sizzleL, sizzleWarm, crackleGain, burnerGain, burnerF, jetGain, on = true;
+let sizzleL, sizzleWarm, crackleGain, burnerGain, burnerF, jetGain, loud = 0.62;
 let hotPan = false, curHeat = null;
 
 function makeStereoBuffers(c) {
@@ -51,7 +51,7 @@ export function unlock() {
       makeStereoBuffers(ctx);
 
       // Warm ASMR master bus: gentle low warmth + silky top rolloff + soft glue compressor.
-      master = ctx.createGain(); master.gain.value = on ? 0.62 : 0;
+      master = ctx.createGain(); master.gain.value = loud;
       warmEq = ctx.createBiquadFilter(); warmEq.type = 'lowshelf'; warmEq.frequency.value = 190; warmEq.gain.value = 2.6;
       silkEq = ctx.createBiquadFilter(); silkEq.type = 'highshelf'; silkEq.frequency.value = 9200; silkEq.gain.value = -3.2;
       comp = ctx.createDynamicsCompressor();
@@ -99,7 +99,8 @@ export function unlock() {
     if (ctx.state !== 'running') ctx.resume()?.catch?.(() => {});
   } catch { ctx = null; }
 }
-export function setSound(v) { on = v; if (ctx) master.gain.setTargetAtTime(v ? 0.62 : 0, ctx.currentTime, 0.025); }
+/** From 0 to 1. Squared, because ears hear the middle of the slider as half as loud that way. */
+export function setVolume(v) { loud = 0.62 * v * v; if (ctx) master.gain.setTargetAtTime(loud, ctx.currentTime, 0.025); }
 export const audioState = () => ctx?.state;
 export function pause() { if (ctx?.state === 'running') ctx.suspend().catch(() => {}); }
 /** How loudly the pan sizzles (0..1) and optional burner heat level (0, 1, 2 or null). */
