@@ -56,7 +56,7 @@ const pic = (file, srgb, grey) => { if (!pics.has(file)) { const c = document.cr
 
 /** `sec` seconds on the grill set the middle; `brown` 0..1 the outside, `marks` 0..1 the bars of the grill. Change them through userData.heat. */
 export function meatSkin(id, { sec = 4, brown = 1, marks = 0 } = {}) {
-  const kind = cutOf(id), L = LOOK[kind], m = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.35 });
+  const kind = cutOf(id), L = LOOK[kind], m = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.42, clearcoat: 0.45, clearcoatRoughness: 0.28 });
   const u = { uSec: { value: clamp((sec - 2) / 8, 0, 1) }, uBrown: { value: brown }, uUnder: { value: brown }, uMarks: { value: marks }, uBurn: { value: 0 } };
   m.userData = { heat: u, whole: true };
   m.onBeforeCompile = (s) => {
@@ -69,7 +69,7 @@ vec3 ramp(float q) { q = clamp(q, 0.0, 1.0) * 4.0; vec3 c = mix(uDeep[0], uDeep[
 // Ground pepper: a few dark, uneven grains, each in its own cell.
 float grains(vec2 p, float some) { vec2 i = floor(p), f = fract(p) - 0.5; float r = sh(i + 3.7), a = sh(i + 9.1) * 6.28; vec2 q = f - (vec2(sh(i), sh(i + 5.0)) - 0.5) * 0.5; q = mat2(cos(a), sin(a), -sin(a), cos(a)) * q; return r < some ? 1.0 - smoothstep(0.7, 1.0, length(q * vec2(4.0, 6.0) / (0.5 + r / some * 0.6))) : 0.0; }
 vec3 meatN(vec3 n, vec3 p, float h, float k) { vec3 dx = dFdx(p), dy = dFdy(p), a = cross(dy, n), b = cross(n, dx); float d = dot(dx, a); vec3 g = sign(d) * (dFdx(h) * a + dFdy(h) * b); return normalize(abs(d) * n - k * g); }
-float mH, mGloss;
+float mH, mGloss, mCoat, mCoatR;
 ` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
 { vec3 w = pow(abs(normalize(vUp)), vec3(4.0)); w /= w.x + w.y + w.z;
   float big = sn(vOn.xz * 3.2 + vOn.y * 4.0), mid = sn(vOn.xz * 9.0 + vOn.y * 11.0);
@@ -81,24 +81,35 @@ float mH, mGloss;
     vec3 crust = uOut * (0.42 + 1.25 * g) * mix(vec3(0.62, 0.55, 0.5), vec3(1.55, 1.4, 1.15), big * 0.55 + mid * 0.45);
     vec3 fatty = mix(vec3(0.93, 0.83, 0.74), vec3(0.4, 0.2, 0.07) * (0.5 + 0.95 * g), got);
     vec3 c = mix(mix(raw, uDeep[4] * (0.65 + 0.7 * g), pale * 0.85), crust, got);
-    c = mix(c, fatty, smoothstep(0.1, 0.75, vFat + (mid - 0.5) * 0.7) * uFatty * 0.85);
+    float fatMask = smoothstep(0.1, 0.75, vFat + (mid - 0.5) * 0.7) * uFatty;
+    c = mix(c, fatty, fatMask * 0.85);
     float line = abs(fract((vOn.x * 0.86 + vOn.z * 0.5) * 3.6 + (big - 0.5) * 0.12) - 0.5), bar = (1.0 - smoothstep(0.1, 0.19, line + (g - 0.46) * 0.22 + (mid - 0.5) * 0.09)) * smoothstep(0.35, 0.75, vUp.y) * uMarks;
     c = mix(c, vec3(0.022, 0.012, 0.008) * (0.6 + g), bar * 0.88);
     float pep = max(grains(vOn.xz * 17.0, 0.2), grains(vOn.xz * 29.0 + 4.0, 0.16)) * smoothstep(0.3, 0.7, vUp.y) * smoothstep(0.15, 0.45, brown); c = mix(c, vec3(0.018, 0.013, 0.01), pep * 0.85);
-    diffuseColor.rgb = mix(c, vec3(0.012, 0.01, 0.009) * (0.5 + g), uBurn * smoothstep(0.1, 0.6, uBurn + big * 0.5));
-    mH = g + pep * 0.5 - bar * 0.35; mGloss = mix(0.4, 0.3 + 0.35 * (1.0 - g), got) + bar * 0.2;
+    float charK = uBurn * smoothstep(0.1, 0.6, uBurn + big * 0.5);
+    diffuseColor.rgb = mix(c, vec3(0.012, 0.01, 0.009) * (0.5 + g), charK);
+    mH = g + pep * 0.5 - bar * 0.35;
+    mGloss = mix(0.4, 0.52 + 0.26 * (1.0 - g) - fatMask * 0.22, got) + bar * 0.22;
+    mGloss = mix(mGloss, 0.88, charK);
+    mCoat = mix(0.38, 0.14 + 0.36 * fatMask + 0.12 * g, got) * (1.0 - bar * 0.75) * (1.0 - charK);
+    mCoatR = mix(0.28, 0.42 - 0.18 * fatMask, got);
   } else {
     vec2 q = vOn.zy; float f = texture2D(uFibre, q * vec2(1.15, 0.62) + vOn.x * 1.7).r, f2 = texture2D(uFibre, q * vec2(2.3, 0.8) - vOn.x).r, h = f * 0.6 + f2 * 0.4, wob = sn(q * 9.0 + vOn.x * 7.0) - 0.5, d = clamp(vDeep + wob * 0.16 * smoothstep(0.0, 0.12, vDeep), 0.0, 1.0);
     float hot = mix(1.0, uSec, smoothstep(0.02, 0.42 + 0.4 * uSec, d)); vec3 c = ramp(hot + (h - 0.5) * 0.12) * (0.5 + 1.0 * h);
     float vein = 1.0 - smoothstep(0.012, 0.045, abs(sn(q * vec2(5.0, 7.0) + vOn.x * 3.0) - 0.5)); c = mix(c, mix(vec3(0.86, 0.62, 0.52), ramp(1.0) * 1.35, uSec), vein * 0.32 * uFatty * smoothstep(0.25, 0.6, d));
     float st = abs(fract(q.x * 5.5 + abs(q.y - 0.16) * 2.4) - 0.5); c = mix(c, vec3(0.95, 0.72, 0.58), uStripe * (1.0 - smoothstep(0.02, 0.09, st)) * 0.55);
     vec3 fat = mix(vec3(0.86, 0.66, 0.42), vec3(0.93, 0.8, 0.6), h); c = mix(c, fat, smoothstep(0.25, 0.7, vFat) * (1.0 - smoothstep(0.2, 0.45, d)) * uFatty);
-    vec3 rim = uOut * (0.6 + 0.9 * h); c = mix(rim, c, smoothstep(0.03, 0.13 + 0.05 * wob, d));
+    float rimK = smoothstep(0.03, 0.13 + 0.05 * wob, d);
+    vec3 rim = uOut * (0.6 + 0.9 * h); c = mix(rim, c, rimK);
     float pep = grains(q * 24.0 + vOn.x * 5.0, 0.06); c = mix(c, vec3(0.03, 0.02, 0.015), pep * 0.8);
-    diffuseColor.rgb = mix(c, c * 0.35, uBurn * (1.0 - d * 0.6)); mH = h; mGloss = mix(0.2, 0.42, uSec) + (0.5 - h) * 0.3;
-  } }`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(mGloss, 0.12, 0.9);').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = meatN(normal, -vViewPosition, mH, vDeep < 0.0 ? 0.03 : 0.016);');
+    float charK = uBurn * (1.0 - d * 0.6);
+    diffuseColor.rgb = mix(c, c * 0.35, charK); mH = h;
+    mGloss = mix(0.62, mix(0.18, 0.44, uSec) + (0.5 - h) * 0.22, rimK);
+    mCoat = mix(0.12, mix(0.76, 0.26, uSec), rimK) * (1.0 - charK);
+    mCoatR = mix(0.42, mix(0.15, 0.32, uSec), rimK);
+  } }`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(mGloss, 0.14, 0.92);').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat = clamp(mCoat, 0.0, 1.0);\nmaterial.clearcoatRoughness = clamp(mCoatR, 0.08, 0.85);\n#endif').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = meatN(normal, -vViewPosition, mH, vDeep < 0.0 ? 0.03 : 0.016);');
   };
-  m.customProgramCacheKey = () => 'steak'; return m;
+  m.customProgramCacheKey = () => 'steak2'; return m;
 }
 
 // Beef is a real rib steak, scanned: raw, its colour is the scan's and nothing else. Heat only darkens it, and keeps every fibre and fat seam.
@@ -109,7 +120,7 @@ export const TRAY = 0.2;
 export function makeTray() {
   const g = new THREE.Group(), fill = () => {
     const o = partsOf('tray')?.tray; if (!o) return false; for (const c of [...g.children]) { c.geometry.dispose(); c.removeFromParent(); }
-    const m = new THREE.Mesh(o, kept('trayskin', () => new THREE.MeshStandardMaterial({ map: scan('s_tray', true), normalMap: scan('s_tray_n'), color: '#96604a', roughness: 0.58 }))); m.scale.setScalar(0.88); m.castShadow = m.receiveShadow = true; g.add(m); return true;
+    const m = new THREE.Mesh(o, kept('trayskin', () => new THREE.MeshStandardMaterial({ map: scan('s_tray', true), normalMap: scan('s_tray_n'), normalScale: new THREE.Vector2(1.25, 1.25), color: '#96604a', roughness: 0.56 }))); m.scale.setScalar(0.88); m.castShadow = m.receiveShadow = true; g.add(m); return true;
   };
   if (!fill()) { const m = new THREE.Mesh(new THREE.BoxGeometry(3.5, TRAY, 2.3).translate(0, TRAY / 2, 0), new THREE.MeshStandardMaterial({ color: '#7a4327', roughness: 0.6 })); m.castShadow = m.receiveShadow = true; g.add(m); loadShapes(['tray']).then(fill); }
   return g;
@@ -125,12 +136,12 @@ export function cookedCut(cuts, sec, burn = 0) {
   return { g, L, edges, skin: m };
 }
 export function ribSkin({ brown = 0 } = {}) {
-  const m = new THREE.MeshPhysicalMaterial({ map: scan('s_ribeye', true), normalMap: scan('s_ribeye_n'), roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.4 });
+  const m = new THREE.MeshPhysicalMaterial({ map: scan('s_ribeye', true), normalMap: scan('s_ribeye_n'), normalScale: new THREE.Vector2(1.15, 1.15), roughness: 0.5, clearcoat: 0.42, clearcoatRoughness: 0.3 });
   const u = { uSec: { value: 0 }, uBrown: { value: brown }, uUnder: { value: brown }, uMarks: { value: 0 }, uBurn: { value: 0 } }; m.userData = { heat: u, whole: true };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u, { uGrain: { value: pic('s_crust', false, '#767676') } });
     s.vertexShader = 'varying vec3 vOn;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvOn = position;');
-    s.fragmentShader = `uniform float uBrown, uUnder, uBurn; uniform sampler2D uGrain; varying vec3 vOn; float mGloss;
+    s.fragmentShader = `uniform float uBrown, uUnder, uBurn; uniform sampler2D uGrain; varying vec3 vOn; float mGloss, mCoat, mCoatR;
 float sh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float sn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(sh(i), sh(i + vec2(1, 0)), f.x), mix(sh(i + vec2(0, 1)), sh(i + vec2(1, 1)), f.x), f.y); }
 ` + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
@@ -138,9 +149,19 @@ float sn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   float g = texture2D(uGrain, vOn.xz * 0.62 + vOn.y * 0.3).r, brown = mix(uUnder, uBrown, smoothstep(0.12, 0.44, vOn.y)), got = clamp(brown * 2.2 - (1.0 - big * 0.5 - mid * 0.25 - g * 0.3) * 0.75, 0.0, 1.0), pale = clamp(brown * 6.0, 0.0, 1.0);
   float d = clamp(l / mix(0.13, 0.42, fat), 0.35, 1.9);
   vec3 grey = mix(vec3(0.27, 0.15, 0.1), vec3(0.5, 0.37, 0.25), fat) * mix(1.0, d, 0.7), crust = mix(vec3(0.125, 0.048, 0.019), vec3(0.3, 0.135, 0.048), fat * 0.85) * mix(1.0, d, 0.55) * (0.35 + 1.0 * g) * mix(0.55, 1.4, big * 0.5 + mid * 0.5);
-  vec3 c = mix(mix(raw, grey, pale * 0.85), crust, got); diffuseColor.rgb = mix(c, vec3(0.012, 0.01, 0.009) * (0.5 + g), uBurn * smoothstep(0.1, 0.6, uBurn + big * 0.5)); mGloss = mix(0.46, 0.28 + 0.3 * (1.0 - g), got); }`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mGloss;');
+  vec3 c = mix(mix(raw, grey, pale * 0.85), crust, got);
+  float charK = uBurn * smoothstep(0.1, 0.6, uBurn + big * 0.5);
+  diffuseColor.rgb = mix(c, vec3(0.012, 0.01, 0.009) * (0.5 + g), charK);
+  // Crisp matte Maillard ridges vs glistening rendered fat seams and butter-basted valleys
+  float pocket = clamp(fat * 0.65 + (1.0 - g) * 0.35, 0.0, 1.0);
+  mGloss = mix(0.38, mix(0.68, 0.26, pocket), got);
+  mGloss = mix(mGloss, 0.88, charK);
+  mCoat = mix(0.42, mix(0.12, 0.56, pocket), got) * (1.0 - charK);
+  mCoatR = mix(0.26, mix(0.44, 0.18, pocket), got); }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(mGloss, 0.14, 0.92);')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat = clamp(mCoat, 0.0, 1.0);\nmaterial.clearcoatRoughness = clamp(mCoatR, 0.08, 0.85);\n#endif');
   };
-  m.customProgramCacheKey = () => 'rib'; return m;
+  m.customProgramCacheKey = () => 'rib2'; return m;
 }
 /** What lies in the pan: the scan for beef once it is here, else the shaped meat. */
 export const wholeCut = (id) => { const rib = cutOf(id) === 'beef' && partsOf('ribeye')?.steak; return rib ? [rib, ribSkin(), 0.96] : [meatGeo(cutOf(id)), meatSkin(id, { brown: 0 }), 1.08]; };
@@ -198,27 +219,65 @@ function ribCut(rib, cuts, sec, burn) {
 }
 /** The cut faces: the picture's own colours are medium rare; longer in the pan the pink closes in from the edge, then goes. */
 export function sliceSkin(sec) {
-  const m = new THREE.MeshPhysicalMaterial({ map: scan('s_slices', true), bumpMap: scan('s_slices', true), bumpScale: 1.6, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.35 }), u = { uSec: { value: clamp((sec - 4) / 6, 0, 1) }, uRare: { value: clamp((4 - sec) / 2, 0, 1) }, uBurn: { value: 0 } }; m.userData = { heat: u, whole: true };
+  const m = new THREE.MeshPhysicalMaterial({ map: scan('s_slices', true), bumpMap: scan('s_slices', true), bumpScale: 1.85, roughness: 0.42, clearcoat: 0.55, clearcoatRoughness: 0.24 }), u = { uSec: { value: clamp((sec - 4) / 6, 0, 1) }, uRare: { value: clamp((4 - sec) / 2, 0, 1) }, uBurn: { value: 0 } }; m.userData = { heat: u, whole: true };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u, { uGrain: { value: pic('s_crust', false, '#767676') } });
     s.vertexShader = 'attribute float aSide, aDeep; varying float vSide, vDeep; varying vec3 vOn;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvOn = position; vSide = aSide; vDeep = aDeep;');
-    s.fragmentShader = `uniform float uSec, uRare, uBurn; uniform sampler2D uGrain; varying float vSide, vDeep; varying vec3 vOn;
+    s.fragmentShader = `uniform float uSec, uRare, uBurn; uniform sampler2D uGrain; varying float vSide, vDeep; varying vec3 vOn; float mRough, mCoat, mCoatR;
 ` + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
 { vec3 c = diffuseColor.rgb * 0.8; float l = dot(c, vec3(0.3, 0.59, 0.11)), pink = smoothstep(0.42, 0.66, (c.r - c.g) / max(c.r, 0.02)) * smoothstep(0.03, 0.09, c.r);
   float g = texture2D(uGrain, vec2(vOn.x + vOn.z, vOn.y * 1.6) * 0.8).r, g2 = texture2D(uGrain, vec2(vOn.z - vOn.x, vOn.y) * 1.9).r;
   float done = clamp(uSec * 2.6 - vDeep * 1.7 * (1.0 - smoothstep(0.4, 1.0, uSec)), 0.0, 1.0); vec3 cooked = mix(vec3(0.36, 0.215, 0.15), vec3(0.25, 0.165, 0.115), uSec) * clamp(l / 0.13, 0.4, 1.7);
   c = mix(c, mix(mix(c, cooked, 0.35 * smoothstep(0.0, 0.3, uSec)), cooked, done), pink); c = mix(c, c * vec3(1.05, 0.72, 0.72), pink * uRare);
-  vec3 crust = mix(vec3(0.05, 0.02, 0.009), vec3(0.24, 0.105, 0.04), smoothstep(0.25, 0.75, g * 0.6 + g2 * 0.4)); c = mix(c, crust, smoothstep(0.15, 0.75, vSide + (g2 - 0.5) * 0.5));
-  diffuseColor.rgb = mix(c, vec3(0.012, 0.01, 0.009) * (0.5 + g), uBurn * mix(0.35, 1.0, vSide)); }`);
+  float edge = smoothstep(0.15, 0.75, vSide + (g2 - 0.5) * 0.5);
+  vec3 crust = mix(vec3(0.05, 0.02, 0.009), vec3(0.24, 0.105, 0.04), smoothstep(0.25, 0.75, g * 0.6 + g2 * 0.4)); c = mix(c, crust, edge);
+  float charK = uBurn * mix(0.35, 1.0, vSide);
+  diffuseColor.rgb = mix(c, vec3(0.012, 0.01, 0.009) * (0.5 + g), charK);
+  // Wet glossy cut-face (highest sheen on rosy rare/medium-rare meat) vs dry matte charred crust
+  float juicy = (1.0 - edge) * (1.0 - 0.62 * uSec) * (0.65 + 0.35 * pink);
+  mRough = mix(mix(0.21, 0.46, uSec) + (0.5 - g2) * 0.12, 0.58 + 0.24 * (1.0 - g), edge);
+  mRough = mix(mRough, 0.88, charK);
+  mCoat = mix(0.1 + 0.12 * g, 0.74 * juicy + 0.14, 1.0 - edge) * (1.0 - charK);
+  mCoatR = mix(0.15 + 0.14 * uSec + (0.5 - g2) * 0.06, 0.44, edge); }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(mRough, 0.14, 0.92);')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat = clamp(mCoat, 0.0, 1.0);\nmaterial.clearcoatRoughness = clamp(mCoatR, 0.08, 0.85);\n#endif');
   };
-  m.customProgramCacheKey = () => 'slice'; return m;
+  m.customProgramCacheKey = () => 'slice2'; return m;
 }
-/** Served as in the photos: one piece whole at the back of the board, thick slices side by side in front of it. */
+/** Soft feathered organic steak-jus and herb-butter sheen texture that pools subtly under carved slices. */
+const jusTex = () => kept('justex', () => {
+  const c = document.createElement('canvas'), x = c.getContext('2d'), S = 256, H = S / 2; c.width = c.height = S;
+  const blob = (cx, cy, rx, ry, a) => { x.save(); x.translate(cx, cy); x.scale(rx, ry); const g = x.createRadialGradient(0, 0, 0.1, 0, 0, 1); g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(0.55, `rgba(255,255,255,${a * 0.65})`); g.addColorStop(0.85, `rgba(255,255,255,${a * 0.18})`); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.beginPath(); x.arc(0, 0, 1, 0, TAU); x.fill(); x.restore(); };
+  blob(H, H, 102, 74, 0.62); blob(H - 46, H + 10, 56, 44, 0.45); blob(H + 44, H - 8, 52, 40, 0.42); blob(H + 6, H + 22, 68, 36, 0.35);
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
+});
+/** Served as in the photos: one piece whole at the back of the board, thick slices side by side in front of it, with resting jus sheen and flaky sea salt. */
 export function served(id, sec, burn = 0) {
   const g = new THREE.Group(), [geo, skin, k] = wholeCut(id), h = skin.userData.heat, m = sliceSkin(sec), put = (o, x, z, a) => { o.position.set(x, TRAY, z); o.rotation.y = a; o.castShadow = o.receiveShadow = true; g.add(o); return o; };
   h.uBrown.value = h.uUnder.value = 1; h.uBurn.value = m.userData.heat.uBurn.value = burn; if (h.uSec) h.uSec.value = 1;
   put(new THREE.Mesh(geo, skin), -0.12, -0.42, 0.06).scale.setScalar(k * 0.94);
-  [[0, -1.02, 0.52, 1.42], [1, -0.5, 0.57, 1.5], [3, 0.06, 0.54, 1.62], [2, 0.6, 0.5, 1.72]].forEach(([i, x, z, a]) => put(new THREE.Mesh(slab(i), m), x, z, a).scale.setScalar(0.9));
+  const rows = [[0, -1.02, 0.52, 1.42], [1, -0.5, 0.57, 1.5], [3, 0.06, 0.54, 1.62], [2, 0.6, 0.5, 1.72]];
+  rows.forEach(([i, x, z, a]) => put(new THREE.Mesh(slab(i), m), x, z, a).scale.setScalar(0.9));
+  // Subtle glossy steak jus & butter glaze pooling under the carved slices (ruby-amber for rare/med-rare, richer brown for well-done)
+  const doneK = clamp((sec - 4) / 6, 0, 1);
+  const jusColor = new THREE.Color('#5a180c').lerp(new THREE.Color('#42200e'), doneK);
+  const jus = new THREE.Mesh(
+    kept('jusgeo', () => new THREE.PlaneGeometry(2.05, 0.96).rotateX(-Math.PI / 2)),
+    new THREE.MeshPhysicalMaterial({ color: jusColor, alphaMap: jusTex(), transparent: true, opacity: mix(0.68, 0.42, doneK), roughness: 0.14, clearcoat: 0.92, clearcoatRoughness: 0.1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }),
+  );
+  jus.position.set(-0.22, TRAY + 0.004, 0.44); jus.castShadow = false; jus.receiveShadow = true; jus.renderOrder = 1; g.add(jus);
+  // Finishing flaky Maldon sea-salt crystals catching crisp lamp highlights along the carved slices (InstancedMesh: 1 draw call, ignored by groundOf)
+  const flakeGeo = kept('saltflake', () => { const e = new THREE.OctahedronGeometry(0.017, 0); e.scale(1.35, 0.42, 1.05); return e; });
+  const flakeMat = kept('saltmat', () => new THREE.MeshStandardMaterial({ color: '#fbf8f0', roughness: 0.22, metalness: 0.05 }));
+  const flakes = new THREE.InstancedMesh(flakeGeo, flakeMat, rows.length * 4), dummy = new THREE.Object3D();
+  let fi = 0;
+  for (const [, sx, sz, sa] of rows) for (let j = 0; j < 4; j++) {
+    const ox = (hash(fi, 1, 3) - 0.5) * 0.18, oz = (hash(fi, 5, 7) - 0.5) * 0.36;
+    dummy.position.set(sx + ox, TRAY + 0.244 + hash(fi, 2, 9) * 0.006, sz + oz);
+    dummy.rotation.set(hash(fi, 3, 1) * 0.5, sa + hash(fi, 4, 2) * TAU, hash(fi, 6, 4) * 0.5);
+    dummy.scale.setScalar(0.7 + hash(fi, 8, 5) * 0.75); dummy.updateMatrix(); flakes.setMatrixAt(fi++, dummy.matrix);
+  }
+  flakes.instanceMatrix.needsUpdate = true; flakes.castShadow = false; flakes.receiveShadow = true; g.add(flakes);
   return g;
 }
 
@@ -239,8 +298,8 @@ export const rosemary = () => kept('rosemary', () => {
   function v3(p) { pos.push(p.x, Math.max(0.004, p.y), p.z); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 });
-export const rosemaryMat = () => kept('rosemat', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, side: THREE.DoubleSide }));
+export const rosemaryMat = () => kept('rosemat', () => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.44, clearcoat: 0.24, clearcoatRoughness: 0.36, side: THREE.DoubleSide }));
 
 /** One roasted clove: fat at the root, drawn to a bent tip, golden with toasted patches. */
 export const clove = () => kept('clove', () => { const g = new THREE.SphereGeometry(1, 28, 20).rotateZ(-Math.PI / 2), p = g.attributes.position, col = [], gold = C('#dda548'), pale = C('#f3d592'), toast = C('#8a4a18'), c = new THREE.Color(); for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const k = x > -0.25 ? mix(1, 0.62, soft(clamp((x + 0.25) / 1.1, 0, 1))) : 1, n = noise(x * 2 + 5, y * 2, z * 2); y *= k * 0.66; z *= k * 0.74 * (z > 0 ? 0.7 : 1); p.setXYZ(i, (x < -0.8 ? -0.8 + (x + 0.8) * 0.3 : x) * 1.2 + 0.02 * n, (y + 0.03 * n), z + 0.2 * Math.max(0, x) ** 2); c.copy(gold).lerp(pale, clamp(0.5 + n * 0.8, 0, 1)).lerp(toast, clamp((noise(x * 3, y * 3 + 9, z * 3) - 0.08) * 2.2 + (y > 0.45 ? 0.25 : 0), 0, 0.8)); col.push(c.r, c.g, c.b); } g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g; });
-export const cloveMat = () => kept('clovemat', () => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.38, clearcoat: 0.4, clearcoatRoughness: 0.3 }));
+export const cloveMat = () => kept('clovemat', () => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.36, clearcoat: 0.48, clearcoatRoughness: 0.26 }));
