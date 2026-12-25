@@ -133,6 +133,12 @@ test('reset clears the station', () => {
   assert.deepEqual(w, newWork(task));
 });
 
+test('a cooked steak comes off in thin even slices, wherever the blade is', () => {
+  const { task } = makeRound('steak', 2, rng(3)), at = task.steps.findIndex((s) => s.cooked), w = newWork(task), st = w.st[at]; w.at = at;
+  for (const x of [0.5, 0.2, 0.9, 0.5]) assert.ok(apply(task, w, { k: 'cut', at: x }));
+  assert.equal(st.cuts.length, 4); const e = [...st.cuts, 1]; for (let i = 1; i < e.length; i++) assert.ok(Math.abs(e[i] - e[i - 1] - 1 / 15) < 1e-9);
+  for (let i = 0; i < 30; i++) assert.ok(apply(task, w, { k: 'cut', at: 0.5 })); assert.equal(st.cuts.length, 14); assert.ok(st.cuts[0] > 0.06);
+});
 test('even cuts beat uneven cuts', () => { assert.equal(evenness([0.25, 0.5, 0.75]), 1); assert.ok(evenness([0.1, 0.2, 0.3]) < 0.4); });
 test('slot references follow what the cook picked', () => { const { task } = makeRound('krapao', 2, rng(1)); task.given = {}; assert.equal(resolve(task, { 'slot:meat': 'tofu' }, '@meat'), 'tofu'); });
 

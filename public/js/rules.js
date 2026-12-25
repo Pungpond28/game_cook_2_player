@@ -32,8 +32,11 @@ export function placeCut(cuts, at, most = DRAWN, thin = THIN) {
   for (let i = 0; i < e.length - 1; i++) { const a = e[i] + thin, b = e[i + 1] - thin; if (b < a) continue; const p = Math.min(b, Math.max(a, at)), d = Math.abs(p - at); if (d < far) { far = d; best = p; } }
   return best;
 }
+/** A cooked steak comes off one end in thin even slices: each stroke takes the next one, wherever the blade was. */
+export const SLICE = 1 / 15;
 /** Where a chop on `id` leaves a new cut, or null: then what lies there is chopped again. `x`: the other way, across the slices. */
-export function cutSpot(id, w, at, x) {
+export function cutSpot(id, w, at, x, cooked) {
+  if (cooked && !x) { const next = Math.min(1, ...(w.cuts ?? [])) - SLICE; return next < SLICE - 1e-6 ? null : next; }
   const list = (x ? w.cross : w.cuts) ?? []; if (x) return placeCross(list, at); if (SAWN.has(id)) return placeCut(list, at); // across, cubes come first: only when they are all there is it minced
   const i = list.filter((c) => c <= at).length, a = (i ? list[i - 1] : 0) + BIT, b = (i < list.length ? list[i] : 1) - BIT;
   return list.length >= DRAWN || b < a ? null : Math.min(b, Math.max(a, at));
@@ -192,7 +195,7 @@ export function apply(task, work, act) {
     case 'cut':
       if (s.kind !== 'chop' || byHand(task, work.picks, s) || nextPrep(task, work.picks, s, w) || !num(act.at, 0.01, 0.99)) return false;
       {
-        const id = resolve(task, work.picks, s.item), at = cutSpot(id, w, act.at, act.x), list = act.x ? (w.cross ??= []) : w.cuts; w.n = chops(w) + 1;
+        const id = resolve(task, work.picks, s.item), at = cutSpot(id, w, act.at, act.x, s.cooked), list = act.x ? (w.cross ??= []) : w.cuts; w.n = chops(w) + 1;
         if (at !== null) { list.push(at); list.sort((a, b) => a - b); }
         else if (!SAWN.has(id)) { const f = w.fine ??= Array(ZONES).fill(0); if (!act.x) f[Math.min(ZONES - 1, Math.floor(act.at * ZONES))]++; else for (let k = 0; k < 3; k++) f[f.indexOf(Math.min(...f))]++; } // across, the blade goes through all of them
       } return true;
@@ -304,7 +307,7 @@ export function score(task, answer, work, { left = 0, peeks = 0, burn = false } 
         if (no('peel')) prepNotes.push('ลืมแกะเปลือกกุ้ง!');
         if (no('vein')) prepNotes.push('ลืมเอาขี้กุ้งออก!');
       } else if (s.crush) mean((x) => (x.prep?.length ?? 0) / CRUSH.length);
-      else mean((x) => { const n = chops(x); return Math.min(1, n / 4) * (0.45 + 0.55 * Math.max(neat(x), Math.min(1, (n - 14) / 16))); }); // minced is even enough
+      else mean((x) => { const n = chops(x); return Math.min(1, n / 4) * (0.45 + 0.55 * Math.max(s.cooked && !x.cross?.length ? 1 : neat(x), Math.min(1, (n - 14) / 16))); }); // minced is even enough
     }
     if (s.hot) { q.push(w.warm ?? 0); if (w.warm < 0.6) prepNotes.push('วางเนื้อตอนกระทะยังไม่ร้อนจัด'); }
     if (s.eggs) q.push(w.eggs.length ? w.eggs.reduce((a, b) => a + b, 0) / w.eggs.length : 0);
