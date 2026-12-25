@@ -110,7 +110,7 @@ export class Kitchen {
     const sun = this.sun = new THREE.DirectionalLight('#ffe3bd', 3.6); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.radius = 4; sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.012;
     this.scene.add(sun, sun.target, new THREE.HemisphereLight('#e2d2c4', '#3a2014', 0.24));
     const rim = new THREE.DirectionalLight('#ffd9b0', 0.55); rim.position.set(-4, 7, 7); this.scene.add(rim);
-    this.fire = new THREE.PointLight('#ff9a52', 0, 2.6, 2); this.fire.position.set(0, 0.42, 0); this.scene.add(this.fire); // glow of the burner
+    this.fire = new THREE.SpotLight('#ff9a52', 0, 2.6, 1.45, 1, 2); this.fire.position.set(0, 0.42, 0); this.scene.add(this.fire, this.fire.target); // glow of the burner: a light goes through metal, so on the stove it only shines down
     // The table: a thick top with a raised rail along the far side. `bench` stands at the far edge; aim() says where that is.
     const bench = this.bench = new THREE.Group(); this.scene.add(bench); const wood = new THREE.MeshStandardMaterial({ ...counterMaps(), bumpScale: 1.2 }), planks = wood.clone(); planks.color.set('#6a5a50'); planks.roughness = 0.8; loadWood(wood); loadWood(planks, WOODS.planks); dimAway(wood); dimAway(planks, 1);
     const slab = new THREE.PlaneGeometry(78, 40); slab.translate(0, -20, 0); slab.attributes.uv.array.forEach((v, i, a) => (a[i] = v * 3)); { const top = mesh(slab, wood, 0, 0, 0, bench); top.rotation.x = -Math.PI / 2; top.castShadow = false; top.renderOrder = -1; this.top = top; }
@@ -682,7 +682,7 @@ export class Kitchen {
     if (hue && !this.flowing) this.shade(true); if (d?.kind === 'cook' && this.burnTo) this.scorch(dt);
     const lit = this.stove ? (this.heat === null ? 0 : [1.1, 1.6, 2.2][this.heat]) : this.vessel?.glow || d?.vessel === 'grill' ? 9 : 0, fl = this.flareT < 1 ? Math.sin(this.flareT * Math.PI) : 0;
     if (this.stove && this.heat !== null) this.fire.color.lerp(FIRE_COL[this.heat], Math.min(1, dt * 8));
-    this.fire.intensity = lit * (0.92 + 0.08 * Math.sin(T * 17)) + fl * 1.5;
+    this.fire.target.position.y = this.stove ? -1 : 2; this.fire.intensity = lit * (0.92 + 0.08 * Math.sin(T * 17)) + fl * 1.5;
     this.flareT = Math.min(1, this.flareT + dt / 0.55);
     this.flare.forEach((s, i) => { s.visible = fl > 0 && this.effects; if (!s.visible) return; const a = i * 2.4 + T * 3; s.position.set(Math.cos(a) * 0.9, 1.3 + fl * (0.35 + (i % 3) * 0.4), Math.sin(a) * 0.4 - 1.35); s.scale.set(0.8 + fl * 0.6, 0.9 + fl * 1.5, 1); s.material.opacity = fl * 0.26; });
     if (this.vessel?.deep) { const b = this.bits.findLast?.((q) => q.pool), c = this.vessel.deep.material.color; if (b) c.lerp(DEEP.copy(b.raw).multiplyScalar(0.5), 0.06); }
