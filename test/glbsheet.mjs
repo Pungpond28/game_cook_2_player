@@ -1,6 +1,6 @@
 // Contact sheet of GLB files. Usage: node test/glbsheet.mjs <dir> <out.png> [cols] [name,name…]
 import { chromium } from 'playwright-core'; import fs from 'node:fs'; import path from 'node:path';
-const [dir, out, cols = '9', only] = process.argv.slice(2), W = 190;
+const [dir, out, cols = '9', only] = process.argv.slice(2), W = +(process.env.W ?? 190);
 const names = only ? only.split(',') : fs.readdirSync(dir).filter((f) => f.endsWith('.glb')).map((f) => f.slice(0, -4));
 const b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11'] }), rows = Math.ceil(names.length / cols), p = await b.newPage({ viewport: { width: W * cols, height: (W + 16) * rows } });
 

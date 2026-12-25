@@ -1,8 +1,9 @@
 # โมเดลทั้งหมดในเกม
 
-- ไฟล์ที่เกมใช้จริงอยู่ใน [public/models](public/models) (.glb 117 ไฟล์, ลายผิว .webp 31 ไฟล์)
+- ไฟล์ที่เกมใช้จริงอยู่ใน [public/models](public/models) (.glb 119 ไฟล์, ลายผิว .webp 31 ไฟล์)
 - โหลดทั้งชุด: กด Code → Download ZIP ในหน้าแรกของ repo
 - ต้นฉบับมาจากเว็บแจกโมเดล ย่อขนาดและปรับสีใน Blender ด้วยสคริปต์ใน [tools/blender](tools/blender)
+- ปั้นเองทั้งชิ้น: `spring_onion.glb` และ `chinese_sausage.glb` ([made_d4.py](tools/blender/made_d4.py)) เพราะหาโมเดลที่ใช้ได้ไม่เจอ
 - โมเดล CC BY ต้องให้เครดิตผู้ทำเสมอ ห้ามลบหน้าเครดิตในเกม (`public/js/credits.js`)
 - ไฟล์รวม `cook-duo-models.blend` (430 MB) ใหญ่เกินที่ GitHub รับ (100 MB ต่อไฟล์) จึงไม่ได้อยู่ใน repo
 
@@ -25,7 +26,8 @@
 | [b_square.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/b_square.glb) | 103 KB |
 | [b_squeeze.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/b_squeeze.glb) | 65 KB |
 | [b_turner.glb](https://github.com/Pungpond28/game_cook_2_player/blob/feat/wok-hei-v2/public/models/b_turner.glb) | 244 KB |
-| [baby_corn.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/baby_corn.glb) | 76 KB |
+| [baby_corn.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/baby_corn.glb) | 467 KB |
+| [baby_corn_bit.glb](https://github.com/Pungpond28/game_cook_2_player/blob/feat/wok-hei-v2/public/models/baby_corn_bit.glb) | 76 KB |
 | [bacon.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/bacon.glb) | 69 KB |
 | [banana.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/banana.glb) | 125 KB |
 | [basil.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/basil.glb) | 205 KB |
@@ -36,19 +38,19 @@
 | [bun.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/bun.glb) | 138 KB |
 | [butter.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/butter.glb) | 37 KB |
 | [cabbage.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/cabbage.glb) | 88 KB |
-| [carrot.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/carrot.glb) | 59 KB |
+| [carrot.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/carrot.glb) | 158 KB |
 | [cashew.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/cashew.glb) | 51 KB |
 | [chashu.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/chashu.glb) | 34 KB |
 | [cheese.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/cheese.glb) | 84 KB |
-| [chicken.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/chicken.glb) | 116 KB |
+| [chicken.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/chicken.glb) | 451 KB |
 | [chili_fried.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/chili_fried.glb) | 87 KB |
-| [chili_green.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/chili_green.glb) | 26 KB |
-| [chili_red.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/chili_red.glb) | 26 KB |
-| [chinese_sausage.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/chinese_sausage.glb) | 57 KB |
+| [chili_green.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/chili_green.glb) | 94 KB |
+| [chili_red.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/chili_red.glb) | 95 KB |
+| [chinese_sausage.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/chinese_sausage.glb) | 251 KB |
 | [choco.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/choco.glb) | 41 KB |
 | [chopsticks.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/chopsticks.glb) | 65 KB |
-| [coriander.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/coriander.glb) | 82 KB |
-| [coriander_leaf.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/coriander_leaf.glb) | 28 KB |
+| [coriander.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/coriander.glb) | 128 KB |
+| [coriander_leaf.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/coriander_leaf.glb) | 75 KB |
 | [corn.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/corn.glb) | 137 KB |
 | [crab.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/crab.glb) | 61 KB |
 | [cucumber.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/cucumber.glb) | 50 KB |
@@ -63,13 +65,14 @@
 | [fried_garlic.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/fried_garlic.glb) | 202 KB |
 | [fried_shallot.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/fried_shallot.glb) | 279 KB |
 | [galangal.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/galangal.glb) | 136 KB |
-| [garlic.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/garlic.glb) | 78 KB |
-| [ham.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/ham.glb) | 93 KB |
-| [kale.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/kale.glb) | 55 KB |
-| [kale_leaf.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/kale_leaf.glb) | 22 KB |
+| [garlic.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/garlic.glb) | 191 KB |
+| [ham.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/ham.glb) | 362 KB |
+| [kale.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/kale.glb) | 125 KB |
+| [kale_leaf.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/kale_leaf.glb) | 91 KB |
 | [lemon_leaf.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/lemon_leaf.glb) | 42 KB |
+| [lemongrass.glb](https://github.com/Pungpond28/game_cook_2_player/blob/feat/wok-hei-v2/public/models/lemongrass.glb) | 25 KB |
 | [lettuce.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/lettuce.glb) | 250 KB |
-| [lime.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/lime.glb) | 109 KB |
+| [lime.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/lime.glb) | 386 KB |
 | [long_bean.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/long_bean.glb) | 12 KB |
 | [macaroni.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/macaroni.glb) | 44 KB |
 | [mango.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/mango.glb) | 55 KB |
@@ -84,7 +87,7 @@
 | [noodle_flat.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/noodle_flat.glb) | 157 KB |
 | [noodle_thin.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/noodle_thin.glb) | 184 KB |
 | [olive.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/olive.glb) | 20 KB |
-| [onion.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/onion.glb) | 113 KB |
+| [onion.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/onion.glb) | 277 KB |
 | [papaya.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/papaya.glb) | 65 KB |
 | [paste.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/paste.glb) | 196 KB |
 | [peanut.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/peanut.glb) | 69 KB |
@@ -109,7 +112,7 @@
 | [shrimp.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/shrimp.glb) | 95 KB |
 | [spinach.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/spinach.glb) | 55 KB |
 | [spinach_leaf.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/spinach_leaf.glb) | 29 KB |
-| [spring_onion.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/spring_onion.glb) | 25 KB |
+| [spring_onion.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/spring_onion.glb) | 227 KB |
 | [sprout.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/sprout.glb) | 18 KB |
 | [squid.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/squid.glb) | 101 KB |
 | [squid_ring.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/squid_ring.glb) | 26 KB |
@@ -204,6 +207,7 @@
 | CC0 クマエビ Green Tiger Prawn, P. semisulcatus | ffish.asia / floraZia.com | https://sketchfab.com/3d-models/af273265e0324bc4a645ebad96c254df | CC0 |
 | tomato | B.F.C | https://sketchfab.com/3d-models/e1b22565fc6942a2866bdf8b51cf567a | CC BY 4.0 |
 | Tomato | Businessuse | https://sketchfab.com/3d-models/a201548833ce422aa70d4685f6403e2d | CC BY 4.0 |
+| Red Chili Pepper | kabage | https://sketchfab.com/3d-models/220d80c0d9a9402aabfe945982251ad6 | CC BY 4.0 |
 
 ## ของที่สร้างด้วยโค้ด (ไม่มีไฟล์โมเดล)
 

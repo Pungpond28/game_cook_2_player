@@ -67,5 +67,6 @@ export const CREDITS = [
   ["CC0 クマエビ Green Tiger Prawn, P. semisulcatus", "ffish.asia / floraZia.com", "https://sketchfab.com/3d-models/af273265e0324bc4a645ebad96c254df", "CC0"],
   ["tomato", "B.F.C", "https://sketchfab.com/3d-models/e1b22565fc6942a2866bdf8b51cf567a", "CC BY 4.0"],
   ["Tomato", "Businessuse", "https://sketchfab.com/3d-models/a201548833ce422aa70d4685f6403e2d", "CC BY 4.0"],
+  ["Red Chili Pepper", "kabage", "https://sketchfab.com/3d-models/220d80c0d9a9402aabfe945982251ad6", "CC BY 4.0"],
   ["Dark Wooden Planks", "Poly Haven", "https://polyhaven.com/a/dark_wooden_planks", "CC0"],
 ];
