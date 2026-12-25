@@ -182,6 +182,7 @@ test('som tam is made in the real order', () => {
 /** The order in the pan, the bottles, the choices: written out once more, so that a slip in dishes.js is noticed. */
 const REAL = {
   khao_pad: { order: [['garlic', '@meat', 'egg', 'rice', 'sauce_mix', '@veg']], bottles: ['soy', 'sugar', 'pepper'], never: ['palm', 'pla_ra', 'coconut', 'ketchup', 'chili_sauce', 'sesame_oil'], meat: ['shrimp', 'pork', 'chicken', 'ham', 'chinese_sausage'] },
+  steak: { order: [['@meat', '@side'], ['butter', 'garlic', 'stock', 'sauce_mix']], bottles: ['salt', 'olive_oil', 'pepper', 'cream', 'mustard', 'soy'], never: ['pla_ra', 'fish', 'tamarind', 'coconut', 'palm', 'gochujang', 'miso', 'butter_melt', 'milk'], meat: ['beef', 'pork', 'salmon', 'chicken', 'tuna'] },
 };
 for (const [id, real] of Object.entries(REAL)) test(`${id} is made in the real order`, () => {
   const d = DISHES.find((x) => x.id === id), cooks = steps(d, 'cook');
@@ -190,6 +191,20 @@ for (const [id, real] of Object.entries(REAL)) test(`${id} is made in the real o
   assert.deepEqual(d.slots.meat.slice(1), real.meat);
   for (const x of real.never) assert.ok(!d.decoys.includes(x), x);
   for (const x of d.look[2] ?? []) assert.ok(!d.steps.at(-1).includes(x), `${x} is on the plate anyway`);
+});
+
+test('steak uses doneness tiers (2/4/6/8/10s) with matching labels', () => {
+  const seen = new Set();
+  for (let seed = 1; seed <= 80; seed++) {
+    const { task, answer } = makeRound('steak', 2, rng(seed));
+    const grill = task.steps.findIndex((s) => s.kind === 'cook' && s.vessel === 'grill');
+    const sec = answer[`${grill}:count`];
+    assert.ok([2, 4, 6, 8, 10].includes(sec), `unexpected doneness sec ${sec}`);
+    seen.add(sec);
+    const label = describe(task, {}, `${grill}:count`).say(sec);
+    assert.match(label, /(Rare|Medium Rare|Medium|Medium Well|Well Done) \(\d+ วิ\)/);
+  }
+  assert.equal(seen.size, 5, 'all 5 steak doneness tiers appear');
 });
 
 test('free-chop removes piece-count memorization and scales wok piece sizes', () => {

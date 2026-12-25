@@ -3,7 +3,7 @@ import { groundOf, levelled, ledge, drop, lightAt, restOn } from './settle.js';
 import * as THREE from 'three';
 import { chinaPlate, leafSquare, plateAt } from './china.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { ITEMS } from './dishes.js';
+import { ITEMS, donenessOf } from './dishes.js';
 import { mat } from './textures.js';
 import { omeletGeo, omeletMat } from './omelet.js';
 import { dice } from './dice.js';
@@ -740,7 +740,47 @@ export function makePlate(look, foods, garnish, extra = {}) {
     for (let i = 0; i < 7; i++) { const p = new THREE.Group(); p.position.set(((i % 4) - (i < 4 ? 1.5 : 1)) * 0.72, 0.13, i < 4 ? -0.4 : 0.45); p.rotation.y = i * 1.3; g.add(p); mesh(geo('nori', () => new THREE.CylinderGeometry(0.33, 0.33, 0.42, 28, 1, true)), nori, 0, 0.21, 0, p); mesh(geo('srice', () => new THREE.CylinderGeometry(0.315, 0.315, 0.36, 28)), mat('#f4efe2', { roughness: 0.6 }), 0, 0.2, 0, p); mound(p, 'rice', 0.3, 0.35, 0.07, '#ffffff'); for (const [id, x] of [[f, -0.085], [k, 0.09]]) scaled(mesh(boxGeo(), core(id), x, 0.35, 0, p), 0.16, 0.2, 0.2); } top = 0.6; gx = 1.36; gz = 0.62; }
   if (kind === 'taco') { for (let i = 0; i < 3; i++) { const p = new THREE.Group(); p.position.set((i - 1) * 0.12, 0.12, -0.8 + i * 0.72); p.rotation.set(0.1, (i - 1) * 0.07, 0); g.add(p); mesh(geo('shell', () => { const e = shellGeo(), p = e.attributes.position, u = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { u[i * 2] = p.getX(i) / 2 + 0.5; u[i * 2 + 1] = (Math.sign(p.getZ(i)) * p.getY(i)) / 2.2 + 0.5; } e.setAttribute('uv', new THREE.BufferAttribute(u, 2)); return e; }), crust('taco', '#ffdf9c', [['#fff3d2', 70, 8, 40, 0.6], ['#e6b45c', 60, 4, 18, 0.4], ['#9a6028', 70, 2, 6, 0.5]], { roughness: 0.75, bumpScale: 3, emissive: new THREE.Color('#8a5a1e') }), 0, 0, 0, p); main.forEach((id, k) => heap(p, id, 0.6, 0.24, 0.1, 0.5, 't' + i + k, 0.85, { over: true, tuck: 0.2, room: { wide: 3, inside: (x, z) => Math.abs(x) < 0.82 && Math.abs(z) < 0.34, lid: (x) => 0.35 + 0.65 * (1 - x * x) } })); } top = 0.95; gx = 0.1; gz = 0.62; }
   if (kind === 'pancake') { for (let i = 0; i < 4; i++) { const p = mesh(geo('cake', () => { const e = topUV(rough(lathe([[0, 0], [0.96, 0], [1.03, 0.035], [1.05, 0.08], [1.02, 0.13], [0.95, 0.16], [0.8, 0.17], [0, 0.17]], 96), 0.9), 2.3), n = e.attributes.normal, c = []; for (let i = 0; i < n.count; i++) { const s = Math.max(0, 1 - Math.abs(n.getY(i)) * 1.25); c.push(1 + 0.55 * s, 1 + 1.7 * s, 1 + 4.2 * s); } e.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return e; }), crust('cake', '#c07a34', [['#d6953f', 60, 14, 60, 0.5], ['#9a5219', 90, 4, 20, 0.35], ['#efc98a', 150, 1, 5, 0.6]], { roughness: 0.75, bumpScale: 2.5, vertexColors: true }), [0, 0.07, -0.05, 0.03][i], 0.1 + i * 0.17, [0, -0.04, 0.05, 0][i], g); p.rotation.y = i * 1.7; p.scale.setScalar(1.05); } scaled(mesh(sphere(), mat('#8a4212', { roughness: 0.1 }), 0, 0.8, 0, g), 0.75, 0.035, 0.7); main.filter((x) => !['butter', 'egg'].includes(x)).forEach((id, i) => heap(g, id, 0.7, 0.5, 0.82, 0.16, 'p' + i, 1, { over: true })); top = 1.05; gx = 0.1; gz = 0.1; }
-  if (kind === 'steak') { const s = main.find((id) => ITEMS[id][1] === 'slab') ?? 'beef', p = makeItem(s), dark = s.startsWith('beef') || s === 'tuna'; if (meatOf(s)) p.traverse((c) => { if (c.isMesh) c.material = grilled(sear(c.material, s, 0.94), c.geometry); }); else tintAll(p, s === 'salmon' ? 'rgb(100%, 100%, 100%)' : dark ? '#9a6a50' : '#d29a5c'); p.scale.setScalar(1.45); p.position.set(-0.4, 0.1, 0.1); g.add(p); const side = main.find((id) => id !== s && !['butter', 'garlic'].includes(id)); if (side) heap(g, side, 0.7, 0.42, 0.12, 0.3, 'v', 1, { at: [1.05, -0.5], over: true }); if (foods.includes('butter')) heap(g, 'butter', 0.5, 0.05, 0.3, 0.4, 'b', 0.8, { at: [-0.35, 0.05], over: true }); top = 0.62; gx = 1.05; gz = 0.62; }
+  if (kind === 'steak') {
+    const s = main.find((id) => ITEMS[id][1] === 'slab') ?? 'beef', sec = extra.sear ?? 4, tier = donenessOf(sec), u = Math.min(1, Math.max(0, (sec - 2) / 8));
+    const dark = s.startsWith('beef') || s === 'tuna';
+    const outCol = s === 'salmon' ? '#c8683a' : dark ? '#562a16' : '#a96c3a';
+    const inCol = dark ? tier.inside : s === 'salmon' ? '#' + new THREE.Color('#f58a5e').lerp(new THREE.Color('#f1b696'), u).getHexString() : '#' + new THREE.Color('#eccbc0').lerp(new THREE.Color('#e2cdb6'), u).getHexString();
+    const outM = grilled(crust('steakOut' + s, outCol, [['#2a1208', 65, 4, 18, 0.55], ['#7d4422', 45, 6, 26, 0.45], ['#b87d44', 25, 2, 8, 0.3]], { roughness: 0.42, bumpScale: 3.5 }), geo('steakBody', () => new RoundedBoxGeometry(1.12, 0.27, 0.88, 4, 0.09)));
+    const cutM = crust('steakIn' + s + tier.sec, inCol, [['#fff0e6', 55, 2, 10, 0.24], [outCol, 20, 6, 16, 0.28], ['#a83842', dark ? 40 : 12, 3, 12, dark ? 0.22 : 0.08]], { roughness: 0.26, bumpScale: 1.6 });
+    const slab = new THREE.Group(); slab.position.set(-0.32, 0.14, -0.06); slab.rotation.y = -0.22; g.add(slab);
+    // Main seared rear half with Maillard crust and grill marks
+    mesh(geo('steakBody', () => new RoundedBoxGeometry(1.12, 0.27, 0.88, 4, 0.09)), outM, 0, 0.14, -0.26, slab);
+    // 4 diagonal carved slices fanned forward showing true interior doneness color
+    const sliceMats = [outM, outM, outM, outM, cutM, cutM];
+    for (let i = 0; i < 4; i++) {
+      const w = 1.06 - i * 0.08, sl = new THREE.Mesh(new THREE.BoxGeometry(w, 0.25, 0.2), sliceMats);
+      sl.castShadow = sl.receiveShadow = true;
+      sl.position.set(-0.02 - i * 0.03, 0.13 - i * 0.006, 0.24 + i * 0.21);
+      sl.rotation.set(-0.34 - i * 0.04, -i * 0.04, 0);
+      slab.add(sl);
+    }
+    // Fresh rosemary sprig draped across the seared steak
+    const rose = new THREE.Group(), stemM = mat('#4e6a2e', { roughness: 0.72 }), leafM = mat('#3a722a', { roughness: 0.58 });
+    rose.position.set(-0.02, 0.29, -0.22); rose.rotation.set(0.06, 0.45, 0.04); slab.add(rose);
+    turn(mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.82, 6), stemM, 0, 0, 0, rose), 0, 0, Math.PI / 2);
+    for (let i = 0; i < 18; i++) {
+      const side = i % 2 ? 1 : -1, t = -0.34 + i * 0.038;
+      const nd = scaled(mesh(sphere(), leafM, t, 0.015, side * 0.06, rose), 0.022, 0.012, 0.11);
+      nd.rotation.set(0, side * 0.52, side * 0.15);
+    }
+    // Roasted golden garlic cloves nestled beside the slices
+    const cloveM = crust('roastGarlic', '#e4b464', [['#a66422', 28, 3, 12, 0.55], ['#f6dda0', 22, 2, 8, 0.4]], { roughness: 0.45, bumpScale: 1.5 });
+    for (const [gx0, gz0, ry] of [[0.42, 0.34, 0.4], [0.56, 0.52, 1.3], [-0.94, -0.18, -0.6]]) {
+      const c = scaled(mesh(sphere(), cloveM, gx0, 0.19, gz0, g), 0.11, 0.085, 0.14); c.rotation.y = ry;
+    }
+    // Creamy black pepper steak sauce cup
+    const sc = cup(g, '#523420', 0.94, -0.78, 0.38);
+    sc.children[1].material = crust('pepperSauce', '#63432b', [['#1e140e', 75, 1, 3, 0.85], ['#8f6948', 24, 3, 10, 0.35]], { roughness: 0.14, bumpScale: 0.6 });
+    // Grilled side veg on the right clear of the sauce cup and garnish
+    const side = main.find((id) => id !== s && !['butter', 'garlic'].includes(id));
+    if (side) heap(g, side, 0.72, 0.38, 0.12, 0.28, 'v', 0.96, { at: [1.06, 0.12], over: true });
+    top = 0.58; gx = 0.88; gz = 0.88;
+  }
   // What a cook puts beside this dish; only once the garnish is chosen, so it never hints at the answer.
   if (garnish) sides.filter((id) => id !== garnish).forEach((id, i) => (ITEMS[id][1] === 'root' ? row(g, id, 2.15, 5) : heap(g, id, 0.45, kind === 'rice' ? 0.36 : 0.24, 0.14, 0.2, 'e', 0.8, { at: kind === 'rice' ? [0.35, 1.3] : [[-1.2, 0.75], [-0.75, 1.15]][i], over: true }).name = 'side'));
   const SPRINKLE = { sesame: 0.8, toasted_rice: 0.8, fried_garlic: 0.6, fried_shallot: 0.8 };
