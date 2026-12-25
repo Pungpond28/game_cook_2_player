@@ -619,7 +619,7 @@ export class Kitchen {
     this.shade(); this.drawBits(b);
   }
   /** Every piece differs a little, and the ones deep in the heap get less light. */
-  shade(live) { for (const b of this.bits) { b.list.forEach((p, i) => { if (!b.pool && !live) p.up = lightAt(this.ground().G, { x: p.tx, y: p.ty, z: p.tz }); const k = p.light * (0.45 + 0.55 * p.up); b.im.setColorAt(i, b.pool ? tint.setRGB(k * (1 + p.hue), k, k * (1 - p.hue)) : tint.setRGB(k, p.yolk ?? ease(clamp(b.heat * 1.5 - p.lag * 0.5)), p.sauce * b.soak)); }); b.im.instanceColor.needsUpdate = true; } }
+  shade(live) { for (const b of this.bits) { b.list.forEach((p, i) => { if (!b.pool && !live) p.up = lightAt(this.ground().G, { x: p.tx, y: p.ty, z: p.tz }); const k = p.light * (0.45 + 0.55 * p.up); b.im.setColorAt(i, b.whole ? tint.setRGB(k, k, k) : b.pool ? tint.setRGB(k * (1 + p.hue), k, k * (1 - p.hue)) : tint.setRGB(k, p.yolk ?? ease(clamp(b.heat * 1.5 - p.lag * 0.5)), p.sauce * b.soak)); }); b.im.instanceColor.needsUpdate = true; } }
   /** Every stroke works a little more of the sauce into the food, also into what went in after it. */
   absorb() { if (this.coat) for (const b of this.bits) if (!b.pool) for (const p of b.list) p.soak = Math.max(p.soak ?? p.sauce, Math.min(this.coat * (0.75 + p.lag * 0.35), (p.soak ?? p.sauce) + this.coat * (0.12 + p.lag * 0.3))); }
   stir(mode) {

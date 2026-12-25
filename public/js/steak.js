@@ -136,7 +136,7 @@ float sn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 { vec3 raw = diffuseColor.rgb; float l = dot(raw, vec3(0.3, 0.59, 0.11)), fat = smoothstep(0.32, 0.62, raw.g / max(raw.r, 0.02)) * smoothstep(0.08, 0.28, l), big = sn(vOn.xz * 3.2 + vOn.y * 4.0), mid = sn(vOn.xz * 9.0 + vOn.y * 11.0);
   float g = texture2D(uGrain, vOn.xz * 0.62 + vOn.y * 0.3).r, brown = mix(uUnder, uBrown, smoothstep(0.12, 0.44, vOn.y)), got = clamp(brown * 1.75 - (1.0 - big * 0.5 - mid * 0.25 - g * 0.3) * 0.75, 0.0, 1.0), pale = clamp(brown * 6.0, 0.0, 1.0);
   float d = clamp(l / mix(0.13, 0.42, fat), 0.35, 1.9);
-  vec3 grey = mix(vec3(0.27, 0.15, 0.1), vec3(0.62, 0.46, 0.3), fat) * d, crust = mix(vec3(0.115, 0.046, 0.017), vec3(0.42, 0.2, 0.06), fat) * d * (0.5 + 1.1 * g) * mix(0.7, 1.45, big * 0.5 + mid * 0.5);
+  vec3 grey = mix(vec3(0.27, 0.15, 0.1), vec3(0.5, 0.37, 0.25), fat) * mix(1.0, d, 0.7), crust = mix(vec3(0.105, 0.043, 0.018), vec3(0.235, 0.112, 0.045), fat * 0.85) * mix(1.0, d, 0.55) * (0.35 + 1.0 * g) * mix(0.55, 1.4, big * 0.5 + mid * 0.5);
   vec3 c = mix(mix(raw, grey, pale * 0.85), crust, got); diffuseColor.rgb = mix(c, vec3(0.012, 0.01, 0.009) * (0.5 + g), uBurn * smoothstep(0.1, 0.6, uBurn + big * 0.5)); mGloss = mix(0.46, 0.28 + 0.3 * (1.0 - g), got); }`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mGloss;');
   };
   m.customProgramCacheKey = () => 'rib'; return m;
