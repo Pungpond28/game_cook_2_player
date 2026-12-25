@@ -178,7 +178,7 @@ function cutsNow() {
   const by = {}; S.task.steps.slice(0, S.work.at).forEach((x, i) => { if (x.kind !== 'chop' || x.crush || x.cooked) return; const id = resolve(S.task, S.work.picks, x.item); const all = id && id !== 'shrimp' ? prepared(S.task, S.work.picks, x, S.work.st[i]) : []; if (all.length) by[id] = all.reduce((n, w) => n + chopScale(chops(w)), 0) / all.length; });
   return by;
 }
-const burnNow = () => (S.v.settings.burn ? burnOf(S.work) : 0);
+const burnNow = () => { const i = S.task.steps.findIndex((s) => s.side); return S.v.settings.burn ? burnOf(i < 0 ? S.work : { st: S.work.st.slice(0, i + 2) }) : 0; }; // a sauce that burns does not burn the steak
 const searNow = () => (S.task && S.work ? steakOf(S.task, S.work) : undefined);
 const served = () => ({ soy: soyOf(S.work), cuts: cutsNow(), burn: burnNow(), sear: searNow() });
 
@@ -205,7 +205,7 @@ function stationDesc() {
     cook: () => ({ kind: 'cook', given: w.count ? [] : (dishById(v.dish).steps[S.work.at][6]?.sauces ?? []).filter((g) => !g.late).flatMap((g) => g.ids).map((id) => [id, S.task.given[`sauce:${id}`]]).filter((x) => x[1]), vessel: s.vessel, verb: s.verb, cracks: !!s.eggs, spots: [...s.items.filter((r) => inTray(s, r) || (s.eggs && r === 'egg')).map((r) => ({ id: r, item: ref(r), label: itemName(ref(r)) })), ...shelfNow(s, w).flatMap((g) => g.bottles).map((id) => ({ id, sauce: id, label: sauceName(id) }))],
       items: Object.fromEntries([...s.items.map((r) => [r, ref(r)]), ...stays]), cutScales, added: w.added, stays, before, sear: searNow(), sides: (s.stays || s.verb === 'rest' ? S.work.st[past[0]] : w).sides?.length ?? 0, done: [...done, ...(s.verb === 'toss' ? stays.map((x) => x[0]) : [])], heat: w.heat, burn: S.v.settings.burn ? Math.max(w.burn ?? 0, ...past.map((i) => S.work.st[i].burn ?? 0)) : 0, count: w.count, needsOil: !!s.oil, oil: w.oil, eggs: w.eggs, spoons: w.spoons }),
     season: () => ({ kind: 'season', on: s.on, dry: w.dry, spots: s.bottles.map((id) => ({ id, sauce: id, label: sauceName(id) })), spoons: w.spoons }),
-    plate: () => ({ kind: 'plate', look: dishById(v.dish).look, foods: foodsOf(dishById(v.dish), allPicks()), spots: s.slot.opts.map(item), garnish: S.work.picks.garnish, steam: hotDish(dishById(v.dish)), extra: served(), from: S.task.steps.slice(0, S.work.at).findLast((x) => x.kind === 'cook')?.vessel }),
+    plate: () => ({ kind: 'plate', look: dishById(v.dish).look, foods: foodsOf(dishById(v.dish), allPicks()), spots: s.slot.opts.map(item), garnish: S.work.picks.garnish, steam: hotDish(dishById(v.dish)), extra: served(), from: S.task.steps.some((x) => x.side) ? 'board' : S.task.steps.slice(0, S.work.at).findLast((x) => x.kind === 'cook')?.vessel }),
   })[s.kind]()];
 }
 function station() {

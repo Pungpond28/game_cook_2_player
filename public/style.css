@@ -132,6 +132,9 @@ dialog{margin:auto;color:inherit}dialog:not([open]){display:none}dialog::backdro
 .tray.on{box-shadow:inset 0 0 0 1.5px var(--amber);background:#ffc65c1f}.tray.on b,.spot.shelf.on b{background:none;color:var(--amber)}.tray.used{box-shadow:none;background:none}
 .tray i{min-width:17px;height:17px;line-height:17px;font-size:10.5px;padding:0 4px;top:0;right:0;background:var(--amber);color:var(--ink)}
 :is([data-screen=cook],[data-screen=watch]) #top{min-height:36px;gap:6px}
+/* small to the eye, 44 px or more to a finger */
+:where([data-screen=cook],[data-screen=watch]) :is(.btn,.round,.seg button){position:relative}
+:where([data-screen=cook],[data-screen=watch]) :is(.btn,.round,.seg button)::after{content:'';position:absolute;inset:min(0px,(100% - 46px)/2)}
 :is([data-screen=cook],[data-screen=watch]) .round{width:36px;height:36px}
 :is([data-screen=cook],[data-screen=watch]) .round svg{width:18px}
 :is([data-screen=cook],[data-screen=watch]) #where{background:none;box-shadow:none;padding:0 4px;gap:2px;text-shadow:0 1px 6px #000c}
@@ -171,10 +174,11 @@ dialog{margin:auto;color:inherit}dialog:not([open]){display:none}dialog::backdro
 @media (orientation:portrait) and (min-width:700px){.tray b,.spot.shelf b{font-size:14px}:is([data-screen=cook],[data-screen=watch]) .btn,:is([data-screen=cook],[data-screen=watch]) .btn.big{min-height:48px;font-size:17px}:is([data-screen=cook],[data-screen=watch]) #panel h2{font-size:20px}:is([data-screen=cook],[data-screen=watch]) .chip{font-size:15px}}
 
 /* Wok Hei–style compact camera view pill */
-#views{display:flex;align-items:center;height:36px;border-radius:18px;background:#120a07bf;border:1px solid var(--line);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);overflow:hidden;flex:none}
+#views{display:flex;align-items:center;height:36px;border-radius:18px;background:#120a07bf;border:1px solid var(--line);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);flex:none;position:relative;z-index:1}
 #views button{height:100%;padding:0 9px;font-size:13px;color:var(--cream);display:grid;place-items:center;transition:background .15s}
-#views button:active{background:#ffffff22}
-#views #cam-name{padding:0 8px;font-size:12px;color:var(--amber);border-inline:1px solid #ffffff1a;min-width:54px;white-space:nowrap}
+#views button:active{background:#ffffff22;border-radius:18px}
+#views button{position:relative}#views button::after{content:'';position:absolute;inset:-6px 0}#views [data-do=cam-l]{width:35px}#views [data-do=cam-l]::after{left:-11px}#views [data-do=cam-r]{width:38px}#views [data-do=cam-r]::after{right:-7px}#top .round:last-child::after{left:-1px;right:-10px}
+#views #cam-name{padding:0 4px;font-size:12px;color:var(--amber);border-inline:1px solid #ffffff1a;min-width:54px;white-space:nowrap}
 
 /* Compact Lobby, Plate & Result matching the refined Wok Hei UI */
 :is([data-screen=lobby],[data-screen=result]) #top{min-height:36px;gap:6px}

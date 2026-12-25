@@ -62,7 +62,7 @@ for (const act of acts) {
   } else if (act.k === 'time') {
     await C.tap('[data-do=work]'); const t0 = Date.now(); if (act.s > 2) await shot(C, 'timing'); await C.waitForTimeout(Math.max(0, act.s * 1000 - 60 - (Date.now() - t0))); await C.tap('[data-do=work]');
   } else if (act.k === 'more') { await C.tap('[data-do=more]'); await C.waitForTimeout(500); await shot(C, `${at}-more${act.n}`);
-  } else if (act.k === 'cut') { await C.waitForTimeout(250); await C.waitForFunction((at) => Math.abs(cook.kitchen.knifeAt() - at) < 0.04, act.at, { polling: 'raf', timeout: 13000 }); await C.tap('[data-do=work]'); } // aim like a person
+  } else if (act.k === 'cut') { await C.waitForTimeout(250); if (!(await S(C, 'S.task.steps[S.work.at].cooked'))) /* over a cooked steak the knife waits at the next slice */ await C.waitForFunction((at) => Math.abs(cook.kitchen.knifeAt() - at) < 0.04, act.at, { polling: 'raf', timeout: 13000 }); await C.tap('[data-do=work]'); } // aim like a person
   else await C.evaluate((x) => cook.act(x), act);
   await C.waitForTimeout(120);
   if (act.k !== 'done' && before === await S(C, 'JSON.stringify(S.work)')) errors.push(`nothing happened: ${JSON.stringify(act)}`);

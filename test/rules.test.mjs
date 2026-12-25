@@ -188,7 +188,7 @@ test('som tam is made in the real order', () => {
 /** The order in the pan, the bottles, the choices: written out once more, so that a slip in dishes.js is noticed. */
 const REAL = {
   khao_pad: { order: [['garlic', '@meat', 'egg', 'rice', 'sauce_mix', '@veg']], bottles: ['soy', 'sugar', 'pepper'], never: ['palm', 'pla_ra', 'coconut', 'ketchup', 'chili_sauce', 'sesame_oil'], meat: ['shrimp', 'pork', 'chicken', 'ham', 'chinese_sausage'] },
-  steak: { order: [['beef'], ['garlic', 'rosemary', 'butter'], []], bottles: ['salt', 'olive_oil', 'pepper'], never: ['pla_ra', 'fish', 'tamarind', 'coconut', 'palm', 'gochujang', 'miso', 'butter_melt', 'milk'] },
+  steak: { order: [['beef'], ['garlic', 'rosemary', 'butter'], [], ['stock', 'sauce_mix']], bottles: ['salt', 'olive_oil', 'pepper', 'cream', 'mustard', 'soy'], never: ['pla_ra', 'fish', 'tamarind', 'coconut', 'palm', 'gochujang', 'miso', 'butter_melt', 'milk'] },
 };
 for (const [id, real] of Object.entries(REAL)) test(`${id} is made in the real order`, () => {
   const d = DISHES.find((x) => x.id === id), cooks = steps(d, 'cook');
@@ -202,7 +202,7 @@ for (const [id, real] of Object.entries(REAL)) test(`${id} is made in the real o
 // The owner's recipe: a minute a side, 2 sides for medium rare, 3 for medium, 4 for well done, then a minute of butter and five of rest.
 test('steak goes in the order of the recipe', () => {
   const { task } = makeRound('steak', 2, rng(1));
-  assert.deepEqual(task.steps.map((s) => s.verb ?? (s.on ? 'rub' : s.crush ? 'crush' : s.cooked ? 'slice' : s.kind)), ['rub', 'crush', 'sear', 'baste', 'rest', 'slice', 'plate']);
+  assert.deepEqual(task.steps.map((s) => s.verb ?? (s.on ? 'rub' : s.crush ? 'crush' : s.cooked ? 'slice' : s.kind)), ['rub', 'crush', 'sear', 'baste', 'rest', 'stir', 'slice', 'plate']);
 });
 const AT = { sear: 2, baste: 3, rest: 4 };
 /** A steak cooked by the card, but for what `edit` changes in the list of actions. */
@@ -227,7 +227,7 @@ test('a steak turned once too often or too little costs points, on easy too', ()
   }
 });
 test('the fire counts both when the steak goes in and after', () => {
-  const low = steak(2, 5, (l) => l.map((a, i) => (i === l.findIndex((x) => x.k === 'heat') ? { ...a, v: 1 } : a))), high = steak(2, 5, (l) => l.filter((a) => !(a.k === 'heat' && a.v === 1)));
+  const low = steak(2, 5, (l) => l.map((a, i) => (i === l.findIndex((x) => x.k === 'heat') ? { ...a, v: 1 } : a))), high = steak(2, 5, (l) => l.filter((a, i) => !(a.k === 'heat' && i === l.findIndex((x) => x.k === 'heat' && x.v === 1))));
   assert.deepEqual([lineOf(low, '2:inheat'), lineOf(low, '2:heat')], [0, 1]); assert.deepEqual([lineOf(high, '2:inheat'), lineOf(high, '2:heat')], [1, 0]);
   const cold = steak(2, 5, (l) => l.map((a) => (a.ref === 'beef' ? { ...a, warm: 0.2 } : a))); assert.ok(cold.r.prepNotes.length === 1 && cold.r.total < 100);
 });

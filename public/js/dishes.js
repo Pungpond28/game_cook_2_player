@@ -227,7 +227,9 @@ export const DISHES = [
     slots: {},
     steps: [rub('ปรุงรสเนื้อ', 'beef', 'salt', 'pepper', 'olive_oil'), chop('garlic', { crush: true }),
       cook('pan', ['beef'], 'sear', { as: 'ย่างสเต๊ก', heat: [1, 1], hot: 2 }), cook('pan', ['garlic', 'rosemary', 'butter'], 'baste', { as: 'ราดเนย', heat: null, any: true, stays: true }),
-      cook('tray', [], 'rest', { as: 'พักเนื้อ', heat: null }), chop('beef', { cooked: true }), plate('rosemary', 'tomato', 'lettuce', 'lime', 'coriander')] },
+      cook('tray', [], 'rest', { as: 'พักเนื้อ', heat: null }),
+      cook('pan', ['stock', 'sauce_mix'], 'stir', { as: 'ทำซอสพริกไทยดำ', sauces: [sauce('ซอสพริกไทยดำ', ['cream', 'mustard', 'soy'], { ref: 'sauce_mix' })] }), // the pepper is in the pan already, from the steak
+      chop('beef', { cooked: true }), plate('rosemary', 'tomato', 'lettuce', 'lime', 'coriander')] },
   { id: 'mapo', mode: 'world', name: 'เต้าหู้ผัดเสฉวน', look: ['side', '#b8301a'], fresh: ['spring_onion'],
     slots: { mince: ['เนื้อสัตว์', 'pork_mince', 'beef_mince', 'chicken_mince', 'shrimp', 'shiitake'], veg: ['ผัก', 'peas', 'mushroom', 'purple_eggplant', 'baby_corn'] },
     steps: [pick('mince', 'veg'), chop('tofu'), chop('spring_onion'),

@@ -58,7 +58,7 @@ export const counted = (task, s) => s?.kind === 'chop' && !!s.qty && task.ask.in
 /** The one on the board is finished, so the next may be taken. */
 export const mayMore = (task, picks, s, w) => counted(task, s) && (w.past?.length ?? 0) + 1 < MOST && touched(byHand(task, picks, s), w) && !nextPrep(task, picks, s, w);
 /** Time to cook. Counting takes longer, by the same amount whatever the count is. */
-export const cookTime = (task) => COOK_MS + 20000 * task.ask.filter((k) => k.endsWith(':qty')).length + (task.steps.some((s) => s.verb === 'sear') ? 40000 : 0); // a steak takes the time it takes
+export const cookTime = (task) => COOK_MS + 20000 * task.ask.filter((k) => k.endsWith(':qty')).length + (task.steps.some((s) => s.verb === 'sear') ? 60000 : 0); // a steak takes the time it takes
 
 export function shuffle(list, rng) {
   const a = [...list];
