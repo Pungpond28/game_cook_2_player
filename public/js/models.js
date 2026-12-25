@@ -6,6 +6,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { ITEMS } from './dishes.js';
 import { mat } from './textures.js';
 import { omeletGeo, omeletMat } from './omelet.js';
+import { dice } from './dice.js';
 import { layCuts, snap, layParts, inBin } from './cutting.js';
 import { shrimpFlesh, SLIT, X0, LONG } from './prawn.js';
 import { real, tileOf, pieceOf, scanOf, bareOf, loadModels, partsOf, loadShapes } from './assets.js';
@@ -294,7 +295,7 @@ export function bunchOf(id) { // [geometry along x, material, capped], or null w
   return [bunches.get(key), leaf ? leafMat(id) : built ? vegMat(0.3) : scan ? scan[1] : painted(id), !green, !!scan];
 }
 /** The part of a triangle soup between two planes across x, and the faces the knife leaves. */
-export function between(parts, x0, x1, capped) {
+export function between(parts, x0, x1, capped, cutAt) {
   const names = Object.keys(parts[0].attributes), size = names.map((n) => parts[0].attributes[n].itemSize), at = names.indexOf('position'), cap = [], uv = [], side = [];
   // Whole triangles are copied as they are; only the few the blade meets are split. Room for all of them first, filled in place.
   const kinds = parts.map((g) => { const X = g.attributes.position.array, n = X.length / 9, k = new Uint8Array(n); let all = 0; for (let t = 0; t < n; t++) { const a = X[t * 9], b = X[t * 9 + 3], c = X[t * 9 + 6], lo = Math.min(a, b, c), hi = Math.max(a, b, c); if (lo >= x0 && hi <= x1) { k[t] = 1; all++; } else if (hi > x0 && lo < x1) { k[t] = 2; all += 3; } } return [k, all]; });
@@ -315,6 +316,7 @@ export function between(parts, x0, x1, capped) {
       }
       for (let j = 1; j < poly.length - 1; j++) for (const v of [poly[0], poly[j], poly[j + 1]]) v.forEach((c, n) => { for (const x of c) out[n][end[n]++] = x; });
     }
+    if (cutAt) for (const q of [0, 1]) for (const p of seg[q]) cutAt[q].push(p); // where the blade went through, for faces made elsewhere
     if (capped) for (const [q, s] of seg.entries()) if (s.length > 4) { const out = q ? 1 : -1; const c = [0, 1, 2].map((h) => s.reduce((a, p) => a + p[h], 0) / s.length); const w = [1, 2].map((h) => Math.max(...s.map((p) => Math.abs(p[h] - c[h]))) * 2 || 1), at2 = (p) => { const a = (p[2] - c[2]) / w[1], b = (p[1] - c[1]) / w[0], l = 0.485 / (Math.hypot(a, b) || 1); return [0.5 + a * l, 0.5 + b * l]; }; for (let j = 0; j + 1 < s.length; j += 2) { const p = s[j], q = s[j + 1], [a, b] = ((p[1] - c[1]) * (q[2] - c[2]) - (p[2] - c[2]) * (q[1] - c[1])) * out > 0 ? [p, q] : [q, p]; cap.push(...c, ...a, ...b); uv.push(0.5, 0.5, ...at2(a), ...at2(b)); side.push(out, out, out); } }
   }
   const g = new THREE.BufferGeometry(); names.forEach((n, i) => g.setAttribute(n, new THREE.BufferAttribute(out[i].slice(0, end[i]), size[i])));
@@ -333,14 +335,15 @@ function strewn(list, seed, w) {
 /** The piece between two cuts that lay there before this one: the knife did not touch it, so it is used again as it is. */
 function kept(old, key, e0, e1, w) { return old?.userData.key === key ? old.children.find((p) => p.userData.e0 === e0 && p.userData.e1 === e1 && p.userData.w === w) : null; }
 /** `L`: how long it is when that is not the usual length; `ends`: its two ends are cut flat too; `rind`: colour round the cut faces. */
-export function cutBunch(id, cuts, [parts, m, capped], old, { L = cutLength(id), ends, rind } = {}) {
+export function cutBunch(id, cuts, [parts, m, capped], old, { L = cutLength(id), ends, rind, cross } = {}) {
   const g = new THREE.Group(), key = g.userData.key = parts, was = snap(old), again = (i, w) => cuts.length > 1 && kept(old, key, edges[i], edges[i + 1], w), edges = [0, ...cuts, 1], [, , skinColour, inner = '#e6efc6'] = ITEMS[id], flesh = g.userData.face = crossMat(id, rind ?? skinColour, inner, new THREE.Color(inner).lerp(new THREE.Color('#fffbe0'), 0.5).getStyle());
   for (let i = 0; i < edges.length - 1; i++) {
     const piece = new THREE.Group(), x0 = i || ends ? (edges[i] - 0.5) * L : -9, x1 = i < edges.length - 2 || ends ? (edges[i + 1] - 0.5) * L : 9, w = (edges[i + 1] - edges[i]) * L, same = again(i, w); if (same) { g.add(same); continue; }
     const [body, cap] = capped && parts.length > 1 && cuts.length ? strewn(parts.map((p) => between([p], x0, x1, true)).filter(([b]) => b.attributes.position.count), id + edges[i] + edges[i + 1], w) : between(parts, x0, x1, capped);
     const mid = ((edges[i] + edges[i + 1]) / 2 - 0.5) * L; if (body) mesh(body, m, -mid, 0, 0, piece); if (cap) mesh(cap, flesh, -mid, 0, 0, piece); g.add(piece);
   }
-  return layCuts(g, L, edges, capped && parts.length === 1, was);
+  parts.wide ??= parts.reduce((w, p) => { p.computeBoundingBox(); return [Math.min(w[0], p.boundingBox.min.z), Math.max(w[1], p.boundingBox.max.z)]; }, [9, -9]);
+  return dice(layCuts(g, L, edges, capped && parts.length === 1, was), cross, flesh, parts.wide, !capped ? 'open' : parts.length === 1 ? 'whole' : 'many');
 }
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 /** A raw prawn, from a scan by ffish.asia (see credits.js): whole, then without head, shell and vein, which stay on the board beside it. */
@@ -409,10 +412,10 @@ function builtShrimp(prep = [], old) {
   return layParts(g, [[head, 'head', [-1.6, 0, -2.6, 0, -0.6, 0], 0.9, [0, 1], {}], [skin, 'peel', [0.4, 0, -2.6, 0.2, -0.75, 0], 0.9, [0, 1], {}], [vein, 'vein', [-0.1, 0, -0.5, Math.PI / 2, 0, 0.2]]], prep, old, -0.55 * 1.6, 0.8);
 }
 /** The food on the board, cut at `cuts`. `old` is what lay there before, so new slices start from it (see cutting.js). */
-export function cutBody(id, cuts, old, prep) {
+export function cutBody(id, cuts, old, prep, cross) {
   if (id === 'shrimp') return shrimpBody(prep, old);
-  const peeled = (id === 'garlic' || id === 'onion') && peelBody(id, cuts, old, prep); if (peeled) return peeled;
-  const bunch = bunchOf(id); if (bunch) return cutBunch(id, cuts, bunch, old);
+  const peeled = (id === 'garlic' || id === 'onion') && peelBody(id, cuts, old, prep, cross); if (peeled) return peeled;
+  const bunch = bunchOf(id); if (bunch) return cutBunch(id, cuts, bunch, old, { cross });
   const [, shape, a, b = new THREE.Color(a).lerp(new THREE.Color('#fff'), 0.45).getStyle()] = ITEMS[id], d = bodyOf(id), g = new THREE.Group();
   const green = shape === 'leaf', tint = green ? { vertexColors: true, roughness: 0.75 } : { roughness: shape === 'slab' ? 0.62 : 0.5, tex: shape === 'slab' ? 'meat' : 'skin' };
   const photo = !green && surface(id, 'skin', { roughness: shape === 'slab' ? 0.5 : 0.42, ...(id === 'shallot' && { color: new THREE.Color().setRGB(0.42, 1.5, 1.7) }) });
@@ -434,7 +437,8 @@ export function cutBody(id, cuts, old, prep) {
     }
     body.position.set((0.5 - (t0 + t1) / 2) * d.L, up, 0); body.scale.y = sy; piece.add(body); g.add(piece);
   }
-  return layCuts(g, d.L, edges, !d.many && !green, was);
+  const wide = d.box ? 0.95 * Math.SQRT1_2 : d.many ? 0.4 : Math.max(...[...Array(20)].map((_, i) => d.r(i / 19)));
+  return dice(layCuts(g, d.L, edges, !d.many && !green, was), cross, inside, [-wide, wide], green ? 'open' : d.many ? 'many' : d.box || shape === 'slab' ? 'flat' : 'whole');
 }
 
 // ---- Tools and tableware ----

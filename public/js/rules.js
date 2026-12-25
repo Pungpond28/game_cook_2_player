@@ -23,16 +23,19 @@ export const chopScale = (n) => (!n ? 1 : n <= 7 ? Math.max(0.66, Math.min(1.34,
 /** The cook may chop for ever. Only this many cuts are drawn, though, and none leaves a piece thinner than THIN. */
 export const DRAWN = 40, THIN = 0.012;
 /** Where a chop at `at` parts the food: right there, or in the nearest piece that is thick enough still. Null when it is all minced. */
-export function placeCut(cuts, at) {
-  if (cuts.length >= DRAWN) return null;
-  if (cuts.every((c) => Math.abs(c - at) >= THIN)) return at;
+export function placeCut(cuts, at, most = DRAWN, thin = THIN) {
+  if (cuts.length >= most) return null;
+  if (cuts.every((c) => Math.abs(c - at) >= thin)) return at;
   const e = [0, ...cuts, 1]; let best = null, far = 9;
-  for (let i = 0; i < e.length - 1; i++) { const a = e[i] + THIN, b = e[i + 1] - THIN; if (b < a) continue; const p = Math.min(b, Math.max(a, at)), d = Math.abs(p - at); if (d < far) { far = d; best = p; } }
+  for (let i = 0; i < e.length - 1; i++) { const a = e[i] + thin, b = e[i + 1] - thin; if (b < a) continue; const p = Math.min(b, Math.max(a, at)), d = Math.abs(p - at); if (d < far) { far = d; best = p; } }
   return best;
 }
+/** The same for a chop the other way, with the camera turned a quarter round: `cross` are the cuts across the first ones, which make cubes of the slices. */
+export const CROSS = 5, WIDE = 0.08;
+export const placeCross = (cross, at) => placeCut(cross ?? [], Math.min(1 - WIDE, Math.max(WIDE, at)), CROSS, WIDE);
 /** How often the knife came down in this step, drawn or not. */
-export const chops = (w) => Math.max(w?.n ?? 0, w?.cuts?.length ?? 0);
-const touched = (shrimp, w) => (shrimp ? (w.prep?.length ?? 0) > 0 : w.cuts.length > 0);
+export const chops = (w) => Math.max(w?.n ?? 0, (w?.cuts?.length ?? 0) + (w?.cross?.length ?? 0));
+const touched = (shrimp, w) => (shrimp ? (w.prep?.length ?? 0) > 0 : chops(w) > 0);
 /** Everything prepared in this step: those done before, then the one on the board once there is any work in it. */
 export const prepared = (task, picks, s, w) => [...(w.past ?? []), ...(touched(isShrimpStep(task, picks, s), w) ? [w] : [])];
 /** The recipe says how many of this to prepare (rooms from before that do not ask). */
@@ -116,7 +119,7 @@ export const resolve = (task, picks, ref) => (ref[0] === '@' ? picks[`slot:${ref
 export const isShrimpStep = (task, picks, s) => s?.kind === 'chop' && resolve(task, picks, s.item) === 'shrimp';
 export const prepOf = (task, picks, s) => (s?.kind === 'chop' && PREP[resolve(task, picks, s.item)]) || [];
 /** The next thing to do before the knife may chop. What is cut already was peeled, or comes from a room older than the peeling. */
-export const nextPrep = (task, picks, s, w) => (w.cuts?.length ? undefined : prepOf(task, picks, s)[w.prep?.length ?? 0]);
+export const nextPrep = (task, picks, s, w) => (w.cuts?.length || w.cross?.length ? undefined : prepOf(task, picks, s)[w.prep?.length ?? 0]);
 
 /** Needs a fire: one the cook has to choose, or one that only has to be lit. */
 export const fired = (s) => !!s.heat || 'preset' in s;
@@ -168,7 +171,7 @@ export function apply(task, work, act) {
     }
     case 'cut':
       if (s.kind !== 'chop' || isShrimpStep(task, work.picks, s) || nextPrep(task, work.picks, s, w) || !num(act.at, 0.01, 0.99)) return false;
-      { const at = placeCut(w.cuts, act.at); w.n = chops(w) + 1; if (at !== null) { w.cuts.push(at); w.cuts.sort((a, b) => a - b); } } return true;
+      { const list = act.x ? (w.cross ??= []) : w.cuts, at = act.x ? placeCross(list, act.at) : placeCut(list, act.at); w.n = chops(w) + 1; if (at !== null) { list.push(at); list.sort((a, b) => a - b); } } return true;
     case 'prep': {
       const next = nextPrep(task, work.picks, s, w);
       if (!next || act.step !== next) return false;
@@ -176,8 +179,8 @@ export function apply(task, work, act) {
     }
     case 'more': // the next one onto the board
       if (act.n !== (w.past?.length ?? 0) || !mayMore(task, work.picks, s, w)) return false; // `n` makes a double tap harmless
-      (w.past ??= []).push({ n: chops(w), cuts: w.cuts, prep: w.prep });
-      w.n = 0; w.cuts = []; w.prep = resolve(task, work.picks, s.item) === 'garlic' ? ['break'] : []; return true; // the head of garlic is broken only once
+      (w.past ??= []).push({ n: chops(w), cuts: w.cuts, prep: w.prep, ...(w.cross?.length && { cross: w.cross }) });
+      w.n = 0; w.cuts = []; delete w.cross; w.prep = resolve(task, work.picks, s.item) === 'garlic' ? ['break'] : []; return true; // the head of garlic is broken only once
     case 'egg':
       if (s.kind !== 'cook' || !s.eggs || (s.oil && !w.oil) || !num(act.q, 0, 1) || w.eggs.length >= 6) return false;
       w.eggs.push(act.q); if (!w.added.includes('egg')) w.added.push('egg'); return true;
@@ -225,6 +228,8 @@ export function evenness(cuts) {
   return Math.max(0, Math.min(1, 1 - (cv - 0.12) / 0.6));
 }
 
+/** How even the pieces are, counting only the ways that were cut. */
+const neat = (w) => { const all = [w.cuts, w.cross].filter((c) => c?.length).map(evenness); return all.length ? all.reduce((a, b) => a + b, 0) / all.length : 0; };
 const bottlesOf = (s) => (s.kind === 'season' ? s.bottles : (s.sauces ?? []).flatMap((g) => g.bottles));
 /** What the cook really did for each fact; undefined if they never got there. */
 function made(task, work) {
@@ -268,7 +273,7 @@ export function score(task, answer, work, { left = 0, peeks = 0, burn = false } 
         const no = (step) => (all.length ? all.some((x) => !x.prep?.includes(step)) : i < work.at);
         if (no('peel')) prepNotes.push('ลืมแกะเปลือกกุ้ง!');
         if (no('vein')) prepNotes.push('ลืมเอาขี้กุ้งออก!');
-      } else mean((x) => { const n = chops(x); return Math.min(1, n / 4) * (0.45 + 0.55 * Math.max(evenness(x.cuts), Math.min(1, (n - 14) / 16))); }); // minced is even enough
+      } else mean((x) => { const n = chops(x); return Math.min(1, n / 4) * (0.45 + 0.55 * Math.max(neat(x), Math.min(1, (n - 14) / 16))); }); // minced is even enough
     }
     if (s.eggs) q.push(w.eggs.length ? w.eggs.reduce((a, b) => a + b, 0) / w.eggs.length : 0);
   });

@@ -2,7 +2,7 @@ import { perfect } from './perfect.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DISHES, HIDDEN, ITEMS, SAUCES, SPOONS, VERBS } from '../public/js/dishes.js';
-import { LEVELS, COOK_MS, MOST, cookTime, missing, inTray, makeRound, newWork, apply, ready, finished, score, describe, resolve, evenness, placeCut, chopScale, DRAWN, THIN, charring, burnOf } from '../public/js/rules.js';
+import { LEVELS, COOK_MS, MOST, cookTime, missing, inTray, makeRound, newWork, apply, ready, finished, score, describe, resolve, evenness, placeCut, placeCross, PREP, CROSS, WIDE, chops, chopScale, DRAWN, THIN, charring, burnOf } from '../public/js/rules.js';
 
 export function rng(seed) { return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -324,4 +324,14 @@ test('burning: only food left alone on the fire, slowly at first, and never the 
   w.st[at].burn = 1; assert.deepEqual(score(task, answer, w, { left: COOK_MS }), plain); // the mode is off
   const black = score(task, answer, w, { left: COOK_MS, burn: true }); assert.equal(black.parts.burn, -30); assert.equal(black.total, plain.total - 30);
   assert.equal(score(task, answer, Object.assign(newWork(task), { st: w.st.map((x, i) => i === at ? x : newWork(task).st[i]) }), { burn: true }).total >= 0, true);
+});
+
+test('cutting across: counts as chopping, never runs out, and stays with the piece it was done to', () => {
+  const { task } = makeRound('khao_pad', 2, rng(3)), w = newWork(task); w.at = 1; task.steps[1].item = 'onion'; const st = w.st[1];
+  assert.ok(!apply(task, w, { k: 'cut', x: 1, at: 0.5 }), 'not with its skin on'); for (const step of PREP.onion) assert.ok(apply(task, w, { k: 'prep', step }));
+  let own = []; // the cook's own screen works out the same places as the server
+  for (let i = 0; i < 30; i++) { const at = 0.02 + ((i * 7) % 11) / 11 * 0.95, p = placeCross(own, at); assert.ok(apply(task, w, { k: 'cut', x: 1, at: p ?? at }), `chop ${i}`); if (p !== null) own = [...own, p].sort((a, b) => a - b); }
+  assert.deepEqual(st.cross, own); assert.ok(own.length > 1 && own.length <= CROSS); assert.equal(chops(st), 30); assert.equal(st.cuts.length, 0); assert.ok(ready(task, w));
+  const e = [0, ...own, 1]; for (let i = 1; i < e.length; i++) assert.ok(e[i] - e[i - 1] >= WIDE - 1e-6);
+  assert.ok(apply(task, w, { k: 'more', n: 0 })); assert.equal(st.cross, undefined); assert.deepEqual(st.past[0].cross, own); assert.equal(chops(st), 0);
 });
