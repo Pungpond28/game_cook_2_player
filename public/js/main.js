@@ -343,7 +343,9 @@ function watching() {
   return `<small>${who(1 - S.v.seat)} กำลัง</small><h2>${s ? title(s) : 'ยกเสิร์ฟ'}${p ? ` <output>${p}</output>` : ''}</h2>
     ${s?.kind === 'cook' ? `<div class="hints">${did(s, mine())}</div>` : ''}<p>บอกสูตรจากความจำ ดูในจอว่าทำถูกไหม</p>${peekBtn()}`;
 }
+const burntWords = (b) => b <= -20 ? ['ไหม้ดำเลย ลองใหม่อีกจาน', '🔥 เผลอแป๊บเดียว ไหม้ทั้งกระทะ'] : b <= -5 ? ['ไหม้ไปหน่อย รอบหน้าอย่าทิ้งไว้บนไฟ', '🔥 หอมไหม้ เกือบเอาไม่อยู่'] : null;
 function duoTitle(r, peeks, solo) {
+  const burnt = burntWords(r.parts.burn ?? 0); if (burnt) return burnt[1];
   if (r.stars === 3 && !peeks && r.parts.time >= 7) return solo ? '🔥 เชฟกระทะเหล็กตัวจริง' : '🔥 คู่หูเชฟกระทะเหล็ก';
   if (r.stars === 3) return solo ? '✨ ความจำทองคำ เป๊ะทุกคำ' : '✨ จำแม่น ผัดเป๊ะ รู้ใจสุดๆ';
   if (r.stars === 2 && r.extra.length >= 2) return '🧂 เชฟสายฟิวชันสูตรลับ';
@@ -371,7 +373,7 @@ function result() {
   }).join('') + r.extra.map((x) => `<li class="bad"><span>${sauceName(x.id)}</span><b>ไม่ต้องใส่</b><em>ใส่ไป ${x.n} ช้อน</em></li>`).join('');
   const part = (t, v, max) => `<div><small>${t}</small><b>${v}${max ? `<i>/${max}</i>` : ''}</b></div>`;
   const all = history.length, avg = Math.round(history.reduce((t, h) => t + h.total, 0) / all), st = streakOf(history);
-  return `<div class="res-head"><div class="score">${stars(r.stars)}<div class="score-main"><strong>${r.total}</strong><div><h2>${dishName}</h2><p>${['ไหม้ไปหน่อย ลองใหม่อีกจาน', 'พอกินได้ คราวหน้าคุยกันอีกนิด', 'อร่อย เกือบเป๊ะแล้ว', 'เป๊ะทุกคำ รู้ใจกันสุดๆ'][r.stars]}</p></div></div><div class="duo-tags"><span class="duo-badge">${duoTitle(r, peeks, S.v.solo)}</span>${st >= 2 ? `<span class="streak-badge">🔥 อร่อยติดกัน ${st} จาน!</span>` : ''}</div></div>
+  return `<div class="res-head"><div class="score">${stars(r.stars)}<div class="score-main"><strong>${r.total}</strong><div><h2>${dishName}</h2><p>${burntWords(r.parts.burn ?? 0)?.[0] ?? ['ยังไม่ลงตัว ลองใหม่อีกจาน', 'พอกินได้ คราวหน้าคุยกันอีกนิด', 'อร่อย เกือบเป๊ะแล้ว', 'เป๊ะทุกคำ รู้ใจกันสุดๆ'][r.stars]}</p></div></div><div class="duo-tags"><span class="duo-badge">${duoTitle(r, peeks, S.v.solo)}</span>${st >= 2 ? `<span class="streak-badge">🔥 อร่อยติดกัน ${st} จาน!</span>` : ''}</div></div>
     <div class="parts">${part('ตรงสูตร', r.parts.accuracy, 75)}${part('ฝีมือ', r.parts.skill, 15)}${part('เวลา', r.parts.time, 10)}${r.parts.peeks ? part('แอบดู', r.parts.peeks) : ''}${r.parts.burn ? part('ไหม้', r.parts.burn) : ''}</div></div>
     <div class="res-scroll">${extraNote(r, dishName)}<ul class="lines">${lines}</ul>${all > 1 ? `<p class="avg">${S.v.solo ? 'ทำมาแล้ว' : 'ทำด้วยกันมา'} ${all} จาน เฉลี่ย ${avg} คะแนน</p>` : ''}</div>
     <div class="foot row">${btn('lobby', 'เลือกเมนู', 'ghost')}${btn('admire', 'ถัดไป')}</div>`;

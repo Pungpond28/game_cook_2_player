@@ -23,5 +23,5 @@ for (const v of [0, 0.4, 0.7, 1]) { // the same dish, served
   const save = structuredClone(r); seq = r.round.seq; if (v) send({ k: 'burn', at, v }); for (const a of rest) { if (a.k === 'done' && r.round.work.at === task.steps.length - 1) break; send(a); }
   await show(); await p.waitForTimeout(3800); await p.screenshot({ path: `${out}/plate-${v}.png` }); Object.assign(r, save); await show(); await p.waitForTimeout(500);
 }
-seq = r.round.seq; send({ k: 'burn', at, v: 1 }); for (const a of rest) send(a); await show(); await p.waitForTimeout(3000); await p.screenshot({ path: `${out}/result.png` }); console.log(JSON.stringify(r.round.result.parts)); if (r.round.result.parts.burn !== -30) errs.push('a black dish did not lose points');
+seq = r.round.seq; send({ k: 'burn', at, v: 1 }); for (const a of rest) send(a); await show(); await p.waitForTimeout(3000); await p.screenshot({ path: `${out}/result.png` }); console.log(JSON.stringify(r.round.result.parts)); if (r.round.result.parts.burn !== -30) errs.push('a black dish did not lose points'); if (/อร่อย|เป๊ะ/.test(await p.locator('.res-head').innerText())) errs.push('a black dish is praised');
 console.log(errs.length ? [...new Set(errs)].join('\n') : 'no errors'); await browser.close();
