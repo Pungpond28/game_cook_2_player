@@ -175,7 +175,7 @@ function oneLeaf(g) {
   const o = g.clone(); o.setIndex(keep); const c = o.toNonIndexed(); c.computeBoundingBox(); const b = c.boundingBox.getSize(new THREE.Vector3()); c.center(); c.scale(...Array(3).fill(1 / Math.max(b.x, b.y, b.z))); leaf1 = { from: g, geo: c }; return c;
 }
 function wholeBits(id) {
-  if (id === 'rosemary') return [rosemary(), rosemaryMat(), 3, 0.95, lying(0, 0.12)];
+  if (id === 'rosemary') { const p = pieceOf(id); return p ? [...p, 3, 1.15, lying(0, 0.12)] : [rosemary(), rosemaryMat(), 3, 0.95, lying(0, 0.12)]; }
   const w = WHOLE[id], scan = w && pieceOf(id), flat = id === 'fried_chili' || id === 'kaffir'; if (scan) return [id === 'kaffir' ? oneLeaf(scan[0]) : scan[0], scan[1], w[0], w[1], { ...lying(flat ? Math.PI / 2 : 0, flat ? 0.5 : w[2]), soft: w[3], ...(flat && { sink: id === 'kaffir' ? 0.12 : 0.4 }) }];
   const own = { pork_mince: [34, 0.3], chicken_mince: [34, 0.3], beef_mince: [34, 0.3], pounded: [26, 0.24], satay_paste: [26, 0.24], sour_paste: [26, 0.24], cashew: [18, 0.26], sesame: [130, 0.055], toasted_rice: [110, 0.075], macaroni: [30, 0.3], penne: [24, 0.36], pork_rind: [10, 0.42], fried_shallot: [24, 0.24], fried_garlic: [44, 0.13], olive: [12, 0.22], squid: [9, 0.5], fried_chili: [6, 0.6] }[id];
   if (own) return [made(id), painted(id), own[0], own[1], id === 'squid' ? lying(0, 0.4) : lying(0, 1.6)];
@@ -480,7 +480,37 @@ export function makeBoard() {
 }
 /** Vessel for cooking. `floor` is where food lies, `r` how far it may spread. */
 // Black iron rubbed with oil, a worn bright lip, and a texture laid flat so it does not pinch in the middle.
-const seasoned = () => mat('#4d4a4c', { tex: 'iron', metalness: 0.7, roughness: 0.5, bumpScale: 0.6, side: THREE.DoubleSide });
+const pbr = (file, { srgb = false, repeat = null, flipY = true } = {}) => geo('pbr:' + file + (repeat ? repeat.join(',') : ''), () => {
+  const t = new THREE.TextureLoader().load(`./models/${file}.webp`, (m) => { m.needsUpdate = true; });
+  t.flipY = flipY; t.anisotropy = 4;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); }
+  return t;
+});
+const seasoned = () => geo('seasoned2', () => {
+  const m = mat('#4d4a4c', { tex: 'iron', metalness: 0.72, roughness: 0.52, bumpScale: 0.5, side: THREE.DoubleSide }).clone();
+  m.normalMap = pbr('s_iron_n', { repeat: [3, 2] }); m.normalScale = new THREE.Vector2(0.55, 0.55);
+  m.roughnessMap = pbr('s_iron_r', { repeat: [3, 2] });
+  return m;
+});
+const clayPbr = () => geo('clayPbr', () => new THREE.MeshStandardMaterial({
+  color: '#b86e44', map: pbr('s_clay', { srgb: true, repeat: [3, 2] }),
+  normalMap: pbr('s_clay_n', { repeat: [3, 2] }), normalScale: new THREE.Vector2(1.15, 1.15),
+  roughnessMap: pbr('s_clay_r', { repeat: [3, 2] }), roughness: 0.92, side: THREE.DoubleSide,
+}));
+const spoonMat = () => geo('spoonMat', () => new THREE.MeshStandardMaterial({
+  map: pbr('s_spoon', { srgb: true, flipY: false }), normalMap: pbr('s_spoon_n', { flipY: false }),
+  normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.64,
+}));
+const towelTex = () => geo('towelTex', () => {
+  const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 256;
+  x.fillStyle = '#c5b49a'; x.fillRect(0, 0, 256, 256);
+  x.fillStyle = 'rgba(72,52,36,.07)';
+  for (let i = 0; i < 256; i += 4) { x.fillRect(i, 0, 1, 256); x.fillRect(0, i, 256, 1); }
+  x.fillStyle = '#7b3c26'; x.fillRect(0, 44, 256, 16); x.fillRect(0, 68, 256, 6);
+  x.fillRect(0, 192, 256, 16); x.fillRect(0, 178, 256, 6);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+});
 const flatUV = (g) => { const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) * 0.3 + 0.5, p.getZ(i) * 0.3 + 0.5); };
 const lip = (r, y, g) => turn(mesh(new THREE.TorusGeometry(r, 0.016, 8, 96), steel('#b9b4ad'), 0, y, 0, g), Math.PI / 2);
 // Steel worn by the wok: brushed lines along it, darker at the edge, one soft light band.
@@ -504,10 +534,21 @@ export function makeVessel(kind) {
     fill(); if (bed.visible) loadPan().then(fill); out.tool = spatula(g); Object.assign(out, { floor: 0.1, r: 1.2 }); }
   if (kind === 'pot' || kind === 'fryer') { mesh(lathe([[0, 0.06], [1.35, 0.06], [1.46, 0.16], [1.46, 1.22], [1.55, 1.25], [1.55, 1.2], [1.5, 1.18], [1.5, 0.1], [1.38, 0], [0, 0]], 64), enamel(), 0, 0.05, 0, g); turn(mesh(new THREE.TorusGeometry(1.53, 0.05, 8, 64), blue(), 0, 1.29, 0, g), Math.PI / 2); ears(1.62, 1.02); wet(1.45, 0.98, kind === 'pot' ? '#dfe3d6' : '#e5a52a', kind === 'pot' ? { opacity: 0.3, depthWrite: false } : {}); Object.assign(out, { floor: 0.9, r: 1.12, float: true }); }
   if (kind === 'grill') { mesh(new RoundedBoxGeometry(3.3, 0.5, 2, 4, 0.12), mat('#1a1a1c', { roughness: 0.5 }), 0, 0.36, 0, g); out.shell = new THREE.Group(); g.add(out.shell); const fill = () => { const p = partsOf('grill'); if (p && !out.shell.children.length) mesh(p.body, grillSkin(), 0, 0, 0, out.shell); }; fill(); if (!out.shell.children.length) loadGrill().then(fill); Object.assign(out, { floor: 0.69, r: 0.8, wide: 1.8, fire: false }); }
-  if (kind === 'mortar') { mesh(lathe([[0, 0], [0.75, 0], [0.82, 0.12], [0.8, 0.3], [1.05, 0.6], [1.3, 1.2], [1.36, 1.55], [1.2, 1.55], [1.08, 1.15], [0.8, 0.62], [0.4, 0.42], [0, 0.38]], 56), mat('#b06a40', { tex: 'clay', roughness: 0.9, side: THREE.DoubleSide }), 0, 0, 0, g); out.pestle = new THREE.Group(); mesh(lathe([[0, 0], [0.24, 0.05], [0.3, 0.25], [0.22, 0.6], [0.13, 1.1], [0.14, 2], [0.2, 2.2], [0, 2.32]], 24), wood('#7a4a28'), 0, 0, 0, out.pestle); out.pestle.position.set(0.35, 1.05, 0.1); out.pestle.rotation.z = -0.28; g.add(out.pestle); Object.assign(out, { floor: 0.62, r: 0.72, curve: 0.25, fire: false }); }
+  if (kind === 'mortar') { mesh(lathe([[0, 0], [0.75, 0], [0.82, 0.12], [0.8, 0.3], [1.05, 0.6], [1.3, 1.2], [1.36, 1.55], [1.2, 1.55], [1.08, 1.15], [0.8, 0.62], [0.4, 0.42], [0, 0.38]], 56), clayPbr(), 0, 0, 0, g); out.pestle = new THREE.Group(); mesh(lathe([[0, 0], [0.24, 0.05], [0.3, 0.25], [0.22, 0.6], [0.13, 1.1], [0.14, 2], [0.2, 2.2], [0, 2.32]], 24), mat('#7a4a28', { tex: 'wood', roughness: 0.58 }), 0, 0, 0, out.pestle); out.pestle.position.set(0.35, 1.05, 0.1); out.pestle.rotation.z = -0.28; g.add(out.pestle); Object.assign(out, { floor: 0.62, r: 0.72, curve: 0.25, fire: false }); }
   if (kind === 'tray') { out.shell = makeTray(); out.shell.rotation.y = 0.32; g.add(out.shell); Object.assign(out, { floor: TRAY, r: 0.95, curve: 0, fire: false }); }
   if (kind === 'mat') { for (let i = 0; i < 17; i++) turn(mesh(new THREE.CapsuleGeometry(0.085, 2.9, 4, 10), wood(i % 2 ? '#d9b777' : '#cfa964'), 0, 0.09, (i - 8) * 0.165, g)).rotation.z = Math.PI / 2; for (const x of [-0.9, 0.9]) mesh(new THREE.BoxGeometry(0.05, 0.03, 2.7), mat('#f4efe2'), x, 0.18, 0, g); Object.assign(out, { floor: 0.2, r: 0.95, curve: 0, fire: false }); }
-  if (kind === 'bowl') { const b = dishOf(1.75, 0.95); g.add(b); out.spoon = new THREE.Group(); turn(mesh(new THREE.CapsuleGeometry(0.075, 1.9, 6, 12), wood('#b98750'), 0, 1.05, 0, out.spoon)); scaled(mesh(sphere(), wood('#b98750'), 0, 0, 0, out.spoon), 0.3, 0.36, 0.1); out.spoon.position.set(0.6, 0.435, 0); out.spoon.rotation.z = -0.5; g.add(out.spoon); Object.assign(out, { floor: 0.2, r: 1.0, curve: 0.25, fire: false }); }
+  if (kind === 'bowl') {
+    const b = dishOf(1.75, 0.95); g.add(b);
+    out.spoon = new THREE.Group();
+    const fallback = new THREE.Group();
+    turn(mesh(new THREE.CapsuleGeometry(0.075, 1.9, 6, 12), wood('#b98750'), 0, 1.05, 0, fallback));
+    scaled(mesh(sphere(), wood('#b98750'), 0, 0, 0, fallback), 0.3, 0.36, 0.1);
+    out.spoon.add(fallback);
+    const fillSpoon = () => { const p = partsOf('spoon'); if (!p?.spoon || !fallback.visible) return; const s = mesh(p.spoon, spoonMat(), 0, 0.72, 0, out.spoon); s.scale.setScalar(7.6); s.rotation.x = Math.PI / 2; fallback.visible = false; };
+    fillSpoon(); if (fallback.visible) loadShapes(['spoon']).then(fillSpoon);
+    out.spoon.position.set(0.6, 0.435, 0); out.spoon.rotation.z = -0.5; g.add(out.spoon);
+    Object.assign(out, { floor: 0.2, r: 1.0, curve: 0.25, fire: false });
+  }
   if (kind === 'oven') { mesh(new RoundedBoxGeometry(4.1, 0.28, 3, 4, 0.1), mat('#b9452f', { roughness: 0.8 }), 0, 0.14, -0.1, g); const arch = new THREE.Shape(); arch.absarc(0, 0, 2.05, 0, Math.PI, false); arch.lineTo(-1.6, 0); arch.absarc(0, 0, 1.6, Math.PI, 0, true); arch.closePath(); const br = mesh(new THREE.ExtrudeGeometry(arch, { depth: 1.1, bevelEnabled: false, curveSegments: 32 }), mat('#c9583d', { roughness: 0.9 }), 0, 0.28, -1.75, g); br.scale.y = 0.85; const back = mesh(new THREE.CircleGeometry(1.6, 32, 0, Math.PI), new THREE.MeshStandardMaterial({ color: '#2a120a', emissive: '#ff5a14', emissiveIntensity: 0.55 }), 0, 0.28, -1.72, g); back.scale.y = 0.85; out.glow = back.material; mesh(lathe([[0, 0.02], [1.3, 0.02], [1.42, 0.12], [1.46, 0.1], [1.34, 0], [0, 0]], 56), steel(), 0, 0.29, 0.1, g); mesh(new THREE.CylinderGeometry(1.24, 1.26, 0.09, 56), mat('#f3dca6', { roughness: 0.9 }), 0, 0.36, 0.1, g); Object.assign(out, { floor: 0.42, r: 1.0, z: 0.1, fire: false }); }
   // where food may lie: radius (or half width and half depth) and the height of the rim
   out.rim = { wok: [1.84, 0.63], pan: [1.62, 0.47], pot: [1.44, 1.27], fryer: [1.44, 1.27], grill: [1.5, 1.5, 0.84], mortar: [1.16, 1.55], mat: [1.42, 1.2, 1.32], tray: [1.45, 1.2, 0.95], bowl: [1.62, 0.95], oven: [1.2, 0.75] }[kind]; out.level = { grill: 0.672, mat: 0.175, tray: TRAY }[kind];
@@ -623,10 +664,10 @@ function shellGeo() {
 }
 // Dough never rises evenly: push a turned shape in and out beyond radius `from`.
 const rough = (e, from) => { const p = e.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), d = Math.hypot(x, z); if (d < from) continue; const a = Math.atan2(z, x), n = Math.sin(a * 5 + 1) * 0.5 + Math.sin(a * 11 + 2) * 0.35 + Math.sin(a * 23) * 0.25, k = 1 + 0.018 * n; p.setXYZ(i, x * k, y * (1 + 0.22 * n + 0.12 * Math.sin(a * 37 + d * 30)), z * k); } e.computeVertexNormals(); return e; };
-// A puddle of sauce: thin, glossy, with an uneven edge.
-const puddle = (g, color, r, x = 0, z = 0) => { const l = scaled(mesh(geo('puddle', () => { const e = topUV(lathe([[0, 0], [1, 0], [0.95, 0.03], [0.8, 0.045], [0, 0.05]], 72)), p = e.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + 0.035 * Math.sin(a * 3 + 1) + 0.03 * Math.sin(a * 5) + 0.025 * Math.sin(a * 11 + 2); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } e.computeVertexNormals(); return e; }), mat(color, { roughness: 0.14 }), x, 0.075, z, g), r, 1, r); l.castShadow = false; return l; };
-// A small white bowl of sauce that stands on the plate.
-const cup = (g, color, x, z, r = 0.36) => { const c = new THREE.Group(), d = dishOf(1.75, 0.95); d.scale.setScalar(r / 1.75); c.add(d); const l = mesh(new THREE.CircleGeometry(r * 0.9, 40), mat(color, { roughness: 0.18 }), 0, 0.72 * r / 1.75, 0, c); l.rotation.x = -Math.PI / 2; c.position.set(x, 0.1, z); g.add(c); return c; };
+// A puddle of sauce: thin, glossy, with an uneven edge and wet clearcoat highlight.
+const puddle = (g, color, r, x = 0, z = 0) => { const l = scaled(mesh(geo('puddle', () => { const e = topUV(lathe([[0, 0], [1, 0], [0.95, 0.03], [0.8, 0.045], [0, 0.05]], 72)), p = e.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + 0.035 * Math.sin(a * 3 + 1) + 0.03 * Math.sin(a * 5) + 0.025 * Math.sin(a * 11 + 2); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } e.computeVertexNormals(); return e; }), geo('pudM' + color, () => new THREE.MeshPhysicalMaterial({ color, roughness: 0.14, clearcoat: 0.85, clearcoatRoughness: 0.12, envMapIntensity: 1.25 })), x, 0.075, z, g), r, 1, r); l.castShadow = false; return l; };
+// A small white ceramic ramekin/bowl of glossy sauce that stands on a plate or wooden board.
+const cup = (g, color, x, z, r = 0.36, { y = 0.1, speckled = false } = {}) => { const c = new THREE.Group(), d = dishOf(1.75, 0.95); d.scale.setScalar(r / 1.75); c.add(d); const m = geo('cupM' + color + (speckled ? 'p' : ''), () => new THREE.MeshPhysicalMaterial({ color, ...(speckled ? { map: crust('cupPep', '#ffffff', [['#17100b', 220, 1, 3.2, 0.88], ['#3a2a1c', 140, 1, 2.2, 0.78]], {}).map } : {}), roughness: 0.14, clearcoat: 0.9, clearcoatRoughness: 0.1, bumpMap: ripple(), bumpScale: 0.8, envMapIntensity: 1.3 })); const l = mesh(new THREE.CircleGeometry(r * 0.9, 40), m, 0, 0.72 * r / 1.75, 0, c); l.rotation.x = -Math.PI / 2; l.castShadow = false; c.position.set(x, y, z); g.add(c); return c; };
 // Slices laid in a row beside the food, each one leaning on the one before it. Every slice lies on the real plate: where the plate
 // begins to rise it tips up with it, and it is let down (the far one first, so that the cut faces look at the cook) until its first point touches the china or the slice below.
 function row(g, id, a0, n, r = 1.17, size = 1) {

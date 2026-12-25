@@ -19,7 +19,7 @@ import { Oil } from './oil.js';
 import { tipOut, sprinkle as dropOn } from './serve.js';
 import { marketTexture, coverFit, lampRoom, bladeRoom } from './backdrop.js';
 import { ITEMS, SAUCES } from './dishes.js';
-import { wholeCut, clove, cloveMat } from './steak.js';
+import { wholeCut, half, halfMat } from './steak.js';
 import { makeTongs } from './tongs.js';
 
 import { PLATE_R } from './china.js';
@@ -308,7 +308,7 @@ export class Kitchen {
   /** Cooking: the vessel fills the width of the free area, the ingredients sit in rows under it. */
   closeUp() {
     this.pitch = LOW[this.desc.vessel] ?? 0.78; const R = this.rect, n = this.spots.length, tall = this.h > this.w, land = !tall, small = land || R.h - (R.foot ?? 0) < 300, foot = R.foot ?? 0;
-    const food = this.spots.filter((s) => !s.sauce), shelf = this.spots.filter((s) => s.sauce), min = land ? 54 : small ? 46 : 50, most = Math.max(1, Math.floor((R.w - 12) / min)), split = (l) => { const k = Math.ceil(l.length / most) || 1, c = Math.ceil(l.length / k); return [...Array(k)].map((_, i) => l.slice(i * c, i * c + c)).filter((x) => x.length); };
+    const food = this.spots.filter((s) => !s.sauce), shelf = this.spots.filter((s) => s.sauce), min = land ? 54 : small ? 46 : 50, most = Math.max(1, Math.floor((R.w - 16) / min)), split = (l) => { const k = Math.ceil(l.length / most) || 1, c = Math.ceil(l.length / k); return [...Array(k)].map((_, i) => l.slice(i * c, i * c + c)).filter((x) => x.length); };
     let lines = [...split(food), ...split(shelf)]; const one = split([...food, ...shelf]); if ((land || small) && one.length < lines.length) lines = one; // single horizontal bottom dock in landscape and short screens
     const rows = lines.length, cols = Math.max(1, ...lines.map((l) => l.length)), big = this.w > 700 && this.h > 700;
     const w = Math.min((R.w - 16) / cols, land ? (this.h < 480 ? 80 : 92) : big ? 88 : 64);
@@ -343,7 +343,7 @@ export class Kitchen {
       const { w, lines } = this.tray, ray = new THREE.Raycaster(), floor = new THREE.Plane(UP, -0.3), R = this.rect;
       { const bar = this.bar ??= Object.assign(document.createElement('div'), { className: 'shelfbar' }), n = Math.max(0, ...lines.map((x) => x.l.length)), y = lines[0]?.y ?? 0, last = lines.at(-1), bw = Math.min(R.w, n * w + 12); bar.style.cssText = `left:${R.x + (R.w - bw) / 2}px;top:${y - 5}px;width:${bw}px;height:${last ? last.y + last.h - y + 10 : 0}px`; bar.hidden = !n; if (bar.parentNode !== this.layer) this.layer.prepend(bar); }
       for (const { l, y: y0, h } of lines) l.forEach((p, i) => {
-        const x0 = R.x + (R.w - l.length * w) / 2 + i * w; p.el.style.cssText = `left:${x0 + 2}px;top:${y0 + 2}px;width:${w - 4}px;height:${h - 4}px`;
+        const x0 = R.x + (R.w - l.length * w) / 2 + i * w; p.el.style.cssText = `left:${x0 + 1}px;top:${y0 + 2}px;width:${w - 2}px;height:${h - 4}px`; // never under 44 px wide: a finger has to hit it
         ray.setFromCamera({ x: (x0 + w / 2) / this.w * 2 - 1, y: 1 - (y0 + h / 2) / this.h * 2 }, this.cam); ray.ray.intersectPlane(floor, p.home);
       });
       return;
@@ -580,7 +580,7 @@ export class Kitchen {
   }
   /** The pieces themselves; again when their scanned model comes in. They hang on the vessel, so they tilt with it. */
   fill(b) {
-    const whole = b.whole = SLAB.includes(this.desc.verb) && ITEMS[b.id]?.[1] === 'slab', egg = b.id === 'egg', [geo, m, n0, s, lie = LIE(b.id)] = whole ? ((w) => [w[0], w[1], 1, w[2], LIE(b.id)])(wholeCut(b.id)) : egg ? flakes() : SLAB.includes(this.desc.verb) && b.id === 'garlic' ? [clove(), cloveMat().clone(), 6, [0.17, 0.12, 0.17]] : bitsOf(b.id), cs = this.desc.cutScales?.[b.id] ?? 1, n = whole ? 1 : n0 < 60 ? Math.round(n0 * manyOf(cs)) : n0, im = new THREE.InstancedMesh(geo, whole ? m : living(m, b.id, this.desc.vessel === 'pot', this.soy), n); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; this.vessel.group.add(im);
+    const whole = b.whole = SLAB.includes(this.desc.verb) && ITEMS[b.id]?.[1] === 'slab', egg = b.id === 'egg', [geo, m, n0, s, lie = LIE(b.id)] = whole ? ((w) => [w[0], w[1], 1, w[2], LIE(b.id)])(wholeCut(b.id)) : egg ? flakes() : SLAB.includes(this.desc.verb) && b.id === 'garlic' ? [half(), halfMat().clone(), 6, [0.15, 0.17, 0.18]] : bitsOf(b.id), cs = this.desc.cutScales?.[b.id] ?? 1, n = whole ? 1 : n0 < 60 ? Math.round(n0 * manyOf(cs)) : n0, im = new THREE.InstancedMesh(geo, whole ? m : living(m, b.id, this.desc.vessel === 'pot', this.soy), n); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; this.vessel.group.add(im);
     const rice = ITEMS[b.id]?.[1] === 'rice'; if (b.im) { b.im.removeFromParent(); b.im.material.dispose(); b.im.dispose(); }
     Object.assign(b, { im, lie, S: Array.isArray(s) ? s : [s, s, s], rad: rice ? 0.024 : girth(geo, s) * (ITEMS[b.id]?.[1] === 'noodle' && b.id !== 'sprout' ? 0.5 : 1), reach: egg ? 0 : reachOf(geo, Array.isArray(s) ? s : [s, s, s]), soak: soak(b.id) });
     if (cs !== 1 && !b.pool && !egg && !rice && !strands(b)) { b.S = b.S.map((x) => x * cs); b.rad *= cs; b.reach *= cs; }
@@ -876,7 +876,7 @@ export class Kitchen {
     if (ids[0] === 'b_ribeye' && this.desc?.kind === 'chop' && this.desc.cooked) this.setCuts(this.desc.item, this.desc.cuts, null, this.desc.prep);
     if (ids[0] === 'b_ribeye' && this.meat && this.desc?.kind === 'season') { const [geo, m] = wholeCut(this.desc.on); this.meat.geometry = geo; this.meat.material = m; this.wet(); }
     if (ids[0] === 'b_ribeye') { const old = this.vessel ? this.bits.filter((b) => b.whole) : []; for (const b of old) this.fill(b); if (old.length) { this.layAll(); for (const b of this.bits) this.drawBits(b); } } // the scanned steak came after it was in the pan
-    if (ids[0]?.startsWith('b_')) { for (const s of this.spots) if (s.sauce && s.el.classList.contains('tray')) s.el.firstChild.removeAttribute('src'); return; }
+    if (ids[0]?.startsWith('b_')) { for (const s of this.spots) if (s.sauce && s.el.classList.contains('tray')) s.el.firstChild.removeAttribute('src'); if (this.plate && this.desc) { clearTimeout(this.replate); this.replate = setTimeout(() => { if (this.serving) this.replateLater = true; else this.replated(); }, 80); } this.onModels?.(); return; }
     for (const s of this.spots) if (ids.includes(s.item)) {
       const old = s.body.userData.item;
       if (old) { const it = makeItem(s.item); it.position.copy(old.position); it.scale.copy(old.scale); it.visible = old.visible; s.body.add(it); old.removeFromParent(); s.body.userData.item = it; }

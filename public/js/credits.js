@@ -84,4 +84,12 @@ export const CREDITS = [
   ["Cutting Board Asset (ver.2)", "Kless", "https://sketchfab.com/3d-models/c9094bfe4777461db55adcd323cceb60", "CC BY 4.0"],
   ["Tongs", "AtandMi", "https://sketchfab.com/3d-models/74f71d92c648446a8b9f4089bb440f4e", "CC BY 4.0"],
   ["Metal cutlery", "Okayest", "https://sketchfab.com/3d-models/8f59435c14c74e9dbe82a4c488882df9", "CC BY 4.0"],
+  ["Wooden Spoon", "Poly Haven", "https://polyhaven.com/a/wooden_spoon", "CC0"],
+  ["Clay Plaster", "Poly Haven", "https://polyhaven.com/a/clay_plaster", "CC0"],
+  ["Metal Plate 02", "Poly Haven", "https://polyhaven.com/a/metal_plate_02", "CC0"],
+  ["Slate Board", "pablorsuarez", "https://sketchfab.com/3d-models/66d75a0df7fa49fa8c915205c195922d", "CC BY 4.0"],
+  ["Small Black Bowl", "kons127", "https://sketchfab.com/3d-models/50dfa773d29448519cc9a5fc9274ebfb", "CC BY 4.0"],
+  ["Broccoli (3d Scan)", "E.Uralsky", "https://sketchfab.com/3d-models/0acdfc046a5149cc890c992da89b48c0", "CC BY 4.0"],
+  ["Cherry Tomato", "Moshe Caine", "https://sketchfab.com/3d-models/01e9b3bcc92545f1a2fd713c11cbc4c9", "CC BY 4.0"],
+  ["Gourmet Steak Dinner on Wooden Board", "Realidad Aumentada Empezando Desde Cero", "https://sketchfab.com/3d-models/c2f0832441294260ac51633c93a05b55", "CC BY 4.0"],
 ];
