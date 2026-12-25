@@ -281,9 +281,9 @@ const ROUND = [
 export function sauceCup(w) {
   const g = new THREE.Group(), bowl = pieceOf('ramekin'), top = pieceOf('pepper_sauce'), add = (geo, m, y, k) => { const o = new THREE.Mesh(geo, m); o.scale.setScalar(k); o.position.y = y; o.castShadow = o.receiveShadow = true; g.add(o); return o; }; if (!bowl || !top) return g;
   const h = bowl[0].boundingBox ?? (bowl[0].computeBoundingBox(), bowl[0].boundingBox), at = w * 0.33; add(bowl[0], bowl[1], -h.min.y * w, w);
-  const topMat = kept('saucegloss', () => { const m = new THREE.MeshPhysicalMaterial({ map: top[1].map ?? null, normalMap: top[1].normalMap ?? null, color: top[1].color ?? '#ffffff', roughness: 0.2, clearcoat: 0.85, clearcoatRoughness: 0.14, envMapIntensity: 1.25 }); return m; });
+  const topMat = kept('saucegloss', () => { const m = new THREE.MeshPhysicalMaterial({ map: top[1].map ?? null, normalMap: top[1].normalMap ?? null, color: '#a08a78', roughness: 0.2, clearcoat: 0.85, clearcoatRoughness: 0.14, envMapIntensity: 1.25 }); return m; });
   add(top[0], topMat, at, w * 0.78).castShadow = false;
-  const pool = add(kept('pool', () => new THREE.CircleGeometry(0.403, 64).rotateX(-Math.PI / 2)), kept('poolmat', () => new THREE.MeshPhysicalMaterial({ color: '#b57e46', roughness: 0.14, clearcoat: 0.92, clearcoatRoughness: 0.1, bumpMap: ripple(), bumpScale: 0.9, envMapIntensity: 1.3 })), w * 0.285, w);
+  const pool = add(kept('pool', () => new THREE.CircleGeometry(0.403, 64).rotateX(-Math.PI / 2)), kept('poolmat', () => new THREE.MeshPhysicalMaterial({ color: '#6e4c30', roughness: 0.14, clearcoat: 0.92, clearcoatRoughness: 0.1, bumpMap: ripple(), bumpScale: 0.9, envMapIntensity: 1.3 })), w * 0.285, w);
   pool.castShadow = false; return g;
 }
 /** The vegetables and the pepper sauce, always the same ones and always there together, so they never say which garnish is right. */
