@@ -1,4 +1,4 @@
-// Starts a dish again and again: does the graphics memory keep growing? Usage: [ROUNDS=6] [DPR=2] node test/leak.mjs [dish]
+// Starts a dish again and again: does the graphics memory keep growing? Usage: [ROUNDS=6] [DPR=2] [VEG=onion] node test/leak.mjs [dish]
 import { chromium } from 'playwright-core';
 import { perfect } from './perfect.mjs';
 const MOST = 150; // MB on the card at one time: 2026-12-25 it was 340 and growing, and phones took the 3D away
@@ -20,7 +20,7 @@ const look = async (t) => { await p.evaluate(async () => { for (let i = 0; i < 3
 await look('home'); await p.tap('[data-do=solo]'); await p.waitForTimeout(500);
 await p.evaluate((d) => { cook.net.send({ t: 'set', mode: 'mix' }); cook.net.send({ t: 'set', dish: d, level: 1 }); }, dish); await p.waitForTimeout(700); await p.tap('[data-do=start]');
 for (let i = 1; i <= rounds; i++) {
-  await p.waitForFunction(() => document.body.dataset.screen === 'card'); const { task, answer } = await get('S.v.recipe'); await p.tap('[data-do=ready]'); await p.waitForFunction(() => document.body.dataset.screen === 'cook'); await p.waitForTimeout(1200);
+  await p.waitForFunction(() => document.body.dataset.screen === 'card'); const { task, answer } = await get('S.v.recipe'); if (process.env.VEG && answer['slot:veg'] !== process.env.VEG) { i--; await p.evaluate(() => { document.body.dataset.screen = ''; cook.net.send({ t: 'restart', n: cook.S.v.n }); }); await p.waitForTimeout(500); continue; } await p.tap('[data-do=ready]'); await p.waitForFunction(() => document.body.dataset.screen === 'cook'); await p.waitForTimeout(1200);
   for (const x of perfect(task, answer)) { if (await get('S.work.at') >= task.steps.length - 1) break; await p.evaluate((x) => cook.act(x), x); await p.waitForTimeout(x.k === 'done' ? 900 : 90); }
   for (let k = 0; k < 4; k++) { await p.evaluate(() => cook.act({ k: 'reset', at: cook.S.work.at })); await p.waitForTimeout(150); } // the cook's own button "start again"
   await p.waitForTimeout(1500); await look('round ' + i); await p.evaluate(() => cook.net.send({ t: 'restart', n: cook.S.v.n }));

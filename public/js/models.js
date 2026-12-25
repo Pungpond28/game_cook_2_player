@@ -355,7 +355,7 @@ function shrimpBody(prep = [], old) {
   const g = new THREE.Group(), skin = prawnSkin(), meat = mat('#efc0a4', { roughness: 0.3, side: THREE.DoubleSide }), was = old?.userData.prep; // each part turns about its own middle
   const part = (...ms) => { const b = new THREE.Box3(); for (const [q] of ms) { q.computeBoundingBox(); b.union(q.boundingBox); } const c = b.getCenter(V3(0, 0, 0)), h = new THREE.Group(), o = new THREE.Group(); h.position.copy(c); h.add(o); g.add(h); for (const [q, m] of ms) mesh(q, m, -c.x, -c.y, -c.z, o); return o; };
   const head = part([p.head, skin], [p.headcap, meat]), rings = [p.shell1, p.shell2, p.shell3, p.legs].map((q) => part([q, skin])), body = fleshBody(p.tail, skin); g.add(body.core, body.vein); head.name = 'head'; rings.forEach((o, i) => (o.name = i < 3 ? 'shell' + (i + 1) : 'legs'));
-  layParts(g, [[head, 'head', [-0.32, 0, 0.18, 0, 0.42, 0]], [rings[3], 'peel', [-0.95, 0, 0.95, 0.5, 0.35, 0], 0.35, [0, 0.62]], ...[[-0.3, -0.98, -0.75, 0.3], [0.02, -1.02, -0.9, -0.25], [0.12, -0.95, -0.7, -0.5]].map(([x, z, a, b], i) => [rings[i], 'peel', [x, 0, z, a, b, 0], 0.45, [0.08 + i * 0.12, 0.66 + i * 0.12]])], prep, old, -0.38, 0.95);
+  layParts(g, [[head, 'head', [-1.6, 0, -2.6, 0, -0.6, 0], 0.9, [0, 1], {}], [rings[3], 'peel', [1.15, 0, -2.24, 0.5, -0.74, 0], 0.9, [0, 0.62], {}], ...[[-0.45, -2.45, -0.75, -1], [0.25, -2.75, -0.9, -0.4], [0.95, -2.72, -0.7, -1.2]].map(([x, z, a, b], i) => [rings[i], 'peel', [x, 0, z, a, b, 0], 0.9, [0.08 + i * 0.12, 0.66 + i * 0.12], {}])], prep, old, -0.38, 0.95);
   const lay = g.userData.settle, now = (step) => prep.includes(step) && was && !was.includes(step), F = body.knife;
   g.userData.slow = now('vein') ? 1.75 : now('peel') ? 0.95 : 0.5;
   g.userData.settle = (t) => { lay(t); body.pose(prep.includes('peel') ? now('peel') ? Math.min(1, t * 1.15) : 1 : 0, prep.includes('vein') ? now('vein') ? t : 1 : 0); g.userData.blade = now('vein') ? F(t) : null; };
@@ -400,7 +400,7 @@ function builtShrimp(prep = [], old) {
   const [skin, si] = part(0.2, 0.2, 0); mesh(tube(0.235, true), shell, 0, 0, 0, si);
   const [vein, vi] = part(0.18, 0.4, 0); mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V3(-0.46, 0.45, 0), V3(-0.06, 0.5, -0.03), V3(0.42, 0.385, -0.01), V3(0.82, 0.21, 0.03)]), 22, 0.016, 8, false), mat('#1f1310', { roughness: 0.4 }), 0, 0, 0, vi);
   all.scale.setScalar(1.6); g.add(all);
-  return layParts(g, [[head, 'head', [-0.35, 0, 0.3, 0, 0.5, 0]], [skin, 'peel', [0, 0, 0.62, 0.2, -0.25, 0]], [vein, 'vein', [-0.1, 0, -0.5, Math.PI / 2, 0, 0.2]]], prep, old, -0.55 * 1.6, 0.8);
+  return layParts(g, [[head, 'head', [-1.6, 0, -2.6, 0, -0.6, 0], 0.9, [0, 1], {}], [skin, 'peel', [0.4, 0, -2.6, 0.2, -0.75, 0], 0.9, [0, 1], {}], [vein, 'vein', [-0.1, 0, -0.5, Math.PI / 2, 0, 0.2]]], prep, old, -0.55 * 1.6, 0.8);
 }
 /** The food on the board, cut at `cuts`. `old` is what lay there before, so new slices start from it (see cutting.js). */
 export function cutBody(id, cuts, old, prep) {

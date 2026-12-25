@@ -2,6 +2,7 @@
 // an onion loses its two ends, then its brown paper. The papers are torn from the scan itself, so nothing jumps when they come off.
 import * as THREE from 'three';
 import { mesh, between, bunchOf, cutBunch, cutLength } from './models.js';
+import { PEEL, SLANT } from './cutting.js';
 
 const TAU = Math.PI * 2, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), mix = (a, b, t) => a + (b - a) * t, clamp = (t) => Math.min(1, Math.max(0, t)), ease = (t) => t * t * (3 - 2 * t);
 const made = {}, once = (k, f) => (made[k] ??= f()), turn = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'YXZ'));
@@ -54,7 +55,6 @@ function mover(bits, step, list, a, b, { hop = 0.5, when = [0, 1], set, end, off
   b[0].y += -low; if (off) { const { x, z } = b[0]; b[0].x = x * Math.cos(SLANT) - z * Math.sin(SLANT); b[0].z = x * Math.sin(SLANT) + z * Math.cos(SLANT); b[0].y -= 0.42; } bits.userData.list.push({ o, step, a, b, hop, when, set, off, k: 0 });
 }
 // Peel and ends do not stay on the board: they go on the table behind it (off), where nothing hides them. Those places are the table's own: x to the right, z towards the cook, the board ending at z = -2.
-const PEEL = 0.85, SLANT = 0.78; // how large they are drawn; how the cutting line lies on the board (as in kitchen.js)
 const centred = (...gs) => { const b = new THREE.Box3(); for (const g of gs) { g.computeBoundingBox(); b.union(g.boundingBox); } const c = b.getCenter(V()); for (const g of gs) g.translate(-c.x, -c.y, -c.z); return c; };
 const still = () => new THREE.Quaternion();
 
@@ -111,7 +111,7 @@ function garlicBits(scan, peeled) {
   CLOVES.forEach((_, i) => {
     const [p, q] = spot(i); p.y = heightOf(i);
     if (!peeled) { const a = 0.6 + (i / 5) * TAU, r = 0.42; const from = [V(-0.42, at + r * Math.cos(a), r * Math.sin(a)), turn(a, 0, 0), 0.72]; mover(bits, 'break', skin.map((m) => [skinOf(i), m]), from, [V(p.x, 0, p.z), q], { hop: 0.3, when: [0.12 + 0.07 * i, 0.68 + 0.08 * i] }); return; }
-    halvesOf(i).forEach(([c, mid], j) => { const n = i * 2 + j, to = [V(-1.55 + ((n * 7) % 10) * 0.345, 0, -2.42 - 0.22 * ((n * 3) % 4) / 3), turn((j ? 2.4 : -0.5) - mid + n * 0.4, n * 1.3, 0)]; const start = c.c.clone().applyQuaternion(q).add(p); mover(bits, 'peel', skin.map((m) => [c.q, m]), [start, q.clone()], to, { hop: 0.85, off: true, when: [0.13 * i + 0.05 * j, 0.45 + 0.13 * i + 0.05 * j - 0.02], set: c.set, end: c.end }); });
+    halvesOf(i).forEach(([c, mid], j) => { const n = i * 2 + j, to = [V(-1.55 + ((n * 7) % 10) * 0.345, 0, -2.5 - 0.22 * ((n * 3) % 4) / 3), turn((j ? 2.4 : -0.5) - mid + n * 0.4, n * 1.3, 0)]; const start = c.c.clone().applyQuaternion(q).add(p); mover(bits, 'peel', skin.map((m) => [c.q, m]), [start, q.clone()], to, { hop: 0.85, off: true, when: [0.13 * i + 0.05 * j, 0.45 + 0.13 * i + 0.05 * j - 0.02], set: c.set, end: c.end }); });
   }); return bits;
 }
 
