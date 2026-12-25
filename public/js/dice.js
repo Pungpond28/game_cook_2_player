@@ -33,7 +33,7 @@ function fill(s, side, uv, P, U, N) {
   }
 }
 /** Cuts every slice of `g` (from layCuts) at `cross`, fractions of its width. `wide`: from where to where that width goes; `face`: what the cut faces show;
- * `look`: 'whole' one solid piece, its layers seen from the side; 'many' several stalks, each with a face of its own; 'meat' long fibres with the fat on top; 'flat' plain stuff; 'open' leaves, no faces. */
+ * `look`: 'whole' one solid piece, its layers seen from the side; 'many' several stalks, each with a face of its own; 'meat' long fibres with the fat on top; 'flat' plain stuff; a function: from a point to its place in the picture; 'open' leaves, no faces. */
 export function dice(g, cross, face, [z0, z1], look) {
   const n = cross?.length ?? 0, gap = n ? Math.min(0.12, 0.4 / n) : 0, W = z1 - z0;
   g.userData.across = (f) => { let k = 0; for (const c of cross ?? []) k += c < f - 1e-6 ? 1 : c < f + 1e-6 ? 0.5 : 0; return z0 + f * W + (k - n / 2) * gap; };
@@ -55,7 +55,7 @@ export function dice(g, cross, face, [z0, z1], look) {
     }
     piece.traverse((o) => o.isMesh && o.geometry.dispose()); piece.clear();
     const [foot, top] = u.span, H = Math.max(0.05, top - foot), sorts = new Map(), P = [], U = [], N = [], edge = [-9, ...(cross ?? []).map((f) => z0 + f * W), 9];
-    const uv = look === 'whole' ? (v) => [0.5 + (v[0] - (z0 + z1) / 2) / W * 0.97, 0.5 + ((v[1] - foot) / H - 0.5) * 0.97] : look === 'meat' ? (v) => [0.5 + v[2] * 0.2, 0.2 + ((v[1] - foot) / H) * 0.7] : look === 'many' ? (v, c, r) => [0.5 + (v[2] - c[2]) / r * 0.485, 0.5 + (v[1] - c[1]) / r * 0.485] : (v) => [v[2] * 0.5, v[1] * 0.5];
+    const uv = typeof look === 'function' ? look : look === 'whole' ? (v) => [0.5 + (v[0] - (z0 + z1) / 2) / W * 0.97, 0.5 + ((v[1] - foot) / H - 0.5) * 0.97] : look === 'meat' ? (v) => [0.5 + v[2] * 0.2, 0.2 + ((v[1] - foot) / H) * 0.7] : look === 'many' ? (v, c, r) => [0.5 + (v[2] - c[2]) / r * 0.485, 0.5 + (v[1] - c[1]) / r * 0.485] : (v) => [v[2] * 0.5, v[1] * 0.5];
     const now = edge.slice(1).map((x1, k) => strip(u, edge[k], x1, uv)); u.strips = new Map(now.map((s) => [s.x0 + '_' + s.x1, s]));
     for (const [k, { got, faces, low }] of now.entries()) {
       if (!got.length) continue;

@@ -2,6 +2,7 @@
 // (seared edge, grey band, pink middle) is worked out from how deep each point lies and how long the meat was seared.
 import * as THREE from 'three';
 import { loadShapes, partsOf } from './assets.js';
+import { between } from './models.js';
 
 const TAU = Math.PI * 2, C = (h) => new THREE.Color(h), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, soft = (t) => t * t * (3 - 2 * t);
 const hash = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
@@ -114,7 +115,8 @@ export function makeTray() {
   return g;
 }
 /** A cooked steak on the board, sliced at `cuts` (0..1 along it): the crust outside, the doneness inside. */
-export function cookedCut(cuts, sec) {
+export function cookedCut(cuts, sec, burn = 0) {
+  const rib = partsOf('ribeye')?.steak; if (rib) return ribCut(rib, cuts, sec, burn);
   const g = new THREE.Group(), k = 1.34, L = SHAPE.beef.long * 2 * k, edges = [0, ...cuts, 1], m = meatSkin('beef', { sec });
   for (let i = 0; i < edges.length - 1; i++) {
     const a = edges[i] * 2 - 1, b = edges[i + 1] * 2 - 1, geo = meatGeo('beef', a, b).clone().scale(k, k, k); geo.computeBoundingBox();
@@ -164,6 +166,36 @@ const slab = (i) => kept('slab' + i, () => {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aSide', new THREE.Float32BufferAttribute(side, 1)); g.setAttribute('aDeep', new THREE.Float32BufferAttribute(deep, 1)); g.setIndex(idx); g.computeVertexNormals();
   if (g.attributes.normal.getY(0) < 0) { for (let k = 0; k < idx.length; k += 3) [idx[k], idx[k + 1]] = [idx[k + 1], idx[k]]; g.setIndex(idx); g.computeVertexNormals(); } return g;
 });
+/** One slice of the picture as a map for a face of any outline: `at(angle, k)` is the place k of the way (0..1) from its middle to its edge. */
+const face = (i) => kept('face' + i, () => {
+  const line = new THREE.CatmullRomCurve3(CUTS[i].map(([x, y]) => new THREE.Vector3(x, 0, y)), true, 'centripetal').getSpacedPoints(200), mid = line.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(line.length);
+  let xx = 0, zz = 0, xz = 0; for (const p of line) { const x = p.x - mid.x, z = p.z - mid.z; xx += x * x; zz += z * z; xz += x * z; } const t = 0.5 * Math.atan2(2 * xz, xx - zz), co = Math.cos(t), si = Math.sin(t);
+  const own = line.map((p) => { const x = p.x - mid.x, z = p.z - mid.z; return [x * co + z * si, z * co - x * si]; }), W = Math.max(...own.map((p) => Math.abs(p[0]))), H = Math.max(...own.map((p) => Math.abs(p[1])));
+  const far = new Float32Array(72); for (const [a, b] of own) { const q = Math.floor(((Math.atan2(b / H, a / W) / TAU + 1) % 1) * 72); far[q] = Math.max(far[q], Math.hypot(a / W, b / H)); }
+  for (let q = 0; q < 72; q++) if (!far[q]) far[q] = far[(q + 71) % 72] || 0.6;
+  return (ang, k) => { const r = far[Math.floor(((ang / TAU + 1) % 1) * 72) % 72] * k, a = Math.cos(ang) * r * W, b = Math.sin(ang) * r * H; return [(mid.x + a * co - b * si) / 1024, (mid.z + a * si + b * co) / 1024]; };
+});
+/** The scanned steak itself, cut at `cuts`: its own crust outside, the picture of a real cut inside. */
+function ribCut(rib, cuts, sec, burn) {
+  const g = new THREE.Group(), k = 1.3, N = 72, edges = [0, ...cuts, 1], whole = kept('ribflat', () => (rib.index ? rib.toNonIndexed() : rib)), out = ribSkin({ brown: 1 }), m = sliceSkin(sec);
+  out.userData.heat.uBurn.value = m.userData.heat.uBurn.value = burn;
+  for (let i = 0; i < edges.length - 1; i++) {
+    const a = edges[i] * 2 - 1, b = edges[i + 1] * 2 - 1, seg = [[], []], [crust] = between([whole], i ? a : -9, i < edges.length - 2 ? b : 9, false, seg), p = new THREE.Group(), pos = [], uv = [], nor = [], side = [], deep = [];
+    seg.forEach((s, end) => {
+      if (s.length < 6) return; const x = end ? b : a, ys = s.map((q) => q[1]), zs = s.map((q) => q[2]), cy = (Math.min(...ys) + Math.max(...ys)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2, hy = Math.max(...ys) - cy || 1, hz = Math.max(...zs) - cz || 1, far = new Float32Array(N), at = face((i + end) % 2 ? 2 : 3);
+      for (let j = 0; j + 1 < s.length; j += 2) for (const t of [0, 0.25, 0.5, 0.75, 1]) { const y = (mix(s[j][1], s[j + 1][1], t) - cy) / hy, z = (mix(s[j][2], s[j + 1][2], t) - cz) / hz, q = Math.round(((Math.atan2(y, z) / TAU + 1) % 1) * N) % N; far[q] = Math.max(far[q], Math.hypot(y, z)); }
+      for (let q = 0; q < N; q++) if (!far[q]) { let l = 1, r = 1; while (l < N && !far[(q + N - l) % N]) l++; while (r < N && !far[(q + r) % N]) r++; far[q] = mix(far[(q + N - l) % N], far[(q + r) % N], l / (l + r)) || 0.9; }
+      const rings = [0, 0.35, 0.65, 0.85, 0.96, 1], put = (r, q) => { const f = rings[r], n = (q % N) / N * TAU, R = far[q % N] * f; pos.push(x, cy + Math.sin(n) * R * hy, cz + Math.cos(n) * R * hz); uv.push(...at(n, f * 0.985)); nor.push(end ? 1 : -1, 0, 0); side.push(r === 5 ? 0.7 : 0); deep.push(1 - f); };
+      for (let r = 0; r < 5; r++) for (let q = 0; q < N; q++) { const quad = [[r, q], [r + 1, q], [r + 1, q + 1], [r, q], [r + 1, q + 1], [r, q + 1]]; for (const [rr, qq] of end ? quad.slice().reverse() : quad) put(rr, qq); }
+    });
+    const add = (geo, skin) => { geo.translate(-(a + b) / 2, 0, 0).scale(k, k, k); const o = new THREE.Mesh(geo, skin); o.castShadow = o.receiveShadow = true; p.add(o); };
+    add(crust, out);
+    if (pos.length) { const c = new THREE.BufferGeometry(); for (const [n, v, s] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['aSide', side, 1], ['aDeep', deep, 1]]) c.setAttribute(n, new THREE.Float32BufferAttribute(v, s)); add(c, m); }
+    g.add(p);
+  }
+  const at = face(3); // a cut across the slices shows the same meat, side on
+  return { g, L: 2 * k, edges, skin: m, look: (v) => { const z = clamp(v[2] / 0.8, -0.9, 0.9), y = clamp(v[1] / (0.3 * k) - 1, -0.9, 0.9); return at(Math.atan2(y, z), Math.min(0.9, Math.hypot(y, z))); } };
+}
 /** The cut faces: the picture's own colours are medium rare; longer in the pan the pink closes in from the edge, then goes. */
 export function sliceSkin(sec) {
   const m = new THREE.MeshPhysicalMaterial({ map: scan('s_slices', true), bumpMap: scan('s_slices', true), bumpScale: 1.6, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.35 }), u = { uSec: { value: clamp((sec - 4) / 6, 0, 1) }, uRare: { value: clamp((4 - sec) / 2, 0, 1) }, uBurn: { value: 0 } }; m.userData = { heat: u, whole: true };

@@ -426,7 +426,7 @@ function builtShrimp(prep = [], old) {
 }
 /** The food on the board, cut at `cuts`. `old` is what lay there before, so new slices start from it (see cutting.js). */
 export function cutBody(id, cuts, old, prep, cross, fine, cooked) {
-  if (cooked) { const c = cookedCut(cuts, cooked.sec), was = snap(old); c.g.userData.key = 'cooked'; return dice(layCuts(c.g, c.L, c.edges, true, was), cross, c.skin, [-0.8, 0.8], 'flat'); }
+  if (cooked) { const c = cookedCut(cuts, cooked.sear ?? 4, cooked.burnt ?? 0), was = snap(old); c.g.userData.key = 'cooked'; return dice(layCuts(c.g, c.L, c.edges, true, was), cross, c.skin, [-0.8, 0.8], c.look ?? 'flat'); }
   if (id === 'shrimp') return shrimpBody(prep, old);
   const peeled = (id === 'garlic' || id === 'onion') && peelBody(id, cuts, old, prep, cross, fine); if (peeled) return peeled;
   const bunch = bunchOf(id); if (bunch) return cutBunch(id, cuts, bunch, old, { cross, fine });
