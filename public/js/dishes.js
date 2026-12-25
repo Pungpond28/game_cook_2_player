@@ -17,7 +17,7 @@ export const ITEMS = {
   cucumber: ['แตงกวา', 'root', '#3f8a3a', '#d8edb8'], eggplant: ['มะเขือเปราะ', 'ball', '#8fbf5a', '#f1f4d6'], purple_eggplant: ['มะเขือยาว', 'root', '#5a2b6e', '#efe6cd'],
   papaya: ['มะละกอดิบ', 'root', '#7fb04a', '#eef3cf'], mango: ['มะม่วงสุก', 'root', '#f8b41c', '#ffc93f'], potato: ['มันฝรั่ง', 'ball', '#c99a55', '#f5e2a4'],
   tomato: ['มะเขือเทศ', 'ball', '#e0301f', '#f3654a'], lime: ['มะนาว', 'ball', '#6db33c', '#d9ecA0'], mushroom: ['เห็ดฟาง', 'shroom', '#c9b49a', '#f3e9da'], shiitake: ['เห็ดหอม', 'shroom', '#7a5233', '#f0dfc6'],
-  basil: ['ใบกะเพรา', 'leaf', '#2f7d32'], sweet_basil: ['โหระพา', 'leaf', '#3d8f45'], coriander: ['ผักชี', 'leaf', '#58ab3c'], mint: ['สะระแหน่', 'leaf', '#4fb06a'],
+  basil: ['ใบกะเพรา', 'leaf', '#2f7d32'], rosemary: ['โรสแมรี', 'leaf', '#4d6b45'], sweet_basil: ['โหระพา', 'leaf', '#3d8f45'], coriander: ['ผักชี', 'leaf', '#58ab3c'], mint: ['สะระแหน่', 'leaf', '#4fb06a'],
   kaffir: ['ใบมะกรูด', 'leaf', '#1f6b34'], kale: ['คะน้า', 'leaf', '#2c6e3c'], morning_glory: ['ผักบุ้ง', 'leaf', '#4b9b3c'], cabbage: ['กะหล่ำปลี', 'ball', '#a9d17c', '#eef6d3'],
   lettuce: ['ผักกาดหอม', 'leaf', '#8ccf4c'], spinach: ['ผักโขม', 'leaf', '#2a7a3a'], sprout: ['ถั่วงอก', 'noodle', '#f4f0dc'], corn: ['ข้าวโพด', 'root', '#f7ca2e', '#fbe07a'], baby_corn: ['ข้าวโพดอ่อน', 'root', '#f3dc7a', '#fbf0b8'],
   peas: ['ถั่วลันเตา', 'nuts', '#5fb53a'], avocado: ['อะโวคาโด', 'ball', '#3f5a2a', '#cfe08a'], strawberry: ['สตรอว์เบอร์รี', 'ball', '#dc2436', '#f77c80'], banana: ['กล้วย', 'root', '#f6d53c', '#fbf0c4'], blueberry: ['บลูเบอร์รี', 'nuts', '#39447f'],
@@ -60,16 +60,17 @@ export const DONENESS = [
   { name: 'Medium Well', th: 'มีเดียมเวล', sec: 8, inside: '#c98e82' },
   { name: 'Well Done', th: 'เวลล์ดัน', sec: 10, inside: '#9f7662' },
 ];
-/** How far each meat may be taken, as a cook would serve it: seconds from DONENESS. Whatever is not named goes all the way through. */
-export const SAFE = { beef: [2, 4, 6, 8, 10], tuna: [2, 4], salmon: [4, 6, 8], pork: [6, 8, 10], chicken: [10] };
+/** The three ways the steak recipe cooks it: how many sides get their minute in the pan before the butter, and how hot the middle is then. */
+export const DONE = { 2: { name: 'Medium Rare', temp: '55–60°C' }, 3: { name: 'Medium', temp: '60–65°C' }, 4: { name: 'Well Done', temp: '65–69°C' } };
 export const donenessOf = (sec) => DONENESS.reduce((a, b) => (Math.abs(b.sec - sec) < Math.abs(a.sec - sec) ? b : a));
 export const VERBS = {
   toss: { do: 'สะบัดกระทะ', name: 'ผัด', unit: 'ที' }, stir: { do: 'คน', unit: 'ที' }, flip: { do: 'พลิก', unit: 'ที' }, pound: { do: 'ตำ', unit: 'ที' }, mix: { do: 'คลุก', unit: 'ที' }, roll: { do: 'ม้วน', unit: 'ที' },
   boil: { do: 'ต้ม', unit: 'วิ', timed: true }, fry: { do: 'ทอด', unit: 'วิ', timed: true }, bake: { do: 'อบ', unit: 'วิ', timed: true }, steam: { do: 'นึ่ง', unit: 'วิ', timed: true },
-  sear: { do: 'ย่าง', unit: 'วิ', timed: true, doneness: true },
+  sear: { do: 'ย่าง', unit: 'ด้าน', doneness: true, min: 5 }, // turned over by hand; every side has its own time
+  baste: { do: 'ราดเนย', unit: 'นาที', timed: true, min: 5 }, rest: { do: 'พักเนื้อ', unit: 'นาที', timed: true, min: 1, atLeast: true }, // `min`: the seconds a minute of the recipe takes here
 };
-export const VESSELS = { wok: 'กระทะ', pan: 'กระทะแบน', pot: 'หม้อ', grill: 'เตาย่าง', fryer: 'หม้อทอด', mortar: 'ครก', bowl: 'ชามผสม', oven: 'เตาอบ', mat: 'เสื่อไม้ไผ่' };
-export const cookTitle = (verb, vessel) => `${VERBS[verb].name ?? VERBS[verb].do}${{ grill: 'บน', mat: 'ด้วย' }[vessel] ?? 'ใน'}${VESSELS[vessel]}`;
+export const VESSELS = { wok: 'กระทะ', pan: 'กระทะแบน', pot: 'หม้อ', grill: 'เตาย่าง', fryer: 'หม้อทอด', mortar: 'ครก', bowl: 'ชามผสม', oven: 'เตาอบ', mat: 'เสื่อไม้ไผ่', tray: 'เขียง' };
+export const cookTitle = (verb, vessel) => `${VERBS[verb].name ?? VERBS[verb].do}${{ grill: 'บน', mat: 'ด้วย', tray: 'บน' }[vessel] ?? 'ใน'}${VESSELS[vessel]}`;
 export const MODES = { th: 'อาหารไทย', world: 'อาหารต่างชาติ', mix: 'รวมทุกครัว' };
 
 // How many spoons of each sauce a recipe may ask for. A dish can override one with `spoons`.
@@ -86,19 +87,23 @@ export const HIDDEN = new Set(['pounded', 'satay_paste', 'sour_paste', 'flour', 
 // ---- Recipe steps, in the order a cook really does them ----
 // A slot is an ingredient that changes every round. '@x' means "whatever is in slot x".
 const pick = (...slots) => ['pick', ...slots];
-const chop = (ref) => ['chop', ref];
-const TIMES = { toss: [4, 9], stir: [4, 9], flip: [2, 7], pound: [6, 12], mix: [4, 9], roll: [2, 7], boil: [4, 9], fry: [3, 8], bake: [4, 9], steam: [4, 9], sear: [2, 10] };
+/** `crush`: pressed under the knife instead of cut. `cooked`: sliced when it comes out of the pan. */
+const chop = (ref, o) => (o ? ['chop', ref, o] : ['chop', ref]);
+const TIMES = { toss: [4, 9], stir: [4, 9], flip: [2, 7], pound: [6, 12], mix: [4, 9], roll: [2, 7], boil: [4, 9], fry: [3, 8], bake: [4, 9], steam: [4, 9], sear: [2, 4], baste: [5, 5], rest: [5, 5] };
 const FIRE = { wok: [1, 2], pot: [1, 2], pan: [0, 1], grill: [1, 2], fryer: [1, 2], oven: [1, 2] };
 // Sauces that go in at the stove. `ref` is what they are called in `add`: the first spoon of any of them puts it in the pan. Without it they may go in at any time.
 // `late` ones come out after the boiling.
 const sauce = (title, ids, opts = {}) => ({ title, ids, ...opts });
 /** `add` is the true order. Only the refs in `swap` may trade places, because for them either way is fine. */
+/** `any`: all of them may go in in any order. `stays`: what is in the pan already, over the same fire. `hot`: the fire when the food goes in, where that is another one. */
 /** `oil`: the pan is oiled first. `eggs`: how many are cracked in, as the ref 'egg'. */
-const cook = (vessel, add, verb, { as, n = TIMES[verb], heat = FIRE[vessel], swap = [], oil = false, eggs = null, sauces = [] } = {}) => ['cook', vessel, add, verb, ...n, { as, heat, swap, oil, eggs, sauces }];
+const cook = (vessel, add, verb, { as, n = TIMES[verb], heat = FIRE[vessel], swap = [], oil = false, eggs = null, sauces = [], ...more } = {}) => ['cook', vessel, add, verb, ...n, { as, heat, swap, oil, eggs, sauces, ...more }];
 const season = (title, ...ids) => ['season', title, ids];
 const plate = (...opts) => ['plate', ...opts];
+/** Seasoned as it lies on the board, on both sides, once it is patted dry. */
+const rub = (title, on, ...ids) => ['season', title, ids, { on }];
 
-// `fresh` goes on the plate without being cooked. `avoid` are bottles that must not turn up as decoys, because a real cook might well use them.
+// `always`: the garnish this dish is served with, every time. `fresh` goes on the plate without being cooked. `avoid` are bottles that must not turn up as decoys, because a real cook might well use them.
 // `decoys`: the only bottles that may turn up as wrong ones, all from the same kitchen. Every dish gets its list when it is opened.
 export const DISHES = [
   // ---- Thai ----
@@ -218,12 +223,11 @@ export const DISHES = [
     slots: { fruit: ['ผลไม้', 'strawberry', 'banana', 'mango', 'pineapple'], extra: ['ของโรย', 'choco', 'cashew', 'bacon'] },
     steps: [pick('fruit', 'extra'), cook('bowl', ['flour', 'egg'], 'stir', { as: 'ตีแป้ง', n: [5, 10], eggs: [1, 3], swap: ['flour', 'egg'], sauces: [sauce('นมกับน้ำตาล', ['milk', 'sugar', 'salt'])] }),
       cook('pan', ['butter', 'batter'], 'flip', { as: 'ทอดแพนเค้ก' }), chop('@fruit'), season('ราดหน้า', 'syrup'), plate('mint', 'butter', 'blueberry', 'peanut')] },
-  { id: 'steak', mode: 'world', name: 'สเต๊ก', look: ['steak', '#6a2e1e'], avoid: ['butter_melt', 'milk'], decoys: ['ketchup', 'mayo', 'vinegar', 'oregano', 'parmesan', 'honey', 'chili_sauce'],
-    slots: { meat: ['เนื้อสเต๊ก', 'beef', 'pork', 'salmon', 'chicken', 'tuna'], side: ['เครื่องเคียง', 'asparagus', 'potato', 'corn', 'carrot', 'mushroom'] },
-    steps: [pick('meat', 'side'), chop('@side'), chop('garlic'),
-      cook('pan', ['@meat', '@side'], 'sear', { as: 'ย่างสเต๊ก', n: [2, 10], heat: [1, 2], sauces: [sauce('หมักก่อนย่าง', ['salt', 'olive_oil'])] }),
-      cook('pan', ['butter', 'garlic', 'stock', 'sauce_mix'], 'stir', { as: 'ทำซอสพริกไทยดำ', n: [3, 6], heat: [0, 1], sauces: [sauce('ซอสพริกไทยดำ', ['pepper', 'cream', 'mustard', 'soy'], { ref: 'sauce_mix' })] }),
-      plate('tomato', 'lettuce', 'lime', 'coriander', 'fried_garlic')] },
+  { id: 'steak', mode: 'world', name: 'สเต๊ก', look: ['steak', '#6a2e1e'], avoid: ['butter_melt', 'milk'], decoys: ['ketchup', 'mayo', 'vinegar', 'oregano', 'parmesan', 'honey', 'chili_sauce'], always: 'rosemary',
+    slots: {},
+    steps: [rub('ปรุงรสเนื้อ', 'beef', 'salt', 'pepper', 'olive_oil'), chop('garlic', { crush: true }),
+      cook('pan', ['beef'], 'sear', { as: 'ย่างสเต๊ก', heat: [1, 1], hot: 2 }), cook('pan', ['garlic', 'rosemary', 'butter'], 'baste', { as: 'ราดเนย', heat: null, any: true, stays: true }),
+      cook('tray', [], 'rest', { as: 'พักเนื้อ', heat: null }), chop('beef', { cooked: true }), plate('rosemary', 'tomato', 'lettuce', 'lime', 'coriander')] },
   { id: 'mapo', mode: 'world', name: 'เต้าหู้ผัดเสฉวน', look: ['side', '#b8301a'], fresh: ['spring_onion'],
     slots: { mince: ['เนื้อสัตว์', 'pork_mince', 'beef_mince', 'chicken_mince', 'shrimp', 'shiitake'], veg: ['ผัก', 'peas', 'mushroom', 'purple_eggplant', 'baby_corn'] },
     steps: [pick('mince', 'veg'), chop('tofu'), chop('spring_onion'),

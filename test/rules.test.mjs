@@ -1,8 +1,8 @@
 import { perfect } from './perfect.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DISHES, HIDDEN, ITEMS, SAUCES, SPOONS, VERBS } from '../public/js/dishes.js';
-import { LEVELS, COOK_MS, MOST, cookTime, missing, inTray, makeRound, newWork, apply, ready, finished, score, describe, resolve, evenness, placeCut, cutSpot, SAWN, PREP, CROSS, WIDE, chops, chopScale, DRAWN, THIN, charring, burnOf } from '../public/js/rules.js';
+import { DISHES, DONE, donenessOf, HIDDEN, ITEMS, SAUCES, SPOONS, VERBS } from '../public/js/dishes.js';
+import { LEVELS, COOK_MS, MOST, cookTime, missing, inTray, makeRound, newWork, apply, ready, finished, score, describe, resolve, evenness, placeCut, cutSpot, SAWN, PREP, CROSS, WIDE, chops, chopScale, DRAWN, THIN, charring, burnOf, steakOf } from '../public/js/rules.js';
 
 export function rng(seed) { return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -48,8 +48,8 @@ test('the task never holds a secret value', () => {
     assert.deepEqual([...task.ask].sort(), secret.sort());
     for (const s of task.steps) if (s.kind === 'cook') assert.ok(!(s.heat && 'preset' in s));
     assert.deepEqual(Object.keys(task).sort(), ['ask', 'dish', 'given', 'level', 'steps', 'sweep']);
-    for (const s of task.steps) for (const k of Object.keys(s)) assert.ok(['kind', 'qty', 'slots', 'slot', 'item', 'key', 'vessel', 'verb', 'items', 'order', 'count', 'heat', 'bottles', 'title', 'preset', 'oil', 'eggs', 'sauces'].includes(k), k);
-    for (const s of task.steps) if (s.kind === 'cook') for (const k of ['order', 'count', 'heat', 'eggs']) if (s[k]) assert.match(s[k], /^\d+:/);
+    for (const s of task.steps) for (const k of Object.keys(s)) assert.ok(['kind', 'qty', 'slots', 'slot', 'item', 'key', 'vessel', 'verb', 'items', 'order', 'count', 'heat', 'bottles', 'title', 'preset', 'oil', 'eggs', 'sauces', 'on', 'crush', 'cooked', 'hot', 'side', 'stays'].includes(k), k);
+    for (const s of task.steps) if (s.kind === 'cook') for (const k of ['order', 'count', 'heat', 'eggs', 'hot', 'side']) if (s[k]) assert.match(s[k], /^\d+:/);
   }
 });
 
@@ -147,7 +147,7 @@ test('everything that is picked, chopped, cracked or mixed is used later', () =>
     const usedAfter = (i, ref) => d.steps.slice(i + 1).some(([k, , add]) => k === 'cook' && add.includes(ref)) || d.fresh?.includes(ref);
     d.steps.forEach(([k, ...a], i) => {
       if (k === 'pick') for (const s of a) assert.ok(usedAfter(i, `@${s}`), `${d.id} @${s}`);
-      if (k === 'chop') assert.ok(usedAfter(i, a[0]), `${d.id} ${a[0]}`);
+      if (k === 'chop' && !a[1]?.cooked) assert.ok(usedAfter(i, a[0]), `${d.id} ${a[0]}`);
       if (k === 'cook' && a[0] === 'mortar' && d.id !== 'somtam') assert.ok(makes.mortar.some((p) => usedAfter(i, p)), `${d.id} pounded`);
     });
     assert.deepEqual((steps(d, 'pick')[0] ?? ['pick']).slice(1).sort(), Object.keys(d.slots).sort(), d.id);
@@ -182,31 +182,62 @@ test('som tam is made in the real order', () => {
 /** The order in the pan, the bottles, the choices: written out once more, so that a slip in dishes.js is noticed. */
 const REAL = {
   khao_pad: { order: [['garlic', '@meat', 'egg', 'rice', 'sauce_mix', '@veg']], bottles: ['soy', 'sugar', 'pepper'], never: ['palm', 'pla_ra', 'coconut', 'ketchup', 'chili_sauce', 'sesame_oil'], meat: ['shrimp', 'pork', 'chicken', 'ham', 'chinese_sausage'] },
-  steak: { order: [['@meat', '@side'], ['butter', 'garlic', 'stock', 'sauce_mix']], bottles: ['salt', 'olive_oil', 'pepper', 'cream', 'mustard', 'soy'], never: ['pla_ra', 'fish', 'tamarind', 'coconut', 'palm', 'gochujang', 'miso', 'butter_melt', 'milk'], meat: ['beef', 'pork', 'salmon', 'chicken', 'tuna'] },
+  steak: { order: [['beef'], ['garlic', 'rosemary', 'butter'], []], bottles: ['salt', 'olive_oil', 'pepper'], never: ['pla_ra', 'fish', 'tamarind', 'coconut', 'palm', 'gochujang', 'miso', 'butter_melt', 'milk'] },
 };
 for (const [id, real] of Object.entries(REAL)) test(`${id} is made in the real order`, () => {
   const d = DISHES.find((x) => x.id === id), cooks = steps(d, 'cook');
   assert.deepEqual(cooks.map((s) => s[2]), real.order); assert.deepEqual(groups(d).flatMap((g) => g.ids).sort(), [...real.bottles].sort());
   for (const s of cooks) assert.deepEqual(s[6].swap, s[1] === 'mortar' ? s[2] : real.swap ?? []);
-  assert.deepEqual(d.slots.meat.slice(1), real.meat);
+  assert.deepEqual(d.slots.meat?.slice(1), real.meat);
   for (const x of real.never) assert.ok(!d.decoys.includes(x), x);
   for (const x of d.look[2] ?? []) assert.ok(!d.steps.at(-1).includes(x), `${x} is on the plate anyway`);
 });
 
-test('steak uses doneness tiers (2/4/6/8/10s) with matching labels', () => {
-  const seen = new Set();
-  const may = { beef: [2, 4, 6, 8, 10], tuna: [2, 4], salmon: [4, 6, 8], pork: [6, 8, 10], chicken: [10] };
-  for (let seed = 1; seed <= 200; seed++) {
-    const { task, answer } = makeRound('steak', 2, rng(seed));
-    const grill = task.steps.findIndex((s) => s.kind === 'cook' && s.verb === 'sear');
-    const sec = answer[`${grill}:count`];
-    assert.ok([2, 4, 6, 8, 10].includes(sec), `unexpected doneness sec ${sec}`);
-    assert.ok(may[answer['slot:meat']].includes(sec), `${answer['slot:meat']} at ${sec}s`); // no raw chicken
-    seen.add(sec);
-    const label = describe(task, {}, `${grill}:count`).say(sec);
-    assert.match(label, /(Rare|Medium Rare|Medium|Medium Well|Well Done) \(\d+ วิ\)/);
+// The owner's recipe: a minute a side, 2 sides for medium rare, 3 for medium, 4 for well done, then a minute of butter and five of rest.
+test('steak goes in the order of the recipe', () => {
+  const { task } = makeRound('steak', 2, rng(1));
+  assert.deepEqual(task.steps.map((s) => s.verb ?? (s.on ? 'rub' : s.crush ? 'crush' : s.cooked ? 'slice' : s.kind)), ['rub', 'crush', 'sear', 'baste', 'rest', 'slice', 'plate']);
+});
+const AT = { sear: 2, baste: 3, rest: 4 };
+/** A steak cooked by the card, but for what `edit` changes in the list of actions. */
+const steak = (level, seed, edit = (a) => a) => { const { task, answer } = makeRound('steak', level, rng(seed)), w = newWork(task); for (const a of edit(perfect(task, answer), answer)) apply(task, w, a); return { task, answer, w, r: score(task, answer, w, { left: COOK_MS, burn: true }) }; };
+const lineOf = (x, key) => x.r.lines.find((l) => l.key === key).g;
+
+test('a steak cooked by the card gets full marks, whichever way it is ordered', () => {
+  const seen = {};
+  for (const level of [0, 1, 2]) for (let seed = 1; seed <= 40; seed++) {
+    const x = steak(level, seed), n = x.answer['2:count'];
+    assert.equal(x.r.total, 100, JSON.stringify(x.r)); assert.equal(x.answer.garnish, 'rosemary'); assert.ok(x.task.steps.at(-1).slot.opts.includes('rosemary'));
+    seen[n] = donenessOf(steakOf(x.task, x.w)).name;
+    assert.equal(describe(x.task, {}, '2:count').say(n), `${DONE[n].name} · ย่าง ${n} ด้าน`);
+    assert.equal(describe(x.task, {}, '2:side').say(x.answer['2:side']), '1 นาที'); assert.equal(describe(x.task, {}, '4:count').say(x.answer['4:count']), '5 นาที');
   }
-  assert.equal(seen.size, 5, 'all 5 steak doneness tiers appear');
+  assert.deepEqual(seen, { 2: 'Medium Rare', 3: 'Medium', 4: 'Well Done' });
+});
+test('a steak turned once too often or too little costs points, on easy too', () => {
+  for (const level of [0, 2]) for (let seed = 1; seed <= 12; seed++) {
+    const less = steak(level, seed, (l) => l.filter((a, i) => i !== l.findIndex((x) => x.k === 'flip'))), more = steak(level, seed, (l) => l.flatMap((a, i) => (i === l.findIndex((x) => x.k === 'flip') ? [a, a] : [a])));
+    for (const x of [less, more]) { assert.equal(lineOf(x, '2:count'), 0.5); assert.ok(x.r.total < 100); }
+  }
+});
+test('the fire counts both when the steak goes in and after', () => {
+  const low = steak(2, 5, (l) => l.map((a, i) => (i === l.findIndex((x) => x.k === 'heat') ? { ...a, v: 1 } : a))), high = steak(2, 5, (l) => l.filter((a) => !(a.k === 'heat' && a.v === 1)));
+  assert.deepEqual([lineOf(low, '2:inheat'), lineOf(low, '2:heat')], [0, 1]); assert.deepEqual([lineOf(high, '2:inheat'), lineOf(high, '2:heat')], [1, 0]);
+  const cold = steak(2, 5, (l) => l.map((a) => (a.ref === 'beef' ? { ...a, warm: 0.2 } : a))); assert.ok(cold.r.prepNotes.length === 1 && cold.r.total < 100);
+});
+test('resting longer than asked is fine, shorter is not; one side forgotten is seen', () => {
+  const rest = (s) => lineOf(steak(2, 5, (l) => l.map((a, i) => (a.k === 'time' && l[i + 1].at === AT.rest ? { ...a, s } : a))), '4:count');
+  assert.deepEqual([rest(20), rest(4.6), rest(1)], [1, 1, 0]);
+  assert.equal(lineOf(steak(2, 5, (l) => l.map((a, i) => (i === l.findIndex((x) => x.k === 'flip') ? { ...a, s: 11 } : a))), '2:side'), 0);
+});
+test('steak steps in the wrong order are refused, and starting a step over clears it', () => {
+  const { task, answer } = makeRound('steak', 2, rng(5)), w = newWork(task), list = perfect(task, answer), upTo = (at) => { while (w.at < at) assert.ok(apply(task, w, list.shift())); };
+  assert.ok(!apply(task, w, { k: 'spoon', id: 'salt' }), 'patted dry first'); upTo(AT.sear);
+  assert.ok(!apply(task, w, { k: 'add', ref: 'beef' }), 'no fire yet'); assert.ok(!apply(task, w, { k: 'flip', s: 5 }));
+  apply(task, w, { k: 'heat', v: 2 }); apply(task, w, { k: 'add', ref: 'beef' }); apply(task, w, { k: 'flip', s: 5 }); apply(task, w, { k: 'reset', at: AT.sear });
+  assert.deepEqual(w.st[AT.sear], newWork(task).st[AT.sear]); upTo(AT.baste);
+  assert.equal(w.st[AT.baste].heat, 1, 'the pan is still hot'); apply(task, w, { k: 'add', ref: 'butter' }); apply(task, w, { k: 'reset', at: AT.baste });
+  assert.equal(w.st[AT.baste].heat, 1); assert.ok(!('order' in task.steps[AT.baste]));
 });
 
 test('free-chop removes piece-count memorization and scales wok piece sizes', () => {
@@ -289,7 +320,7 @@ test('the next one only comes after this one is finished, once per tap, and neve
 });
 test('the cook is never told a number, and an older round without numbers goes on', () => {
   for (const d of DISHES) for (let seed = 1; seed <= 20; seed++) { const { task, answer } = makeRound(d.id, 1, rng(seed)), same = makeRound(d.id, 1, rng(seed)); 
-    for (const s of task.steps) if (s.qty) { same.answer[s.qty] = 99; assert.ok(answer[s.qty] >= 1 && answer[s.qty] < MOST); for (const k of Object.keys(s)) assert.ok(['kind', 'item', 'key', 'qty'].includes(k), k); }
+    for (const s of task.steps) if (s.qty) { same.answer[s.qty] = 99; assert.ok(answer[s.qty] >= 1 && answer[s.qty] < MOST); for (const k of Object.keys(s)) assert.ok(['kind', 'item', 'key', 'qty', 'crush'].includes(k), k); }
     assert.equal(cookTime(task), cookTime(same.task)); }
   const { task, answer } = withMeat('shrimp', 1); task.ask = task.ask.filter((k) => !k.endsWith(':qty')); answer.facts = answer.facts.filter((f) => !f.key.endsWith(':qty')); for (const s of task.steps) delete s.qty;
   const w = newWork(task); for (const x of w.st) delete x.past; for (const a of perfect(task, answer)) assert.ok(apply(task, w, a)); assert.equal(score(task, answer, w, { left: COOK_MS }).total, 100); assert.equal(cookTime(task), COOK_MS);

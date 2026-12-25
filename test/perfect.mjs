@@ -11,10 +11,11 @@ export function perfect(task, answer) {
       for (let n = 0; n < (answer[s.qty] ?? 1); n++) {
         if (n) push('more', { n: n - 1 });
         for (const step of prepOf(task, picks, s)) if (!n || step !== 'break') push('prep', { step });
-        if (!isShrimpStep(task, picks, s)) for (let i = 1; i <= 4; i++) push('cut', { at: i / 5 });
+        if (!isShrimpStep(task, picks, s) && !s.crush) for (let i = 1; i <= 4; i++) push('cut', { at: i / 5 });
       }
     }
     if (s.kind === 'cook') {
+      if (s.hot) { push('heat', { v: answer[s.hot] }); for (const ref of s.items) push('add', { ref, warm: 1 }); push('heat', { v: answer[s.heat] }); for (let i = 0; i < answer[s.count]; i++) push('flip', { s: answer[s.side] + 0.2 }); push('done', { at }); return; }
       if (s.heat) push('heat', { v: answer[s.heat] }); else if ('preset' in s) push('heat', { v: s.preset });
       if (s.oil) push('oil');
       for (const ref of s.order ? answer[s.order] : s.items) {
@@ -27,6 +28,7 @@ export function perfect(task, answer) {
       if (VERBS[s.verb].timed) push('time', { s: answer[s.count] + 0.3 }); else for (let i = 0; i < answer[s.count]; i++) push('count');
       for (const g of s.sauces) if (g.late) pour(g.bottles);
     }
+    if (s.on) push('dry');
     if (s.kind === 'season') pour(s.bottles);
     push('done', { at });
   });

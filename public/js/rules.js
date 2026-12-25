@@ -1,5 +1,5 @@
 // The rules, with no browser or server code, so both sides run exactly the same thing.
-import { ITEMS, SAUCES, SPOONS, HEATS, SAFE, donenessOf, VERBS, VESSELS, cookTitle, dishById } from './dishes.js';
+import { ITEMS, SAUCES, SPOONS, HEATS, DONE, VERBS, VESSELS, cookTitle, dishById } from './dishes.js';
 
 export const LEVELS = [
   { name: 'ง่าย', note: 'คลาดได้นิดหน่อย', options: 3, decoys: 1, sweep: 6.5 },
@@ -7,6 +7,8 @@ export const LEVELS = [
   { name: 'ยาก', note: 'ขวดหลอก 3 ขวด', options: 5, decoys: 3, sweep: 4.4 },
 ];
 export const COOK_MS = 180000, MEMO_MS = 40000, FREE_MS = 3600000, PEEK_MS = 5000, PEEKS = 2, INTRO_MS = 4000;
+/** Garlic that is only pressed flat under the knife. */
+export const CRUSH = ['break', 'peel', 'crush'];
 /** What is done to a thing before (for the shrimp: instead of) cutting it. */
 export const PREP = { shrimp: ['head', 'peel', 'vein'], garlic: ['break', 'peel'], onion: ['trim', 'peel'] };
 /** How many of a thing the recipe takes: from, to, and what one is called. A thing that is not here is simply cut. */
@@ -45,15 +47,15 @@ export const CROSS = 5, WIDE = 0.08;
 export const placeCross = (cross, at) => placeCut(cross ?? [], Math.min(1 - WIDE, Math.max(WIDE, at)), CROSS, WIDE);
 /** How often the knife came down in this step, drawn or not. */
 export const chops = (w) => Math.max(w?.n ?? 0, (w?.cuts?.length ?? 0) + (w?.cross?.length ?? 0));
-const touched = (shrimp, w) => (shrimp ? (w.prep?.length ?? 0) > 0 : chops(w) > 0);
+const touched = (hand, w) => (hand ? (w.prep?.length ?? 0) > 0 : chops(w) > 0);
 /** Everything prepared in this step: those done before, then the one on the board once there is any work in it. */
-export const prepared = (task, picks, s, w) => [...(w.past ?? []), ...(touched(isShrimpStep(task, picks, s), w) ? [w] : [])];
+export const prepared = (task, picks, s, w) => [...(w.past ?? []), ...(touched(byHand(task, picks, s), w) ? [w] : [])];
 /** The recipe says how many of this to prepare (rooms from before that do not ask). */
 export const counted = (task, s) => s?.kind === 'chop' && !!s.qty && task.ask.includes(s.qty);
 /** The one on the board is finished, so the next may be taken. */
-export const mayMore = (task, picks, s, w) => counted(task, s) && (w.past?.length ?? 0) + 1 < MOST && touched(isShrimpStep(task, picks, s), w) && !nextPrep(task, picks, s, w);
+export const mayMore = (task, picks, s, w) => counted(task, s) && (w.past?.length ?? 0) + 1 < MOST && touched(byHand(task, picks, s), w) && !nextPrep(task, picks, s, w);
 /** Time to cook. Counting takes longer, by the same amount whatever the count is. */
-export const cookTime = (task) => COOK_MS + 20000 * task.ask.filter((k) => k.endsWith(':qty')).length;
+export const cookTime = (task) => COOK_MS + 20000 * task.ask.filter((k) => k.endsWith(':qty')).length + (task.steps.some((s) => s.verb === 'sear') ? 40000 : 0); // a steak takes the time it takes
 
 export function shuffle(list, rng) {
   const a = [...list];
@@ -62,7 +64,6 @@ export function shuffle(list, rng) {
 }
 const between = (rng, a, b) => a + Math.floor(rng() * (b - a + 1));
 
-const tierFor = (meat, rng) => { const all = SAFE[meat] ?? [10]; return all[Math.floor(rng() * all.length)]; };
 /** Build one round. `task` is safe to show the cook; `answer` holds the full recipe and stays on the server. */
 export function makeRound(dishId, level, rng = Math.random) {
   const dish = dishById(dishId), lv = LEVELS[level];
@@ -91,28 +92,31 @@ export function makeRound(dishId, level, rng = Math.random) {
     if (kind === 'pick') {
       steps.push({ kind, slots: a.map((s) => { const key = `slot:${s}`; const [label, ...opts] = dish.slots[s]; fact(key); return { key, label, opts: slot(key, opts) }; }) });
     } else if (kind === 'chop') {
-      const s = { kind, item: a[0], key: `${p}pieces` }, slotted = a[0][0] === '@' && a[0].slice(1);
-      if ((slotted ? dish.slots[slotted].slice(1) : [a[0]]).every((id) => QTY[id])) { // all or none: whether it is counted must not tell what was picked
+      const s = { kind, item: a[0], key: `${p}pieces`, ...a[1] }, slotted = a[0][0] === '@' && a[0].slice(1);
+      if (!s.cooked && (slotted ? dish.slots[slotted].slice(1) : [a[0]]).every((id) => QTY[id])) { // all or none: whether it is counted must not tell what was picked
         s.qty = `${p}qty`; answer[s.qty] = between(rng, ...QTY[slotted ? answer[`slot:${slotted}`] : a[0]]); fact(s.qty);
       }
       steps.push(s);
     } else if (kind === 'cook') {
-      const [vessel, add, verb, lo, hi, { as, heat, swap, oil, eggs, sauces }] = a, s = { kind, vessel, verb, items: shuffle(add, rng), count: `${p}count` };
+      const [vessel, add, verb, lo, hi, { as, heat, swap, oil, eggs, sauces, any, stays, hot }] = a, s = { kind, vessel, verb, items: shuffle(add, rng), count: `${p}count` };
       if (as) s.title = as;
       if (oil) s.oil = true;
       if (eggs) { s.eggs = `${p}eggs`; answer[s.eggs] = between(rng, ...eggs); fact(s.eggs); }
-      if (add.length > 1) { // the true order, where only the ingredients that may trade places do
+      if (stays) s.stays = true;
+      if (add.length > 1 && !any) { // the true order, where only the ingredients that may trade places do
         const mixed = shuffle(swap, rng);
         s.order = `${p}order`; answer[s.order] = add.map((x) => (swap.includes(x) ? mixed.pop() : x)); fact(s.order, add.length - 1);
       }
-      answer[s.count] = VERBS[verb].doneness ? tierFor(answer['slot:meat'], rng) : between(rng, lo, hi); fact(s.count);
+      answer[s.count] = between(rng, lo, hi);
+      if (hot !== undefined) { s.hot = `${p}inheat`; answer[s.hot] = hot; fact(s.hot); }
+      if (VERBS[verb].doneness) { fact(s.count, 3); s.side = `${p}side`; answer[s.side] = VERBS[verb].min; fact(s.side); } else fact(s.count); // how it is done is what the whole steak is about
       if (heat) { s.heat = `${p}heat`; answer[s.heat] = between(rng, ...heat); fact(s.heat); }
       s.sauces = sauces.map(({ title, ids, ref, late }) => ({ title, ...(ref && { ref }), ...(late && { late }), bottles: shelf(ids) }));
       steps.push(s);
     } else if (kind === 'season') {
-      steps.push({ kind, title: a[0], bottles: shelf(a[1]) });
+      steps.push({ kind, title: a[0], bottles: shelf(a[1]), ...a[2] });
     } else if (kind === 'plate') {
-      steps.push({ kind, slot: { key: 'garnish', label: 'ของแต่งจาน', opts: slot('garnish', a) } }); fact('garnish');
+      steps.push({ kind, slot: { key: 'garnish', label: 'ของแต่งจาน', opts: dish.always ? shuffle([dish.always, ...shuffle(a.filter((x) => x !== dish.always), rng).slice(0, lv.options - 1)], rng) : slot('garnish', a) } }); if (dish.always) answer.garnish = dish.always; fact('garnish');
     }
   });
 
@@ -122,13 +126,17 @@ export function makeRound(dishId, level, rng = Math.random) {
   return { task, answer };
 }
 
+/** A step as it starts. The pan of a step that goes on with the one before is as hot as it was left. */
+const begin = (task, work, i) => { const s = task.steps[i], w = blank(s); if (s.stays) w.heat = work.st[i - 1]?.heat ?? null; return w; };
 const blank = (step) => ({ chop: { cuts: [], prep: [] }, cook: { added: [], heat: null, oil: false, count: 0, eggs: [], spoons: {} }, season: { spoons: {} }, pick: {}, plate: {} })[step.kind];
 export const newWork = (task) => ({ at: 0, picks: {}, st: task.steps.map(blank) });
 
 /** What an ingredient reference means right now: '@meat' is whatever the cook picked. */
 export const resolve = (task, picks, ref) => (ref[0] === '@' ? picks[`slot:${ref.slice(1)}`] ?? task.given[`slot:${ref.slice(1)}`] : ref);
 export const isShrimpStep = (task, picks, s) => s?.kind === 'chop' && resolve(task, picks, s.item) === 'shrimp';
-export const prepOf = (task, picks, s) => (s?.kind === 'chop' && PREP[resolve(task, picks, s.item)]) || [];
+/** Made ready with the hands or the side of the knife only: nothing is cut. */
+const byHand = (task, picks, s) => !!s?.crush || isShrimpStep(task, picks, s);
+export const prepOf = (task, picks, s) => (s?.crush ? CRUSH : s?.kind === 'chop' && !s.cooked && PREP[resolve(task, picks, s.item)]) || [];
 /** The next thing to do before the knife may chop. What is cut already was peeled, or comes from a room older than the peeling. */
 export const nextPrep = (task, picks, s, w) => (w.cuts?.length || w.cross?.length ? undefined : prepOf(task, picks, s)[w.prep?.length ?? 0]);
 
@@ -144,7 +152,7 @@ export const inTray = (s, ref) => !(s.eggs && ref === 'egg') && !s.sauces.some((
 export const shelfNow = (s, w) => { const late = s.sauces.filter((g) => g.late), now = s.sauces.filter((g) => !g.late); return w.count > 0 && late.length && now.every((g) => poured(g, w)) ? late : now; };
 const poured = (g, w) => g.bottles.some((id) => w.spoons[id]);
 /** Something still has to be seasoned here before the cook may go on. */
-export const unseasoned = (s, w) => (s.kind === 'season' ? !poured(s, w) : s.kind === 'cook' && !s.sauces.every((g) => poured(g, w)));
+export const unseasoned = (s, w) => (s.kind === 'season' ? (!!s.on && !w.dry) || !poured(s, w) : s.kind === 'cook' && !s.sauces.every((g) => poured(g, w)));
 
 export function ready(task, work) {
   const s = task.steps[work.at], w = work.st[work.at];
@@ -163,8 +171,8 @@ const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= l
 const GRACE = [20, 12, 8], CHAR = [30, 20, 13], RAMP = 6, SCORCHES = ['wok', 'pan', 'grill', 'fryer', 'oven'];
 /** How fast the food burns now, per second, when nobody touched it for `idle` seconds. Frying by the clock is left alone on purpose, so it gets longer. */
 export function charring(s, w, idle) {
-  if (s?.kind !== 'cook' || w.heat === null || !w.added.length || !SCORCHES.includes(s.vessel)) return 0;
-  const over = idle - GRACE[w.heat] - (VERBS[s.verb].timed ? 4 : 0);
+  if (s?.kind !== 'cook' || (w.heat ?? null) === null || !w.added.length || !SCORCHES.includes(s.vessel)) return 0;
+  const over = idle - GRACE[w.heat] - (VERBS[s.verb].timed || s.verb === 'sear' ? 4 : 0);
   return over <= 0 ? 0 : Math.min(1, over / RAMP) / CHAR[w.heat]; // slowly at first
 }
 /** The worst burn of the whole dish, 0 to 1. */
@@ -181,7 +189,7 @@ export function apply(task, work, act) {
       work.picks[act.slot] = act.id; return true;
     }
     case 'cut':
-      if (s.kind !== 'chop' || isShrimpStep(task, work.picks, s) || nextPrep(task, work.picks, s, w) || !num(act.at, 0.01, 0.99)) return false;
+      if (s.kind !== 'chop' || byHand(task, work.picks, s) || nextPrep(task, work.picks, s, w) || !num(act.at, 0.01, 0.99)) return false;
       {
         const id = resolve(task, work.picks, s.item), at = cutSpot(id, w, act.at, act.x), list = act.x ? (w.cross ??= []) : w.cuts; w.n = chops(w) + 1;
         if (at !== null) { list.push(at); list.sort((a, b) => a - b); }
@@ -209,17 +217,23 @@ export function apply(task, work, act) {
       if (s.kind !== 'cook' || !s.oil || w.oil) return false;
       w.oil = true; return true;
     case 'add':
-      if (s.kind !== 'cook' || !s.items.includes(act.ref) || w.added.includes(act.ref) || !inTray(s, act.ref) || (s.oil && !w.oil)) return false;
-      w.added.push(act.ref); return true;
+      if (s.kind !== 'cook' || !s.items.includes(act.ref) || w.added.includes(act.ref) || !inTray(s, act.ref) || (s.oil && !w.oil) || (s.hot && w.heat === null)) return false;
+      w.added.push(act.ref); if (s.hot) { w.hot = w.heat; w.warm = num(act.warm, 0, 1) ? act.warm : 1; } return true; // how hot the pan was when it went in
+    case 'dry': // patted dry before anything sticks to it
+      if (s.kind !== 'season' || !s.on || w.dry) return false;
+      w.dry = true; return true;
+    case 'flip': // the side that was down had `s` seconds
+      if (s.kind !== 'cook' || !VERBS[s.verb].doneness || missing(s, w) || !num(act.s, 0.1, 60) || w.count >= 12) return false;
+      (w.sides ??= []).push(Math.round(act.s * 10) / 10); w.count = w.sides.length; return true;
     case 'count': // one more toss / stir / flip / pound
-      if (s.kind !== 'cook' || VERBS[s.verb].timed || missing(s, w) || w.count >= 30 || (s.verb === 'toss' && act.mode === 'stir')) return false; // in a wok only a toss counts
+      if (s.kind !== 'cook' || VERBS[s.verb].timed || VERBS[s.verb].doneness || missing(s, w) || w.count >= 30 || (s.verb === 'toss' && act.mode === 'stir')) return false; // in a wok only a toss counts
       w.count++; return true;
     case 'time':
       if (s.kind !== 'cook' || !VERBS[s.verb].timed || missing(s, w) || !num(act.s, 0.1, 60)) return false;
       w.count = Math.round(act.s * 10) / 10; return true;
     case 'spoon': {
       const g = s.kind === 'cook' ? groupOf(s, act.id) : null;
-      if (s.kind === 'season' ? !s.bottles.includes(act.id) : !g || (s.oil && !w.oil) || (g.late && !w.count)) return false;
+      if (s.kind === 'season' ? !s.bottles.includes(act.id) || (s.on && !w.dry) : !g || (s.oil && !w.oil) || (g.late && !w.count)) return false;
       if ((w.spoons[act.id] ?? 0) >= 9) return false;
       w.spoons[act.id] = (w.spoons[act.id] ?? 0) + 1;
       if (g?.ref && !w.added.includes(g.ref)) w.added.push(g.ref);
@@ -228,10 +242,10 @@ export function apply(task, work, act) {
     case 'reset':
       if (act.at !== work.at) return false;
       for (const x of s.kind === 'pick' ? s.slots : s.kind === 'plate' ? [s.slot] : []) delete work.picks[x.key];
-      work.st[work.at] = blank(s); return true;
+      work.st[work.at] = begin(task, work, work.at); return true;
     case 'done': // `at` makes a double tap harmless
       if (act.at !== work.at || !ready(task, work)) return false;
-      work.at++; return true;
+      work.at++; if (task.steps[work.at]?.stays) work.st[work.at] = begin(task, work, work.at); return true;
   }
   return false;
 }
@@ -251,27 +265,27 @@ function made(task, work) {
   const m = { ...task.given, ...work.picks };
   task.steps.forEach((s, i) => {
     const w = work.st[i], reached = i < work.at;
-    if (s.kind === 'cook') { if (s.order) m[s.order] = w.added.length ? w.added : undefined; m[s.count] = w.count || undefined; if (s.heat) m[s.heat] = w.heat ?? undefined; if (s.eggs) m[s.eggs] = w.eggs.length || undefined; }
+    if (s.kind === 'cook') { if (s.order) m[s.order] = w.added.length ? w.added : undefined; m[s.count] = w.count || undefined; if (s.heat) m[s.heat] = w.heat ?? undefined; if (s.hot) m[s.hot] = w.hot; if (s.side) m[s.side] = w.sides?.reduce((a, b) => (Math.abs(b - VERBS[s.verb].min) > Math.abs(a - VERBS[s.verb].min) ? b : a)); if (s.eggs) m[s.eggs] = w.eggs.length || undefined; }
     if (counted(task, s)) m[s.qty] = prepared(task, work.picks, s, w).length || undefined;
     for (const id of bottlesOf(s)) m[`sauce:${id}`] = reached || w.spoons[id] ? w.spoons[id] ?? 0 : undefined;
   });
   return m;
 }
 
-function grade(key, want, got, timed) {
+function grade(key, want, got, timed, atLeast) {
   if (got === undefined) return 0;
   if (Array.isArray(want)) return want.filter((r, i) => got[i] === r).length / want.length;
   if (typeof want === 'string' || key.endsWith('heat')) return want === got ? 1 : 0;
-  const d = Math.abs(want - got);
+  const d = atLeast ? Math.max(0, want - got) : Math.abs(want - got);
   return timed ? (d <= 0.7 ? 1 : d <= 1.6 ? 0.5 : 0) : d === 0 ? 1 : d === 1 ? 0.5 : 0;
 }
 
 export function score(task, answer, work, { left = 0, peeks = 0, burn = false } = {}) {
   const m = made(task, work);
-  const timed = new Set(task.steps.filter((s) => s.kind === 'cook' && VERBS[s.verb].timed).map((s) => s.count));
+  const cooks = task.steps.filter((s) => s.kind === 'cook'), timed = new Set([...cooks.filter((s) => VERBS[s.verb].timed).map((s) => s.count), ...cooks.map((s) => s.side)]), least = new Set(cooks.filter((s) => VERBS[s.verb].atLeast).map((s) => s.count)), sides = new Set(cooks.filter((s) => s.side).map((s) => s.count));
   let sum = 0, got = 0;
   const lines = answer.facts.filter((f) => f.secret).map(({ key, w }) => {
-    let g = grade(key, answer[key], m[key], timed.has(key)); if (task.level === 0 && g === 0.5 && !key.endsWith(':qty') && typeof answer[key] === 'number') g = 1; // easy forgives being off by one, but a wrong number of things was asked to cost points
+    let g = grade(key, answer[key], m[key], timed.has(key), least.has(key)); if (task.level === 0 && g === 0.5 && !key.endsWith(':qty') && !sides.has(key) && typeof answer[key] === 'number') g = 1; // easy forgives being off by one, but a wrong number of things was asked to cost points
     sum += w; got += g * w;
     return { key, want: answer[key], got: m[key] ?? null, g };
   });
@@ -288,8 +302,10 @@ export function score(task, answer, work, { left = 0, peeks = 0, burn = false } 
         const no = (step) => (all.length ? all.some((x) => !x.prep?.includes(step)) : i < work.at);
         if (no('peel')) prepNotes.push('ลืมแกะเปลือกกุ้ง!');
         if (no('vein')) prepNotes.push('ลืมเอาขี้กุ้งออก!');
-      } else mean((x) => { const n = chops(x); return Math.min(1, n / 4) * (0.45 + 0.55 * Math.max(neat(x), Math.min(1, (n - 14) / 16))); }); // minced is even enough
+      } else if (s.crush) mean((x) => (x.prep?.length ?? 0) / CRUSH.length);
+      else mean((x) => { const n = chops(x); return Math.min(1, n / 4) * (0.45 + 0.55 * Math.max(neat(x), Math.min(1, (n - 14) / 16))); }); // minced is even enough
     }
+    if (s.hot) { q.push(w.warm ?? 0); if (w.warm < 0.6) prepNotes.push('วางเนื้อตอนกระทะยังไม่ร้อนจัด'); }
     if (s.eggs) q.push(w.eggs.length ? w.eggs.reduce((a, b) => a + b, 0) / w.eggs.length : 0);
   });
   const skill = q.length ? q.reduce((a, b) => a + b, 0) / q.length : 1;
@@ -300,9 +316,20 @@ export function score(task, answer, work, { left = 0, peeks = 0, burn = false } 
   return { total, stars: total >= 85 ? 3 : total >= 65 ? 2 : total >= 40 ? 1 : 0, parts, lines, extra, prepNotes };
 }
 
+/** How far a steak is cooked, in the seconds of DONENESS: all its minutes in the pan, more over a high fire and less over a low one. Undefined for any other dish. */
+export function steakOf(task, work) {
+  const i = task.steps.findIndex((s) => s.side); if (i < 0) return undefined;
+  const w = work.st[i], next = work.st[i + 1], b = task.steps[i + 1]?.verb === 'baste' && next?.count ? next.count / VERBS.baste.min : 0;
+  const m = ((w.sides ?? []).reduce((a, x) => a + x, 0) / VERBS.sear.min + b) * [0.7, 1, 1.25][w.heat ?? 1], MAP = [0, 1, 2, 4, 6, 10, 12], k = Math.min(5.999, m), n = Math.floor(k);
+  return MAP[n] + (MAP[n + 1] - MAP[n]) * (k - n);
+}
+
 // ---- Words ----
 export const itemName = (id) => ITEMS[id]?.[0] ?? '?';
 export const sauceName = (id) => SAUCES[id]?.[0] ?? '?';
+/** Seconds at the stove as the time in the recipe: '1 นาที', '1:24 นาที'. */
+export const clock = (sec, verb) => { const t = Math.round(sec / VERBS[verb].min * 60); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+export const minutes = (sec, verb) => `${clock(sec, verb).replace(':00', '')} นาที`;
 export const refName = (task, picks, ref) => itemName(resolve(task, picks, ref));
 
 /** Where a fact belongs and how to say its value. `picks` decides what '@meat' is called. */
@@ -314,7 +341,9 @@ export function describe(task, picks, key) {
   if (what === 'pieces') return { icon: 'chop', title: `หั่น${refName(task, picks, s.item)}`, say: (v) => `${v} ชิ้น` };
   if (what === 'qty') { const id = resolve(task, picks, s.item); return { icon: 'chop', title: `ใช้${itemName(id)}`, say: (v) => `${v} ${unitOf(id)}` }; }
   if (what === 'eggs') return { icon: 'egg', title: 'ตอกไข่', say: (v) => `${v} ฟอง` };
+  if (what === 'inheat') return { icon: 'heat', title: `ไฟตอนวาง${refName(task, picks, s.items[0])}`, say: (v) => HEATS[v] };
+  if (what === 'side') return { icon: 'time', title: 'ย่างด้านละ', say: (v) => minutes(v, s.verb) };
   if (what === 'heat') return { icon: 'heat', title: `ไฟตอน${s.title ?? cookTitle(s.verb, s.vessel)}`, say: (v) => HEATS[v] };
-  if (what === 'count') return { icon: 'cook', title: s.title ?? cookTitle(s.verb, s.vessel), say: (v) => (VERBS[s.verb].doneness ? `${donenessOf(v).name} (${v} วิ)` : `${v} ${VERBS[s.verb].unit}`) };
+  if (what === 'count') return { icon: 'cook', title: s.title ?? cookTitle(s.verb, s.vessel), say: (v) => (VERBS[s.verb].doneness ? `${DONE[v] ? `${DONE[v].name} · ` : ''}ย่าง ${v} ด้าน` : VERBS[s.verb].min ? minutes(v, s.verb) : `${v} ${VERBS[s.verb].unit}`) };
   return { icon: 'order', title: `ลำดับใส่ (${where})`, say: (v) => v.map((r) => refName(task, picks, r)).join(' → ') };
 }
