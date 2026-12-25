@@ -449,11 +449,11 @@ export function dishOf(r, h, rim = true) { // enamel plate or bowl
   return g;
 }
 export { makeBottle, loadBottles, spoutOf } from './bottles.js';
-/** The chef's knife: a real one by Davide Specchi (see credits.js). Edge along z at height 0, handle towards +z. */
-const handleWood = () => geo('knifewood', () => { const m = new THREE.MeshStandardMaterial({ color: '#8a5a30', roughness: 0.5 }); new THREE.TextureLoader().load('./models/knife_wood.webp', (t) => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; m.map = t; m.color.set('#ffffff'); m.needsUpdate = true; }); return m; });
+/** The chef's knife: "Clean Chef / Kitchen Knife" by JackofSpades261 (see credits.js). Edge along z at height 0, handle towards +z. */
+export const knifeSteel = () => geo('knifesteel', () => { const m = new THREE.MeshStandardMaterial({ color: '#dfe4ea', metalness: 1, roughness: 0.17, side: THREE.DoubleSide, envMapIntensity: 1 }); new THREE.TextureLoader().load('./models/knife_steel.webp', (t) => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; m.map = t; m.color.set('#ffffff'); m.needsUpdate = true; }); return m; });
 export function makeKnife() {
-  const h = new THREE.Group(), fill = () => { const p = partsOf('knife'); if (!p || h.children.length) return; mesh(p.blade, mat('#eef2f5', { metalness: 0.55, roughness: 0.24, side: THREE.DoubleSide }), 0, 0, 0, h); mesh(p.metal, steel('#d8d2c8'), 0, 0, 0, h); mesh(p.wood, handleWood(), 0, 0, 0, h); };
-  fill(); if (!h.children.length) loadShapes(['knife']).then(fill); return h;
+  const h = new THREE.Group(), fill = () => { const p = partsOf('chef'); if (!p || h.children.length) return; mesh(p.blade, knifeSteel(), 0, 0, 0, h); mesh(p.metal, knifeSteel(), 0, 0, 0, h); mesh(p.wood, mat('#17161a', { metalness: 0, roughness: 0.34 }), 0, 0, 0, h); };
+  fill(); if (!h.children.length) loadShapes(['chef']).then(fill); return h;
 }
 export function makeBoard() {
   const scan = real('board'); if (scan) { scan.children[0].scale.set(1, 0.84, 1.35); return scan; } // top at 0.42, like the built one

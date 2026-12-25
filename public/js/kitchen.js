@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { onArrival, loadWood, WOODS } from './assets.js';
-import { lengthOf, mat, mesh, makeItem, bitsOf, manyOf, poolOf, cutBody, dishOf, makeBottle, spoutOf, makeKnife, makeBoard, makeVessel, makeStove, makePlate, makeSetting, LIE, doneTint, charTone, ripple, spin as yaw } from './models.js';
+import { lengthOf, mat, mesh, makeItem, bitsOf, manyOf, poolOf, cutBody, dishOf, makeBottle, spoutOf, makeKnife, knifeSteel, makeBoard, makeVessel, makeStove, makePlate, makeSetting, LIE, doneTint, charTone, ripple, spin as yaw } from './models.js';
 import { groundOf, cleared, levelled, drop, lightAt, heightAt, topAt, raise } from './settle.js';
 import { flow, lights } from './flow.js';
 import { fine, sprinkle, gather, carry, paint } from './grains.js';
@@ -15,7 +15,7 @@ import { counterMaps } from './textures.js';
 import { flameMap, makeSteam } from './air.js';
 import { Oil } from './oil.js';
 import { tipOut, sprinkle as dropOn } from './serve.js';
-import { marketTexture, coverFit, lampRoom } from './backdrop.js';
+import { marketTexture, coverFit, lampRoom, bladeRoom } from './backdrop.js';
 import { ITEMS, SAUCES } from './dishes.js';
 
 import { PLATE_R } from './china.js';
@@ -270,7 +270,7 @@ export class Kitchen {
   }
 
   /** The light all around. It is drawn on the graphics chip and kept nowhere else, so it has to be drawn again after a loss. */
-  lamps() { const make = (scene, blur) => new THREE.PMREMGenerator(this.renderer).fromScene(scene, blur).texture; this.pic.environment = make(new RoomEnvironment(), 0.04); this.scene.environment = make(lampRoom(), 0.03); }
+  lamps() { const make = (scene, blur) => new THREE.PMREMGenerator(this.renderer).fromScene(scene, blur).texture; this.pic.environment = make(new RoomEnvironment(), 0.04); this.scene.environment = make(lampRoom(), 0.03); knifeSteel().envMap = make(bladeRoom(), 0.012); }
   // ---- Placing things so they fill the free part of the screen ----
   layout(rect) { if (rect.w < 40 || rect.h < 40) rect = { x: 0, y: 0, w: this.w, h: this.h }; const o = this.rect; if (rect.x === o.x && rect.y === o.y && rect.w === o.w && rect.h === o.h && rect.foot === o.foot && !this.stale) return; this.rect = rect; this.stale = false; this.arrange(); }
   resize(w, h) {

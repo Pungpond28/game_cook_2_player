@@ -44,6 +44,15 @@ export function coverFit(t, aspect) {
   else { t.repeat.set(aspect / a, 1); t.offset.set((1 - aspect / a) / 2, 0); }
 }
 
+// What the knife's blade mirrors: a dim room with tall narrow lights all round, so that wherever it turns a streak runs along the steel.
+export function bladeRoom() {
+  const s = new THREE.Scene(), box = new THREE.BoxGeometry(1, 1, 1), room = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ side: THREE.BackSide })); room.material.color.setRGB(0.15, 0.155, 0.17); room.scale.set(24, 24, 24); s.add(room);
+  for (const [turn, w, light] of [[0.25, 1.5, 5], [0.95, 0.7, 3], [1.75, 2.2, 1.6], [2.5, 1.2, 5], [2.95, 0.6, 3], [3.7, 1.6, 5], [4.4, 0.8, 2.4], [5.2, 2, 2], [5.8, 0.7, 4]]) {
+    const m = new THREE.Mesh(box, new THREE.MeshBasicMaterial()); m.material.color.setRGB(light, light * 0.97, light * 0.9); m.position.set(Math.sin(turn) * 9, 0, Math.cos(turn) * 9); m.rotation.y = turn; m.rotation.z = 0.12; m.scale.set(w, 19, 0.2); s.add(m);
+  }
+  return s;
+}
+
 // Bright panels in a dark room: what shiny steel, sauce and enamel reflect.
 export function lampRoom() {
   const s = new THREE.Scene(), box = new THREE.BoxGeometry(1, 1, 1);
