@@ -329,7 +329,7 @@ function cooking() {
   if (s.kind === 'pick' && s.slots.length > 1) ctl = seg('slot', s.slots.map((x) => [x.key, S.work.picks[x.key] ? `${x.label}<small>${itemName(S.work.picks[x.key])}</small>` : `${x.label}<small>ยังไม่เลือก</small>`]), S.slot);
   if (s.kind === 'chop') {
     const id = resolve(S.task, S.work.picks, s.item), next = nextPrep(S.task, S.work.picks, s, w), over = id === 'shrimp' && !next, more = mayMore(S.task, S.work.picks, s, w), another = `${unitOf(id)}ต่อไป`;
-    ctl = `<div class="go">${over && more ? btn('more', another, 'big') : btn('work', next ? PREP_BTN[id][next] : over ? 'เตรียมกุ้งครบแล้ว ✓' : cutWord(s), 'big', over ? 'disabled' : '')}${more && !over ? btn('more', another) : ''}<output>${progress(s, w)}</output></div>`;
+    ctl = `<div class="go">${btn('work', next ? PREP_BTN[id][next] : over ? 'ครบแล้ว ✓' : cutWord(s), 'big', over ? 'disabled' : '')}${counted(S.task, s) ? btn('more', another, over && more ? 'big' : '', more ? '' : 'disabled') : ''}<output>${progress(s, w)}</output></div>`;
   }
   if (s.kind === 'cook') {
     const t = VERBS[s.verb], need = missing(s, w), food = w.added.length > 0;
