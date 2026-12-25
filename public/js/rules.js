@@ -107,6 +107,17 @@ export const finished = (task, work) => work.at >= task.steps.length;
 
 const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
 
+/** Burning, when the room plays with it: how long hot food may be left alone, then how long until it is black, by low / medium / high fire (seconds). */
+const GRACE = [20, 12, 8], CHAR = [30, 20, 13], RAMP = 6, SCORCHES = ['wok', 'pan', 'grill', 'fryer', 'oven'];
+/** How fast the food burns now, per second, when nobody touched it for `idle` seconds. Frying by the clock is left alone on purpose, so it gets longer. */
+export function charring(s, w, idle) {
+  if (s?.kind !== 'cook' || w.heat === null || !w.added.length || !SCORCHES.includes(s.vessel)) return 0;
+  const over = idle - GRACE[w.heat] - (VERBS[s.verb].timed ? 4 : 0);
+  return over <= 0 ? 0 : Math.min(1, over / RAMP) / CHAR[w.heat]; // slowly at first
+}
+/** The worst burn of the whole dish, 0 to 1. */
+export const burnOf = (work) => Math.max(0, ...work.st.map((w) => w?.burn ?? 0));
+
 /** Apply one action by the cook. Returns false, and changes nothing, if it is not allowed now. */
 export function apply(task, work, act) {
   const s = task.steps[work.at], w = work.st[work.at];
@@ -132,6 +143,9 @@ export function apply(task, work, act) {
     case 'heat':
       if (s.kind !== 'cook' || !(s.heat ? [0, 1, 2].includes(act.v) : 'preset' in s && act.v === s.preset)) return false;
       w.heat = act.v; return true;
+    case 'burn': // only ever gets worse; starting over is the way back
+      if (s.kind !== 'cook' || act.at !== work.at || w.heat === null || !w.added.length || !num(act.v, 0, 1) || act.v <= (w.burn ?? 0)) return false;
+      w.burn = act.v; return true;
     case 'oil':
       if (s.kind !== 'cook' || !s.oil || w.oil) return false;
       w.oil = true; return true;
@@ -190,7 +204,7 @@ function grade(key, want, got, timed) {
   return timed ? (d <= 0.7 ? 1 : d <= 1.6 ? 0.5 : 0) : d === 0 ? 1 : d === 1 ? 0.5 : 0;
 }
 
-export function score(task, answer, work, { left = 0, peeks = 0 } = {}) {
+export function score(task, answer, work, { left = 0, peeks = 0, burn = false } = {}) {
   const m = made(task, work);
   const timed = new Set(task.steps.filter((s) => s.kind === 'cook' && VERBS[s.verb].timed).map((s) => s.count));
   let sum = 0, got = 0;
@@ -222,7 +236,8 @@ export function score(task, answer, work, { left = 0, peeks = 0 } = {}) {
   const skill = q.length ? q.reduce((a, b) => a + b, 0) / q.length : 1;
   const time = finished(task, work) ? Math.min(1, left / (COOK_MS * 0.2)) : 0;
   const parts = { accuracy: Math.round(accuracy * 75), skill: Math.round(skill * 15), time: Math.round(time * 10), peeks: -6 * peeks };
-  const total = Math.max(0, parts.accuracy + parts.skill + parts.time + parts.peeks);
+  const burnt = burn ? burnOf(work) : 0; if (burn) parts.burn = -Math.round(Math.max(0, burnt - 0.3) / 0.7 * 30); // a little brown costs nothing
+  const total = Math.max(0, parts.accuracy + parts.skill + parts.time + parts.peeks + (parts.burn ?? 0));
   return { total, stars: total >= 85 ? 3 : total >= 65 ? 2 : total >= 40 ? 1 : 0, parts, lines, extra, prepNotes };
 }
 

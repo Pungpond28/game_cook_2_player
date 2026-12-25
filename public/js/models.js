@@ -509,14 +509,20 @@ const crust = (key, base, spots, o = {}) => geo('crust' + key, () => {
 const topUV = (g, w = 2) => { const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / w + 0.5, p.getZ(i) / w + 0.5 + p.getY(i) * 0.2); return g; };
 const BREAD = [['#c98238', 60, 14, 60, 0.4], ['#f3cf8e', 50, 8, 40, 0.35], ['#a35d22', 90, 3, 14, 0.3]];
 const breadMat = () => crust('bread', '#dda053', BREAD, { roughness: 0.55 });
-const TINTS = new Map();
+const TINTS = new Map(), COATS = new WeakMap();
 // A clone does not take the shader changes along: carry them over, and lay the colour on last, over the cooked meat.
 const coated = (c, m, color) => {
+  const under = COATS.get(m); if (under) { m = under.m; color = under.color.clone().multiply(color); } // a second coat mixes into the first
+  COATS.set(c, { m, color });
   const u = { value: color }, key = m.customProgramCacheKey();
   c.onBeforeCompile = (s, g) => { m.onBeforeCompile(s, g); s.uniforms.uCoat = u; s.fragmentShader = 'uniform vec3 uCoat;\n' + s.fragmentShader.replace('#include <roughnessmap_fragment>', 'diffuseColor.rgb *= uCoat;\n#include <roughnessmap_fragment>'); };
   c.customProgramCacheKey = () => key + 'coat';
 };
 const tinted = (m, color) => { const key = m.uuid + (color.isColor ? [color.r, color.g, color.b] : color); if (!TINTS.has(key)) { const c = m.clone(); if (Object.hasOwn(m, 'onBeforeCompile')) coated(c, m, new THREE.Color(color)); else c.color.multiply(new THREE.Color(color)); TINTS.set(key, c); } return TINTS.get(key); };
+const TAN = new THREE.Color(0.6, 0.34, 0.16), COAL = new THREE.Color(0.035, 0.028, 0.024), at01 = (x) => Math.min(1, Math.max(0, x));
+/** What burning does to a colour: multiply by this. 0 leaves it alone, 0.5 is brown, 1 is black. */
+export const charTone = (k, out = new THREE.Color()) => out.set('#ffffff').lerp(TAN, at01(k / 0.5)).lerp(COAL, at01((k - 0.4) / 0.6));
+const charred = (m, k) => { if (!m.color) return m; const key = m.uuid + 'char' + k; if (!TINTS.has(key)) { const c = m.clone(), t = charTone(k); if (Object.hasOwn(m, 'onBeforeCompile')) coated(c, m, t); else c.color.multiply(t); c.emissive?.multiply(t); TINTS.set(key, c); } return TINTS.get(key); };
 const tintAll = (o, color) => { o.traverse((c) => { if (c.isMesh) c.material = tinted(c.material, color); }); return o; };
 const reachOf = (ge, S) => { ge.computeBoundingBox(); const b = ge.boundingBox; return Math.max((b.max.x - b.min.x) * S[0], (b.max.y - b.min.y) * S[1], (b.max.z - b.min.z) * S[2]) / 2; }; // half the length of a piece: it must not hang over the rim
 function heap(g, id, n, R, y0, h, seed = 'x', big = 1, { at = [0, 0], float, over = false, tuck = 0, room: own } = {}) { // a pile of bits that lie on the plate, on the mound and on each other
@@ -678,5 +684,6 @@ export function makePlate(look, foods, garnish, extra = {}) {
   else if (garnish === 'fried_egg' && kind === 'rice' && color !== '#fbf8ef') { const t = makeItem(garnish); t.scale.setScalar(0.66); const w = drape(t, 0.86, 0.64, -0.06, -0.14, 0.09); w.name = 'garnish'; g.add(w); }
   else if (garnish) { const t = garnish === 'lime' ? halves('lime') : ['sticky_rice', 'rice'].includes(garnish) ? dome(new THREE.Group(), garnish, 0.95, 0.72, RICE[garnish], 0, 0, [], 0) : makeItem(garnish); const side = ['noodle', 'salad', 'somtam', 'pakbung', 'rice', 'side'].includes(kind) && ITEMS[garnish][1] !== 'fried'; if (side) { gx = kind === 'somtam' ? 0.98 : kind === 'rice' && garnish === 'lime' ? 0.96 : 1.06; gz = kind === 'somtam' ? 0.55 : kind === 'rice' && garnish === 'lime' ? 0.44 : 0.58; top = 0.26; } t.scale.setScalar(ITEMS[garnish][1] === 'fried' ? 0.95 : garnish === 'lime' ? 0.4 : side ? (kind === 'somtam' ? 0.42 : 0.5) : 0.56); if (garnish === 'lime' && kind !== 'taco') { for (const h of [...t.children]) { const x = gx + h.position.x * 0.4, z = gz + h.position.z * 0.4, o = new THREE.Group(); h.position.set(0, h.position.y, 0); o.add(h); o.scale.setScalar(0.4); o.position.set(x, restOn(groundOf(g), o, x, z) + new THREE.Box3().setFromObject(o).min.y, z); t.add(o); } t.scale.setScalar(1); } // each half finds its own rest: one on the rim must not lift the other
     else t.position.set(gx, kind === 'taco' ? top : restOn(groundOf(g), t, gx, gz), gz); t.name = 'garnish'; g.add(t); }
+  if (extra.burn > 0) for (const c of g.children.slice(1)) if (!['leaf', 'garnish', 'side'].includes(c.name)) c.traverse((o) => { if (o.isMesh) o.material = charred(o.material, extra.burn); }); // what was in the pan, not what is laid beside it
   return g;
 }

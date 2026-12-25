@@ -56,6 +56,19 @@ test('the clock stops while somebody is away', () => {
   assert.equal(tick(r, 1e7), false); setOnline(r, 0, true, 1e6); assert.equal(nextAlarm(r), 1e6 + 170000);
 });
 
+test('either player stops the game and lets it go on; starting over keeps the dish and the teller', () => {
+  const r = playing(), n = r.n, dish = r.round.task.dish, t = 54000, left = view(r, 1, t).left;
+  assert.equal(handle(r, 1, { t: 'pause', n: n + 1, on: true }, t), null); assert.equal(handle(r, 1, { t: 'pause', n, on: false }, t), null);
+  handle(r, r.holder, { t: 'peek' }, t); assert.equal(handle(r, 1, { t: 'pause', n, on: true }, t + 1000), 'view'); assert.equal(handle(r, 0, { t: 'pause', n, on: true }, t + 1000), null);
+  for (const s of [0, 1]) { const v = view(r, s, 9e5); assert.ok(v.held && v.paused && !v.recipe); assert.equal(v.left, left - 1000); }
+  assert.equal(tick(r, 1e7), false); assert.equal(nextAlarm(r), null);
+  setOnline(r, 0, false, 1e6); setOnline(r, 0, true, 1.1e6); assert.ok(view(r, 0, 1.1e6).held); // coming back does not press play
+  assert.equal(handle(r, 0, { t: 'pause', n, on: false }, 2e6), 'view'); assert.equal(view(r, 1, 2e6).left, left - 1000); assert.equal(view(r, r.holder, 2e6).peekLeft, 4000); assert.ok(!view(r, 0, 2e6).held);
+  const { holder } = r; handle(r, 1, { t: 'pause', n, on: true }, 2e6); assert.equal(handle(r, 1, { t: 'restart', n }, 2e6), 'view');
+  assert.deepEqual([r.phase, r.round.task.dish, r.holder, r.n, view(r, 0, 2e6).paused, r.history.length], ['intro', dish, holder, n + 1, false, 0]);
+  assert.equal(handle(r, 1, { t: 'restart', n }, 2e6), null); // a second tap
+});
+
 test('steps are applied once and in order; a full round scores and swaps', () => {
   const r = playing(), acts = perfect(r.round.task, r.round.answer), n = r.n;
   assert.equal(handle(r, 0, { t: 'act', n, seq: 1, a: acts[0] }, 45000), 'sync');

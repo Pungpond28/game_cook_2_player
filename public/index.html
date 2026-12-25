@@ -106,6 +106,7 @@ var boot = (function () {
 <div id="cover" hidden></div>
 <dialog id="ask"><p></p><div class="row"><button class="btn ghost" data-do="ask-no">เล่นต่อ</button><button class="btn" data-do="ask-yes">ออก</button></div></dialog>
 <dialog id="menu" aria-label="เมนู">
+  <div id="menu-play" hidden></div>
   <label class="opt"><span>เสียง</span><input id="volume" type="range" min="0" max="100" step="5"><output id="volume-now" for="volume"></output></label>
   <button class="opt" role="switch" data-do="effects"><span>เอฟเฟกต์<small>ควัน ไฟลุก น้ำมันกระเด็น</small></span><i></i></button>
   <div id="menu-room">

@@ -2,7 +2,7 @@ import { perfect } from './perfect.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DISHES, HIDDEN, ITEMS, SAUCES, SPOONS, VERBS } from '../public/js/dishes.js';
-import { LEVELS, COOK_MS, missing, inTray, makeRound, newWork, apply, ready, finished, score, describe, resolve, evenness } from '../public/js/rules.js';
+import { LEVELS, COOK_MS, missing, inTray, makeRound, newWork, apply, ready, finished, score, describe, resolve, evenness, charring, burnOf } from '../public/js/rules.js';
 
 export function rng(seed) { return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -249,4 +249,28 @@ test('every round follows the real recipe', () => {
       }
     });
   }
+});
+
+test('burning: only food left alone on the fire, slowly at first, and never the pace of two people talking', () => {
+  const { task, answer } = makeRound('khao_pad', 1, rng(3)), at = task.steps.findIndex((s) => s.kind === 'cook'), s = task.steps[at];
+  const left = (heat, secs, touch = Infinity, step = s) => { let burn = 0, idle = 0; const w = { heat, added: ['x'] }; for (let t = 0; t < secs; t += 0.05) { idle = t % touch < 0.05 ? 0 : idle + 0.05; burn += charring(step, w, idle) * 0.05; } return burn; };
+  assert.equal(left(2, 120, 7), 0); assert.equal(left(1, 120, 11), 0); assert.equal(left(0, 120, 19), 0);
+  assert.ok(left(2, 12) < 0.15 && left(2, 25) >= 1 && left(1, 25) < left(2, 25) && left(1, 38) >= 1 && left(0, 25) < 0.15 && left(0, 56) >= 1);
+  assert.equal(charring(s, { heat: null, added: ['x'] }, 99), 0); assert.equal(charring(s, { heat: 2, added: [] }, 99), 0); assert.equal(charring({ ...s, vessel: 'pot' }, { heat: 2, added: ['x'] }, 99), 0);
+  for (const verb of Object.keys(VERBS).filter((v) => VERBS[v].timed)) for (const heat of [1, 2]) assert.equal(left(heat, 9, Infinity, { ...s, verb }), 0, verb); // the longest right time
+  const w = newWork(task); let burnt = false;
+  for (const a of perfect(task, answer)) {
+    if (a.k === 'done' && a.at === at) {
+      assert.ok(!apply(task, w, { k: 'burn', at: at + 1, v: 0.5 })); assert.ok(!apply(task, w, { k: 'burn', at, v: 2 })); assert.ok(!apply(task, w, { k: 'burn', at, v: 'x' }));
+      assert.ok(apply(task, w, { k: 'burn', at, v: 0.3 })); assert.ok(!apply(task, w, { k: 'burn', at, v: 0.3 })); assert.ok(!apply(task, w, { k: 'burn', at, v: 0.1 }));
+      const again = structuredClone(w); assert.ok(apply(task, again, { k: 'reset', at })); assert.equal(burnOf(again), 0); burnt = true;
+    }
+    assert.ok(apply(task, w, a), JSON.stringify(a));
+  }
+  assert.ok(burnt && burnOf(w) === 0.3);
+  const plain = score(task, answer, w, { left: COOK_MS }), brown = score(task, answer, w, { left: COOK_MS, burn: true });
+  assert.ok(!('burn' in plain.parts)); assert.equal(brown.total, plain.total); // a little brown is free
+  w.st[at].burn = 1; assert.deepEqual(score(task, answer, w, { left: COOK_MS }), plain); // the mode is off
+  const black = score(task, answer, w, { left: COOK_MS, burn: true }); assert.equal(black.parts.burn, -30); assert.equal(black.total, plain.total - 30);
+  assert.equal(score(task, answer, Object.assign(newWork(task), { st: w.st.map((x, i) => i === at ? x : newWork(task).st[i]) }), { burn: true }).total >= 0, true);
 });

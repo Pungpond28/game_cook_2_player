@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { onArrival, loadWood, WOODS } from './assets.js';
-import { lengthOf, mat, mesh, makeItem, bitsOf, manyOf, poolOf, cutBody, dishOf, makeBottle, spoutOf, makeKnife, makeBoard, makeVessel, makeStove, makePlate, makeSetting, LIE, doneTint, ripple, spin as yaw } from './models.js';
+import { lengthOf, mat, mesh, makeItem, bitsOf, manyOf, poolOf, cutBody, dishOf, makeBottle, spoutOf, makeKnife, makeBoard, makeVessel, makeStove, makePlate, makeSetting, LIE, doneTint, charTone, ripple, spin as yaw } from './models.js';
 import { groundOf, cleared, levelled, drop, lightAt, heightAt, topAt, raise } from './settle.js';
 import { flow, lights } from './flow.js';
 import { fine, sprinkle, gather, carry, paint } from './grains.js';
@@ -30,7 +30,7 @@ const PITCH = { chop: 0.8, egg: 0.72, season: 0.7, plate: 0.66, dish: 0.56, pick
 // What has to be on screen while cooking: half width, bottom, top and half depth of each vessel.
 const FRAME = { wok: [1.93, 0.5, 1.34, 1.93], pan: [1.75, 0.6, 1.2, 1.75], pot: [1.85, 0.5, 2.1, 1.6], fryer: [1.85, 0.5, 2.1, 1.6], grill: [1.7, 0, 0.8, 1.2], mortar: [1.5, 0, 2.7, 1.4], bowl: [1.8, 0, 1.6, 1.8], mat: [1.6, 0, 0.4, 1.5], oven: [2.1, 0, 2.1, 1.5] };
 const DEEP = new THREE.Color();
-const COLD = ['mortar', 'bowl', 'mat'], WARM = new THREE.Color('#ff9a50'), WHITE = new THREE.Color('#ffffff'), AMBER = new THREE.Color('#b5672a');
+const COLD = ['mortar', 'bowl', 'mat'], WARM = new THREE.Color('#ff9a50'), WHITE = new THREE.Color('#ffffff'), SMOKE = new THREE.Color('#37322f'), SOOT = new THREE.Color(), AMBER = new THREE.Color('#b5672a');
 /** A flat puddle with an uneven edge, the way oil lies in a hot wok. */
 const raggedDisc = (R, n = 96) => { const g = new THREE.CircleGeometry(R, n), p = g.attributes.position; for (let i = 1; i < p.count; i++) { const a = ((i - 1) / n) * Math.PI * 2, k = 1 + 0.07 * Math.sin(a * 3 + 1) + 0.05 * Math.sin(a * 7 + 2.4) + 0.025 * Math.sin(a * 17); p.setXY(i, Math.cos(a) * R * k, Math.sin(a) * R * k); } return g; };
 /** Hot oil: clear and golden, thin at its edge, with the light caught along the rim and in ripples. */
@@ -142,7 +142,7 @@ export class Kitchen {
 
   // ---- Building a station ----
   show(desc) {
-    this.clear(); this.desc = desc; const s = this.stage, k = desc.kind; this.top.material = this.rail.material = this.woods[k === 'dish' || k === 'plate' ? 'planks' : 'wood']; this.rail.visible = this.brass.visible = k !== 'dish' && k !== 'plate'; this.hero = new THREE.Group(); s.add(this.hero); this.box = null; this.steamAt = null; this.spinning = false;
+    this.clear(); this.desc = desc; this.burn = this.burnTo = desc.burn ?? 0; const s = this.stage, k = desc.kind; this.top.material = this.rail.material = this.woods[k === 'dish' || k === 'plate' ? 'planks' : 'wood']; this.rail.visible = this.brass.visible = k !== 'dish' && k !== 'plate'; this.hero = new THREE.Group(); s.add(this.hero); this.box = null; this.steamAt = null; this.spinning = false;
     if (k === 'chop') {
       this.board = makeBoard(); this.hero.add(this.board); this.contact(this.board); this.box = [2.3, 1.5, 2.15]; this.food = null; this.cutting = new THREE.Group(); this.cutting.position.y = 0.42; this.cutting.rotation.y = SLANT; this.hero.add(this.cutting); this.setCuts(desc.item, desc.cuts, null, desc.prep);
       this.knife = makeKnife(); this.knife.scale.setScalar(1.25); this.cutting.add(this.knife); this.knifeT = this.knifeT0 = 0; this.knifeDown = 0; this.knifeFree = 1; this.knifeX = null; this.toCut = false;
@@ -180,6 +180,15 @@ export class Kitchen {
     if (k === 'cook') { for (const [ref] of desc.stays ?? []) this.addBits(ref, false); for (const [id, n] of desc.before ?? []) if (n) this.seep(id, n, true); for (const ref of desc.added) this.addBits(ref, false); for (const [id, n] of Object.entries(desc.spoons ?? {})) if (n) this.seep(id, n, true); }
     if (k === 'plate' && !desc.garnish) this.serve(tipOut(this.plate, ['wok', 'pan', 'mortar', 'bowl'].includes(desc.from) ? makeVessel(desc.from) : null, this.hero));
     this.mark(); this.pop();
+  }
+  /** The food goes brown, then black. What is added later starts out fresh. */
+  scorch(dt) {
+    this.burn = Math.min(this.burnTo, this.burn + dt * 0.12); if (!this.burn) return;
+    for (const b of this.bits) {
+      b.fresh ??= b.t < 1 ? Math.min(0.99, this.burn) : 0; const k = Math.max(0, (this.burn - b.fresh) / (1 - b.fresh)), m = b.im.material;
+      if (b.pool) m.color.lerpColors(b.raw, b.done, ease(b.heat)).multiply(charTone(k, SOOT)); else if (m.userData.burn) m.userData.burn.value = k;
+      if (b.sheet) for (const n of ['white', 'yolk']) { const e = b.sheet.userData[n]; e.color.copy(e.userData.plain ??= e.color.clone()).multiply(charTone(k, SOOT)); }
+    }
   }
   /** What pours out of a bottle: a stream, or grains. */
   pourGear() {
@@ -320,6 +329,7 @@ export class Kitchen {
   // ---- Showing one action ----
   play(a) {
     const d = this.desc; if (!d) return;
+    if (a.k === 'burn') { this.burnTo = Math.max(this.burnTo, a.v); return; }
     if (a.k === 'pick') { if (d.kind === 'plate') { d.garnish = a.id; this.served(); this.plate.removeFromParent(); this.plate = makePlate(d.look, d.foods, a.id, d.extra); this.hero.add(this.plate); const on = ['garnish', 'side'].flatMap((n) => this.plate.getObjectsByProperty('name', n)); if (on.length) this.serve(dropOn(on)); } else d.sel = a.id; }
     if (a.k === 'cut') { this.splitFood(); this.toCut = true; if (!this.live) this.knifeT = a.at; } // the food parts when the blade is through it
     if (a.k === 'prep') { this.splitFood(); this.toCut = true; if (a.step !== 'head') this.splitFood(); } // the knife takes the head off, the hands do the rest
@@ -669,7 +679,7 @@ export class Kitchen {
     this.pourStream();
     const cooking = d?.kind === 'cook' && !COLD.includes(d.vessel) && (this.heat !== null || !this.stove) && (this.bits.length > 0 || !!d.oil), power = cooking ? [0.55, 1, 1.5][this.heat ?? 1] : 0;
     let hue = false; if (power) for (const b of this.bits) if (b.t > 0.6 && b.heat < 1) { b.heat = Math.min(1, b.heat + dt * power * (this.running ? 0.22 : 0.1)); if (b.pool) { b.im.material.color.lerpColors(b.raw, b.done, ease(b.heat)); if (b.im.material.userData.done) b.im.material.userData.done.value = b.heat; } else { hue = true; if (b.id === 'butter') b.dirty = true; } } // butter melts away in the heat
-    if (hue && !this.flowing) this.shade(true);
+    if (hue && !this.flowing) this.shade(true); if (d?.kind === 'cook' && this.burnTo) this.scorch(dt);
     const lit = this.stove ? (this.heat === null ? 0 : [1.1, 1.6, 2.2][this.heat]) : this.vessel?.glow || d?.vessel === 'grill' ? 9 : 0, fl = this.flareT < 1 ? Math.sin(this.flareT * Math.PI) : 0;
     if (this.stove && this.heat !== null) this.fire.color.lerp(FIRE_COL[this.heat], Math.min(1, dt * 8));
     this.fire.intensity = lit * (0.92 + 0.08 * Math.sin(T * 17)) + fl * 1.5;
@@ -685,7 +695,7 @@ export class Kitchen {
     const served = d?.kind === 'dish' || (d?.kind === 'plate' && !this.serving), hot = !!(this.steamAt && (served || power)), foot = served ? -0.15 : -0.72, gap = Math.min(0.1, T - (this.steamWas ?? T)); this.steamWas = T;
     this.steamT += gap * (this.running ? 1.15 : 0.62); this.steamK += ((hot ? 1 : 0) - this.steamK) * Math.min(1, gap * 1.6); // it comes and goes slowly
     this.steam.forEach((s, i) => { s.visible = this.effects && this.steamK > 0.02 && !!this.steamAt && (this.quality > 0.7 || i < 2); if (!s.visible) return; const a = i * 2.4 + 0.5, r = served ? 0.45 : 0.72, u = s.material.uniforms; s.position.set(this.steamAt[0] + Math.sin(a) * r, this.steamAt[1] + foot, this.steamAt[2] + Math.cos(a) * r * 0.55);
-      u.time.value = this.steamT + i * 3.1; u.tall.value = (served ? 3.3 : 2.7) * (1 - 0.13 * (i % 3)); u.wide.value = served ? 1.7 : 1.35; u.dense.value = this.steamK * (served ? 1.15 : 0.75 + power * 0.25) * [1, 0.8, 0.6, 0.5][i]; u.tint.value.lerpColors(WARM, WHITE, served ? 1 : 0.8); });
+      u.time.value = this.steamT + i * 3.1; u.tall.value = (served ? 3.3 : 2.7) * (1 - 0.13 * (i % 3)); u.wide.value = served ? 1.7 : 1.35; u.dense.value = this.steamK * (served ? 1.15 : 0.75 + power * 0.25) * [1, 0.8, 0.6, 0.5][i]; u.tint.value.lerpColors(WARM, WHITE, served ? 1 : 0.8); if (!served && this.burn) { u.dense.value *= 1 + this.burn * 1.3; u.tint.value.lerp(SMOKE, Math.min(1, this.burn * 1.1)); } });
     if (this.view) { coverFit(this.market, this.w / this.h); this.renderer.render(this.scene, this.cam); }
   }
 

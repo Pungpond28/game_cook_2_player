@@ -26,7 +26,7 @@ await H.fill('#name', 'มิ้น'); await H.tap('[data-do=create]'); await sc
 const code = await S(H, 'S.v.code');
 await C.goto(`${URL_}?r=${code}#debug`); await C.waitForTimeout(1500); await shot(C, 'invited');
 await C.fill('#name', 'ต้น'); await C.tap('[data-do=join]'); await screen(C, 'lobby');
-if (dish !== 'random') { await H.evaluate(([d, l]) => { cook.net.send({ t: 'set', mode: 'mix' }); cook.net.send({ t: 'set', dish: d, level: l }); }, [dish, Number(process.env.LEVEL ?? 1)]); }
+if (dish !== 'random') { await H.evaluate(([d, l]) => { cook.net.send({ t: 'set', mode: 'mix' }); cook.net.send({ t: 'set', dish: d, level: l }); }, [dish, Number(process.env.LEVEL ?? 1)]); if (process.env.BURN) await H.evaluate(() => cook.net.send({ t: 'set', burn: true })); }
 await H.waitForTimeout(3000); await shot(H, 'lobby'); await shot(C, 'lobby');
 const want = process.env.MEAT?.split(','); let rounds = 0;
 for (;;) {
