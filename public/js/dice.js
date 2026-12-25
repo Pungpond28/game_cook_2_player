@@ -65,7 +65,7 @@ export function dice(g, cross, face, [z0, z1], look) {
       for (const q of faces) if (q) { for (let i = 0; i < q[0].length; i += 3) P.push(q[0][i] + dx, q[0][i + 1] + dy, q[0][i + 2]); for (const v of q[1]) U.push(v); for (const v of q[2]) N.push(v); }
     }
     for (const [m, gs] of sorts) mesh(fuse(...gs).applyMatrix4(BACK), m, 0, 0, 0, piece);
-    if (P.length) { const c = new THREE.BufferGeometry(); for (const [name, a, s] of [['position', P, 3], ['uv', U, 2], ['normal', N, 3]]) c.setAttribute(name, new THREE.Float32BufferAttribute(a, s)); mesh(c.applyMatrix4(BACK), face, 0, 0, 0, piece); }
+    if (P.length) { const c = new THREE.BufferGeometry(); for (const [name, a, s] of [['position', P, 3], ['uv', U, 2], ['normal', N, 3]]) c.setAttribute(name, new THREE.Float32BufferAttribute(a, s)); if (typeof look === 'function') { c.setAttribute('aDeep', new THREE.Float32BufferAttribute(Float32Array.from({ length: P.length / 3 }, (_, i) => (i % 3 ? 0 : 1)), 1)); c.setAttribute('aSide', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3), 1)); } /* cooked meat: how far in each point lies */ mesh(c.applyMatrix4(BACK), face, 0, 0, 0, piece); }
   }
   return g;
 }
