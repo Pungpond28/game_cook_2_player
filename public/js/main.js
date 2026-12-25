@@ -1,5 +1,5 @@
 // The game on one device: what the room says, what the player taps, and what is on screen.
-import { DISHES, MODES, HEATS, VERBS, cookTitle, VESSELS, dishById, dishesFor, HIDDEN, READY, readyFor } from './dishes.js';
+import { DISHES, MODES, HEATS, VERBS, donenessOf, cookTitle, VESSELS, dishById, dishesFor, HIDDEN, READY, readyFor } from './dishes.js';
 import { LEVELS, COOK_MS, PEEKS, PEEK_MS, MEMO_MS, SHRIMP_STEPS, isShrimpStep, chopScale, apply, finished, ready, resolve, unseasoned, itemName, sauceName, refName, describe, fired, missing, inTray, shelfNow, charring, burnOf } from './rules.js';
 import { Kitchen, CAM_VIEWS } from './kitchen.js';
 import { Net, createRoom } from './net.js';
@@ -170,7 +170,8 @@ function cutsNow() {
   return by;
 }
 const burnNow = () => (S.v.settings.burn ? burnOf(S.work) : 0);
-const served = () => ({ soy: soyOf(S.work), cuts: cutsNow(), burn: burnNow() });
+const searNow = () => { const i = S.task?.steps.findIndex((s) => s.kind === 'cook' && VERBS[s.verb]?.doneness); return i >= 0 ? S.work?.st[i]?.count || undefined : undefined; };
+const served = () => ({ soy: soyOf(S.work), cuts: cutsNow(), burn: burnNow(), sear: searNow() });
 
 function stationDesc() {
   const v = S.v, item = (id) => ({ id, item: id, label: itemName(id) });
@@ -267,7 +268,7 @@ function card() {
     pick: () => raw[i].slice(1).map((x) => fact(`slot:${x}`, `<small>${dishById(task.dish).slots[x][0]}</small> ${name('@' + x)}`, shot('@' + x))),
     chop: () => [isShrimpStep(task, picks, s) ? '<span>ปาดหัว · แกะเปลือก · ดึงเส้นดำ</span>' : `<span>${cutWord(s)}ละเอียดตามใจ</span>`],
     cook: () => {
-      const order = s.order && task.ask.includes(s.order), items = s.order ? answer[s.order] : s.items, count = `${VERBS[s.verb].do} ${answer[s.count]} ${VERBS[s.verb].unit}`;
+      const order = s.order && task.ask.includes(s.order), items = s.order ? answer[s.order] : s.items, v = VERBS[s.verb], count = v.doneness ? `${v.do} ${donenessOf(answer[s.count]).name} (${answer[s.count]} ${v.unit})` : `${v.do} ${answer[s.count]} ${v.unit}`;
       const pour = (g) => `<small>${g.title}</small> ${g.ids.map(sauce).join(' ')}`, groups = raw[i][6].sauces;
       const plainItems = items.filter((x) => !groups.some((g) => g.ref === x));
       return [`${i}:heat` in answer ? fact(`${i}:heat`, HEATS[answer[`${i}:heat`]], ICON.heat) : '', s.oil ? '<span>ใส่น้ำมัน</span>' : '', order ? `<b class="chain">${items.map((x) => `<em>${shot(x)}${name(x)}</em>`).join('')}</b>` : plainItems.length ? `<span>ใส่ ${plainItems.map(name).join(', ')}</span>` : '',
@@ -294,7 +295,7 @@ function hints() {
     const t = VERBS[s.verb], unit = t.timed ? 'วินาที' : 'ที';
     if (s.order) fact(s.order, ASK.order, 'ใส่อะไรก่อนก็ได้');
     if (s.heat) fact(s.heat, ASK.heat, 'ไฟเท่าไรก็ได้');
-    fact(s.count, `${t.do}กี่${unit}`, `${t.do}กี่${unit}ก็ได้ตามใจ`);
+    fact(s.count, t.doneness ? 'ย่างระดับความสุกไหน (กี่วิ)' : `${t.do}กี่${unit}`, `${t.do}กี่${unit}ก็ได้ตามใจ`);
     if (s.eggs) fact(s.eggs, `ไข่${ASK.eggs}`, 'ไข่กี่ฟองก็ได้');
     if (s.sauces.length) { out.push(chip('ถาม: ขวดไหน กี่ช้อน', 'ask')); if (raw[6].sauces.some((g) => g.ids.some((id) => `sauce:${id}` in task.given))) out.push(chip('เครื่องปรุงอื่นใส่ให้แล้ว')); }
   }
@@ -312,7 +313,10 @@ function progress(s, w) { // one line saying how far this step is
     const n = w.cuts.length;
     return n === 0 ? 'ยังไม่หั่น' : `${n} มีด · ${n <= 2 ? 'ชิ้นใหญ่' : n <= 5 ? 'พอดีคำ' : 'ละเอียด'}`;
   }
-  if (s.kind === 'cook') return `<span id="count">${w.count || 0}</span> ${VERBS[s.verb].unit}`;
+  if (s.kind === 'cook') {
+    const v = VERBS[s.verb], tag = v.doneness ? `<small id="doneness">${w.count ? ` · ${donenessOf(w.count).name}` : ''}</small>` : '';
+    return `<span id="count">${w.count || 0}</span> ${v.unit}${tag}`;
+  }
   return '';
 }
 function cooking() {
@@ -609,7 +613,7 @@ function frame(now) {
     c.classList.toggle('low', v?.phase === 'cook' && !v.free && s <= 20); if (v?.phase === 'cook' && !v.paused && !v.free && s <= 10 && s > 0) sfx.tick();
   }
   const bar = $('bar'); if (bar) bar.style.transform = `scaleX(${v.phase === 'memo' ? left / MEMO_MS : Math.max(0, S.peekEnd - now) / PEEK_MS})`;
-  if (S.timing) { const t = (now - S.timing) / 1000, c = $('count'); if (c) c.textContent = t.toFixed(1); if (t >= 60) stopTimer(); }
+  if (S.timing) { const t = (now - S.timing) / 1000, c = $('count'), dn = $('doneness'); if (c) c.textContent = t.toFixed(1); if (dn) dn.textContent = ` · ${donenessOf(t).name}`; if (t >= 60) stopTimer(); }
   const w = v?.phase === 'cook' && S.work && step()?.kind === 'cook' ? mine() : null;
   const burnerHeat = w && fired(step()) && w.heat !== null && !v.paused ? w.heat : null;
   sizzling(burnerHeat !== null && (w.added.length || w.oil) ? 0.3 + burnerHeat * 0.35 : 0, burnerHeat);
