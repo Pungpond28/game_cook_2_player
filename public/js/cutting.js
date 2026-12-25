@@ -21,16 +21,18 @@ export function layParts(g, parts, prep, old, knifeAt, top) {
     o.traverse((c) => { if (!c.isMesh) return; const P = c.geometry.attributes.position; for (let i = 0; i < P.count; i++) low = Math.min(low, v.fromBufferAttribute(P, i).applyMatrix4(c.matrixWorld).y); });
     to[1] = -low / o.parent.getWorldScale(v).y;
   }
-  Object.assign(g.userData, { prep: [...prep], slow: 0.7, top, place: () => knifeAt, settle: (t) => { for (const [o, step, to, hop = 0.5] of parts) {
+  Object.assign(g.userData, { prep: [...prep], slow: 0.5, top, place: () => knifeAt, settle: (t) => { for (const [o, step, to, hop = 0.5] of parts) {
     const k = !prep.includes(step) ? 0 : was && !was.includes(step) ? ease(t) : 1; o.position.set(to[0] * k, to[1] * k + hop * 4 * k * (1 - k), to[2] * k); o.rotation.set(to[3] * k, to[4] * k, to[5] * k); } } });
   g.userData.settle(1); return g;
 }
 
-/** `lean` false: the pieces never fall over (bunches, leaves). `old`: the food before this cut, whose slices keep the side they fell to. */
+/** How the pieces lie this very moment, even half fallen. Taken before some of them are used again. */
+export const snap = (old) => old?.children.filter((p) => p.userData.w).map((p) => ({ ...p.userData, x: p.position.x, a: p.rotation.z }));
+/** `lean` false: the pieces never fall over (bunches, leaves). `old`: snap() of the food before this cut, whose slices keep the side they fell to. */
 export function layCuts(g, L, edges, lean, old) {
-  const list = g.children.map((piece, i) => { const w = (edges[i + 1] - edges[i]) * L, u = Object.assign(piece.userData, measure(piece), { w, e0: edges[i], e1: edges[i + 1], own: true }); u.thin = lean && edges.length > 2 && w < 0.55 * u.H; return u; }), n = list.length;
+  const list = g.children.map((piece, i) => { const w = (edges[i + 1] - edges[i]) * L, u = Object.assign(piece.userData, piece.userData.low ? null : measure(piece), { w, e0: edges[i], e1: edges[i + 1], own: true }); u.thin = lean && edges.length > 2 && w < 0.55 * u.H; return u; }), n = list.length;
   let m = n - 1; for (let i = n - 2; i >= 0; i--) if (list[i].w > list[m].w * 1.02) m = i;
-  const was = new Map((old?.children ?? []).map((p) => [p.userData.e0 + '-' + p.userData.e1, p.userData.side])); let right = false;
+  const was = new Map((old ?? []).map((p) => [p.e0 + '-' + p.e1, p.side])); let right = false;
   list.forEach((u, i) => { if (!u.thin) { u.side = 0; right = false; return; } u.side = was.get(u.e0 + '-' + u.e1) || (i <= m ? -1 : 1); if (u.side > 0) right = true; else if (right) u.side = 1; });
   const gap = lean ? Math.min(0.26, 1.2 / n) : Math.min(0.2, 0.55 / n); let total = 0;
   for (const loose of [1.7, 1.5, 1.32, 1.18, 1.07, 1]) {
@@ -51,7 +53,7 @@ export function layCuts(g, L, edges, lean, old) {
   /** Where the knife stands over the food when it is `t` of the way along it. */
   g.userData.place = (t) => { const u = list.find((q) => t <= q.e1) ?? list[n - 1], k = (t - u.e0) / (u.e1 - u.e0); return u.side ? u.foot + (u.side < 0 ? k : k - 1) * u.w * Math.abs(Math.cos(u.a)) : u.x + (k - 0.5) * u.w; };
   // Every new slice starts where it was in the piece it was cut from.
-  for (const u of list) { const p = old?.children.find((q) => q.userData.e0 <= u.e0 + 1e-6 && q.userData.e1 >= u.e1 - 1e-6)?.userData, d = p ? ((u.e0 + u.e1 - p.e0 - p.e1) / 2) * L : 0; u.from = p ? { x: p.x + d * Math.cos(p.a), a: p.a } : { x: u.x, a: u.a }; }
-  g.userData.settle = (t) => { const out = 1 - (1 - t) ** 3, fall = Math.min(1, t * 1.15) ** 2.2; g.children.forEach((p) => { const u = p.userData; setPose(p, mix(u.from.x, u.x, out), mix(u.from.a, u.a, fall)); }); };
+  for (const u of list) { const p = old?.find((q) => q.e0 <= u.e0 + 1e-6 && q.e1 >= u.e1 - 1e-6), d = p ? ((u.e0 + u.e1 - p.e0 - p.e1) / 2) * L : 0; u.from = p ? { x: p.x + d * Math.cos(p.a), a: p.a } : { x: u.x, a: u.a }; }
+  g.userData.settle = (t) => { const out = 1 - (1 - t) ** 3, fall = Math.min(1, t * 1.15) ** 1.7; g.children.forEach((p) => { const u = p.userData; setPose(p, mix(u.from.x, u.x, out), mix(u.from.a, u.a, fall)); }); };
   g.userData.settle(1); return g;
 }

@@ -469,8 +469,10 @@ const DO = {
 };
 
 // ---- Touch, mouse and keyboard ----
+let cutBy = 0; // when a finger last cut by landing: the click that follows it is the same tap
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-do]'); if (!b || b.disabled) return;
+  if (b.dataset.do === 'work' && e.detail && cutBy) { cutBy = 0; return; }
   if (!['work', 'stir', 'done', 'reset', 'heat', 'oil'].includes(b.dataset.do)) sfx.tap();
   DO[b.dataset.do]?.(b.dataset.v);
 });
@@ -480,6 +482,7 @@ document.addEventListener('submit', (e) => {
   saveName(); $('code').blur(); enter(code);
 });
 document.addEventListener('pointerdown', (e) => {
+  cutBy = 0; if ((e.target.id === 'stage' || e.target.closest('[data-do=work]:not([disabled])')) && !e.button && canCook() && step()?.kind === 'chop') { cutBy = 1; work(); return; } // the knife falls as the finger lands
   if (e.target.id === 'stage') swipe = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, at: performance.now(), path: 0, sweep: 0, id: e.pointerId, turn: 0, went: 0, last: null, scrapeAt: 0 };
 });
 let swipe = null;
@@ -513,8 +516,7 @@ document.addEventListener('pointerup', (e) => {
   if (swipe) echo.up(); kitchen.gripped = false;
   if (swipe && swipe.went < 0.8 && canCook()) {
     const up = swipe.y - e.clientY, s = step(), flick = up > 40 && performance.now() - swipe.at < 320 && swipe.path < up * 1.35, tap = swipe.path < 10; // a quick straight flick tosses; anything slower was stirring
-    if (s.kind === 'chop') work();
-    else if (s.kind === 'cook' && !VERBS[s.verb].timed && (flick || tap)) work(flick ? 'toss' : s.verb === 'toss' ? 'stir' : undefined);
+    if (s.kind === 'cook' && !VERBS[s.verb].timed && (flick || tap)) work(flick ? 'toss' : s.verb === 'toss' ? 'stir' : undefined);
   }
   swipe = null;
 });
