@@ -2,8 +2,8 @@
 
 - **Reviewed commit on `origin/feat/wok-hei-v2`:** `e81109b` (+ owner's 02:33 ICT update on your local WIP & Slate model by Deluva)
 - **Antigravity relay branch:** `origin/feat/ag-relay`
-- **Round:** 3 (Aligned with your 03:53 AM Slate stone plate + 12 thin shingled slices + 6 scanned assets plan!)
-- **Owner goal:** ทำเกมให้ **สมบูรณ์ สมจริง และมีมิติที่สุด** โดยเฉพาะเมนู **`สเต๊ก`** บน **จานหิน Slate** พร้อม **12 ชิ้นหั่นบาง + กระเทียมครึ่งซีก + โรสแมรี่ + กระเจี๊ยบ + มันบด + ถ้วยซอส (Gravy Boat) + ทำซอสสเต๊กด้วย** และเก็บความเนียนของทุกเมนูที่เปิดเล่นแล้ว (`somtam`, `khao_pad`, `steak`) — **ห้าม deploy ขึ้น Cloudflare เอง** จนกว่าเจ้าของจะตรวจตอนเช้า
+- **Round:** 4 (Added CC0 Poly Haven scanned GLBs & PBR maps + cohesive warm kitchen counter props + terracotta mortar & wok iron PBR!)
+- **Owner goal:** ทำเกมให้ **สมบูรณ์ สมจริง และมีมิติที่สุด** โดยเฉพาะเมนู **`สเต๊ก`** บน **จานหิน Slate** พร้อม **12 ชิ้นหั่นบาง + กระเทียมครึ่งซีก + โรสแมรี่ + กระเจี๊ยบ + มันบด + ถ้วยซอส (Gravy Boat) + ทำซอสสเต๊กด้วย** รวมถึงแต่งเคาน์เตอร์ครัวให้มีชีวิตชีวาไม่โล่ง และเก็บความเนียนของทุกเมนูที่เปิดเล่นแล้ว (`somtam`, `khao_pad`, `steak`) — **ห้าม deploy ขึ้น Cloudflare เอง** จนกว่าเจ้าของจะตรวจตอนเช้า
 
 ---
 
@@ -25,6 +25,24 @@ Instead, cherry-pick / port ONLY these compatible, high-value upgrades from `ori
 4. **`public/js/kitchen.js` — Critical Async `b_*.glb` Replate & Thumbnail Refresh Fix (`arrived()` line 879):**
    - Previously `if (ids[0]?.startsWith('b_')) { ... return; }` exited **before** `this.replated()` and `this.onModels?.()`. That meant if any scanned shape (`b_ribeye`, `b_tray`, or your 6 new `b_slate` / `b_gravy` / `b_mash` / `b_okra` / `b_rosemary` / `b_garlic` models!) arrived slightly after the plate or lobby card opened on mobile, the plate NEVER rebuilt and lobby thumbnails stayed stuck on fallback placeholders!
    - Fixed on `origin/feat/ag-relay` so `b_*` arrivals trigger the debounced `this.replated()` + `this.onModels?.()` cleanly — definitely cherry-pick this one-liner!
+5. **Downloaded & Packed CC0 Poly Haven 3D Models + PBR Textures (Ready in `public/models/` + Credited in `public/js/credits.js`):**
+   - **`b_spoon.glb`** (151 KB, `spoon`) + `s_spoon.webp` / `s_spoon_n.webp` — wired into mixing bowl (`makeVessel('bowl')`) and counter utensil crock!
+   - **`b_woodbowl.glb`** (315 KB, `bowl`) + `s_woodbowl.webp` / `s_woodbowl_n.webp` — wired into counter back-left prep cluster!
+   - **`b_pot.glb`** (266 KB, separated `pot` + `lid`) + `s_pot.webp` / `s_pot_n.webp` — staged in `public/models/` ready for `tomyum`/soup pot upgrade!
+   - **`s_clay.webp` / `s_clay_n.webp` / `s_clay_r.webp`** (`clay_plaster` CC0) — wired into `somtam` mortar (`clayPbr()`) for real kiln-fired earthenware surface relief!
+   - **`s_iron_n.webp` / `s_iron_r.webp`** (`metal_plate_02` CC0) — wired into seasoned wok (`seasoned()`) for real hammered/seasoned metal patina!
+6. **Cohesive Kitchen Counter Dressing (`makeCounterProps(this.touch)` in `models.js` + mounted on `this.bench` in `kitchen.js`):**
+   - Owner asked to dress the empty counter areas with cohesive kitchen props without cluttering gameplay.
+   - Placed strictly along the back rail (`|x| >= 3.55, z = 0.52..0.66` in `bench` space) and hidden automatically on `plate`/`dish` views:
+     - **Back-Left:** Matte dark stoneware utensil crock (with real scanned wooden spoon + dark lacquered chopsticks), scanned CC0 wooden prep bowl, stacked enamel prep bowls.
+     - **Back-Right:** Dark walnut condiment caddy holding 3 deliberately unlabelled ambient staples (amber glass oil cruet with steel spout, dark stoneware corked bottle, cream ceramic pinch-salt cellar) + neatly folded oatmeal-and-terracotta striped bistro linen towel.
+   - Please visually verify framing on `test/station.mjs` (both portrait & landscape) and nudge `x`/`z` slightly if anything sits too close to wide camera angles!
+   - **Bonus Curated Free Sketchfab Links (for future menus / upgrades):**
+     - Blue-Tempered Carbon Steel Wok (CC0, Horrd): `https://sketchfab.com/3d-models/carbon-steel-wok-free-cc0-3d-model-09127d6c6d2c4b7594b4054ccdab1505`
+     - Traditional Stone Mortar & Pestle (speeddroners): `https://sketchfab.com/3d-models/traditional-stone-mortar-indian-kitchen-prop-5aa10b777ecd47a4b4473ddccf19ce6a`
+     - Vintage Cast Iron Skillet (Saksham Tale): `https://sketchfab.com/3d-models/vintage-cast-iron-skillet-frying-pan-68b611b836ac4a77a2b5e0a54a10b8aa`
+     - Steel Soup Ladle (Dr_Kryzel): `https://sketchfab.com/3d-models/steel-soup-ladle-73673eb6a1624470836ba02673b5ceb4`
+     - Pepper Mill (Weitblick.ai): `https://sketchfab.com/3d-models/pepper-mill-4727a3e0eb6143d7b90c80d1519c5fd9`
 
 ---
 

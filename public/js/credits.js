@@ -84,4 +84,9 @@ export const CREDITS = [
   ["Cutting Board Asset (ver.2)", "Kless", "https://sketchfab.com/3d-models/c9094bfe4777461db55adcd323cceb60", "CC BY 4.0"],
   ["Tongs", "AtandMi", "https://sketchfab.com/3d-models/74f71d92c648446a8b9f4089bb440f4e", "CC BY 4.0"],
   ["Metal cutlery", "Okayest", "https://sketchfab.com/3d-models/8f59435c14c74e9dbe82a4c488882df9", "CC BY 4.0"],
+  ["Wooden Spoon", "Poly Haven", "https://polyhaven.com/a/wooden_spoon", "CC0"],
+  ["Pot Enamel 01", "Poly Haven", "https://polyhaven.com/a/pot_enamel_01", "CC0"],
+  ["Wooden Bowl 01", "Poly Haven", "https://polyhaven.com/a/wooden_bowl_01", "CC0"],
+  ["Clay Plaster", "Poly Haven", "https://polyhaven.com/a/clay_plaster", "CC0"],
+  ["Metal Plate 02", "Poly Haven", "https://polyhaven.com/a/metal_plate_02", "CC0"],
 ];
