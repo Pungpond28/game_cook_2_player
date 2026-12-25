@@ -649,7 +649,7 @@ function frame(now) {
   if (w && step().hot) { // the pan gets hot, and then the side that is down has a clock of its own
     if (w.heat === null) S.warmth = 0; else if (!v.paused) S.warmth = Math.min([0.3, 0.55, 1][w.heat], S.warmth + dt * [0.08, 0.16, 0.3][w.heat]);
     if (!w.added.length) S.side = 0; else if (!v.paused) { S.side += dt; const c = $('count'), t = clock(S.side, step().verb); if (c && c.textContent !== t) c.textContent = t; }
-    kitchen.warmth = S.warmth;
+    kitchen.warmth = S.warmth; kitchen.paused = !!v.paused;
   } else { S.side = S.warmth = 0; kitchen.warmth = 1; }
   const burnerHeat = w && (fired(step()) || step().stays) && w.heat !== null && !v.paused ? w.heat : null;
   sizzling(burnerHeat !== null && (w.added.length || w.oil) ? 0.3 + burnerHeat * 0.35 : 0, burnerHeat);

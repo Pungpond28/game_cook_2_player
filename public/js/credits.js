@@ -81,5 +81,6 @@ export const CREDITS = [
   ["SilverCrest Panini/Grill machine", "Loïc ALIX", "https://sketchfab.com/3d-models/fcd515ee2cb5429191ba83fbecec375e", "CC BY 4.0"],
   ["Côte de boeuf - prime rib", "alban", "https://sketchfab.com/3d-models/eb447af370b94ce5b3faf6206fe8594f", "CC BY 4.0"],
   ["simple frying pan", "The Exceptionist", "https://sketchfab.com/3d-models/b78c91a755b042059c68df4b655fec40", "CC BY 4.0"],
+  ["Cutting Board Asset (ver.2)", "Kless", "https://sketchfab.com/3d-models/c9094bfe4777461db55adcd323cceb60", "CC BY 4.0"],
   ["Metal cutlery", "Okayest", "https://sketchfab.com/3d-models/8f59435c14c74e9dbe82a4c488882df9", "CC BY 4.0"],
 ];

@@ -103,7 +103,26 @@ float mH, mGloss;
 
 // Beef is a real rib steak, scanned: raw, its colour is the scan's and nothing else. Heat only darkens it, and keeps every fibre and fat seam.
 const scan = (file, srgb) => { if (!pics.has(file)) pics.set(file, new THREE.TextureLoader().load(`./models/${file}.webp`, (t) => { t.needsUpdate = true; })); const t = pics.get(file); t.flipY = false; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
-export const loadBeef = () => { scan('s_ribeye', true); scan('s_ribeye_n'); return loadShapes(['ribeye']); };
+export const loadBeef = () => { scan('s_ribeye', true); scan('s_ribeye_n'); scan('s_tray', true); scan('s_tray_n'); return loadShapes(['ribeye', 'tray']); };
+/** The wooden board a steak is seasoned, rested and served on: "Cutting Board Asset (ver.2)" by Kless (see credits.js). Its top lies at TRAY. */
+export const TRAY = 0.2;
+export function makeTray() {
+  const g = new THREE.Group(), fill = () => {
+    const o = partsOf('tray')?.tray; if (!o) return false; for (const c of [...g.children]) { c.geometry.dispose(); c.removeFromParent(); }
+    const m = new THREE.Mesh(o, kept('trayskin', () => new THREE.MeshStandardMaterial({ map: scan('s_tray', true), normalMap: scan('s_tray_n'), color: '#c07a58', roughness: 0.58 }))); m.scale.setScalar(0.88); m.castShadow = m.receiveShadow = true; g.add(m); return true;
+  };
+  if (!fill()) { const m = new THREE.Mesh(new THREE.BoxGeometry(3.5, TRAY, 2.3).translate(0, TRAY / 2, 0), new THREE.MeshStandardMaterial({ color: '#7a4327', roughness: 0.6 })); m.castShadow = m.receiveShadow = true; g.add(m); loadShapes(['tray']).then(fill); }
+  return g;
+}
+/** A cooked steak on the board, sliced at `cuts` (0..1 along it): the crust outside, the doneness inside. */
+export function cookedCut(cuts, sec) {
+  const g = new THREE.Group(), k = 1.34, L = SHAPE.beef.long * 2 * k, edges = [0, ...cuts, 1], m = meatSkin('beef', { sec });
+  for (let i = 0; i < edges.length - 1; i++) {
+    const a = edges[i] * 2 - 1, b = edges[i + 1] * 2 - 1, geo = meatGeo('beef', a, b).clone().scale(k, k, k); geo.computeBoundingBox();
+    const o = new THREE.Mesh(geo, m), p = new THREE.Group(); o.castShadow = o.receiveShadow = true; o.position.set(-((a + b) / 4) * L, -geo.boundingBox.min.y, 0); p.add(o); g.add(p);
+  }
+  return { g, L, edges, skin: m };
+}
 export function ribSkin({ brown = 0 } = {}) {
   const m = new THREE.MeshPhysicalMaterial({ map: scan('s_ribeye', true), normalMap: scan('s_ribeye_n'), roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.4 });
   const u = { uSec: { value: 0 }, uBrown: { value: brown }, uUnder: { value: brown }, uMarks: { value: 0 }, uBurn: { value: 0 } }; m.userData = { heat: u, whole: true };

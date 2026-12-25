@@ -12,7 +12,8 @@ import { shrimpFlesh, SLIT, X0, LONG } from './prawn.js';
 import { real, tileOf, pieceOf, scanOf, bareOf, loadModels, partsOf, loadShapes } from './assets.js';
 import { peelBody } from './peel.js';
 import { mince } from './mince.js';
-import { carved, clove, cloveMat, rosemary, rosemaryMat } from './steak.js';
+import { carved, clove, cloveMat, rosemary, rosemaryMat, makeTray, cookedCut, TRAY } from './steak.js';
+export { makeTray, TRAY };
 import { noodleGeo, nestGeo, noodleMat, leafGeo as greenGeo, leafMat, vegMat, wedgeGeo, petalGeo, sliceGeo, shredGeo, cutGeo, crumbGeo, crossMat, meatMat, barGeo, flat, made } from './food.js';
 export { mat };
 
@@ -84,6 +85,7 @@ function pile(id) {
 /** A raw ingredient, about 1.5 wide, sitting on y = 0. */
 export function makeItem(id) {
   const scan = real(id); if (scan) return scan;
+  if (id === 'rosemary') { const g = new THREE.Group(); for (const [x, z, a] of [[-0.05, -0.16, 0.5], [0.05, 0.02, 0.85], [0, 0.2, 0.3]]) { const o = mesh(rosemary(), rosemaryMat(), x, 0.03, z, g); o.rotation.set(0, a, 0); } return g; }
   if (HEAP[id] || LAID[id]) return pile(id);
   const [, shape, a, b = a] = ITEMS[id], g = new THREE.Group(), r = seeded(id), m = mat(a), inner = mat(b);
   const stem = (x, y, z) => { for (let i = 0; i < 5; i++) turn(scaled(mesh(leafGeo(), mat('#3f7d2e', { side: THREE.DoubleSide }), x, y, z, g), 0.24), -1.2, (i / 5) * TAU, 0, (turn.o = 'YXZ')).rotation.order = 'YXZ'; };
@@ -173,6 +175,7 @@ function oneLeaf(g) {
   const o = g.clone(); o.setIndex(keep); const c = o.toNonIndexed(); c.computeBoundingBox(); const b = c.boundingBox.getSize(new THREE.Vector3()); c.center(); c.scale(...Array(3).fill(1 / Math.max(b.x, b.y, b.z))); leaf1 = { from: g, geo: c }; return c;
 }
 function wholeBits(id) {
+  if (id === 'rosemary') return [rosemary(), rosemaryMat(), 3, 0.95, lying(0, 0.12)];
   const w = WHOLE[id], scan = w && pieceOf(id), flat = id === 'fried_chili' || id === 'kaffir'; if (scan) return [id === 'kaffir' ? oneLeaf(scan[0]) : scan[0], scan[1], w[0], w[1], { ...lying(flat ? Math.PI / 2 : 0, flat ? 0.5 : w[2]), soft: w[3], ...(flat && { sink: id === 'kaffir' ? 0.12 : 0.4 }) }];
   const own = { pork_mince: [34, 0.3], chicken_mince: [34, 0.3], beef_mince: [34, 0.3], pounded: [26, 0.24], satay_paste: [26, 0.24], sour_paste: [26, 0.24], cashew: [18, 0.26], sesame: [130, 0.055], toasted_rice: [110, 0.075], macaroni: [30, 0.3], penne: [24, 0.36], pork_rind: [10, 0.42], fried_shallot: [24, 0.24], fried_garlic: [44, 0.13], olive: [12, 0.22], squid: [9, 0.5], fried_chili: [6, 0.6] }[id];
   if (own) return [made(id), painted(id), own[0], own[1], id === 'squid' ? lying(0, 0.4) : lying(0, 1.6)];
@@ -422,7 +425,8 @@ function builtShrimp(prep = [], old) {
   return layParts(g, [[head, 'head', [-1.6, 0, -2.6, 0, -0.6, 0], 0.9, [0, 1], {}], [skin, 'peel', [0.4, 0, -2.6, 0.2, -0.75, 0], 0.9, [0, 1], {}], [vein, 'vein', [-0.1, 0, -0.5, Math.PI / 2, 0, 0.2]]], prep, old, -0.55 * 1.6, 0.8);
 }
 /** The food on the board, cut at `cuts`. `old` is what lay there before, so new slices start from it (see cutting.js). */
-export function cutBody(id, cuts, old, prep, cross, fine) {
+export function cutBody(id, cuts, old, prep, cross, fine, cooked) {
+  if (cooked) { const c = cookedCut(cuts, cooked.sec), was = snap(old); c.g.userData.key = 'cooked'; return dice(layCuts(c.g, c.L, c.edges, true, was), cross, c.skin, [-0.8, 0.8], 'flat'); }
   if (id === 'shrimp') return shrimpBody(prep, old);
   const peeled = (id === 'garlic' || id === 'onion') && peelBody(id, cuts, old, prep, cross, fine); if (peeled) return peeled;
   const bunch = bunchOf(id); if (bunch) return cutBunch(id, cuts, bunch, old, { cross, fine });
@@ -501,11 +505,12 @@ export function makeVessel(kind) {
   if (kind === 'pot' || kind === 'fryer') { mesh(lathe([[0, 0.06], [1.35, 0.06], [1.46, 0.16], [1.46, 1.22], [1.55, 1.25], [1.55, 1.2], [1.5, 1.18], [1.5, 0.1], [1.38, 0], [0, 0]], 64), enamel(), 0, 0.05, 0, g); turn(mesh(new THREE.TorusGeometry(1.53, 0.05, 8, 64), blue(), 0, 1.29, 0, g), Math.PI / 2); ears(1.62, 1.02); wet(1.45, 0.98, kind === 'pot' ? '#dfe3d6' : '#e5a52a', kind === 'pot' ? { opacity: 0.3, depthWrite: false } : {}); Object.assign(out, { floor: 0.9, r: 1.12, float: true }); }
   if (kind === 'grill') { mesh(new RoundedBoxGeometry(3.3, 0.5, 2, 4, 0.12), mat('#1a1a1c', { roughness: 0.5 }), 0, 0.36, 0, g); out.shell = new THREE.Group(); g.add(out.shell); const fill = () => { const p = partsOf('grill'); if (p && !out.shell.children.length) mesh(p.body, grillSkin(), 0, 0, 0, out.shell); }; fill(); if (!out.shell.children.length) loadGrill().then(fill); Object.assign(out, { floor: 0.69, r: 0.8, wide: 1.8, fire: false }); }
   if (kind === 'mortar') { mesh(lathe([[0, 0], [0.75, 0], [0.82, 0.12], [0.8, 0.3], [1.05, 0.6], [1.3, 1.2], [1.36, 1.55], [1.2, 1.55], [1.08, 1.15], [0.8, 0.62], [0.4, 0.42], [0, 0.38]], 56), mat('#b06a40', { tex: 'clay', roughness: 0.9, side: THREE.DoubleSide }), 0, 0, 0, g); out.pestle = new THREE.Group(); mesh(lathe([[0, 0], [0.24, 0.05], [0.3, 0.25], [0.22, 0.6], [0.13, 1.1], [0.14, 2], [0.2, 2.2], [0, 2.32]], 24), wood('#7a4a28'), 0, 0, 0, out.pestle); out.pestle.position.set(0.35, 1.05, 0.1); out.pestle.rotation.z = -0.28; g.add(out.pestle); Object.assign(out, { floor: 0.62, r: 0.72, curve: 0.25, fire: false }); }
+  if (kind === 'tray') { out.shell = makeTray(); out.shell.rotation.y = 0.32; g.add(out.shell); Object.assign(out, { floor: TRAY, r: 0.95, curve: 0, fire: false }); }
   if (kind === 'mat') { for (let i = 0; i < 17; i++) turn(mesh(new THREE.CapsuleGeometry(0.085, 2.9, 4, 10), wood(i % 2 ? '#d9b777' : '#cfa964'), 0, 0.09, (i - 8) * 0.165, g)).rotation.z = Math.PI / 2; for (const x of [-0.9, 0.9]) mesh(new THREE.BoxGeometry(0.05, 0.03, 2.7), mat('#f4efe2'), x, 0.18, 0, g); Object.assign(out, { floor: 0.2, r: 0.95, curve: 0, fire: false }); }
   if (kind === 'bowl') { const b = dishOf(1.75, 0.95); g.add(b); out.spoon = new THREE.Group(); turn(mesh(new THREE.CapsuleGeometry(0.075, 1.9, 6, 12), wood('#b98750'), 0, 1.05, 0, out.spoon)); scaled(mesh(sphere(), wood('#b98750'), 0, 0, 0, out.spoon), 0.3, 0.36, 0.1); out.spoon.position.set(0.6, 0.435, 0); out.spoon.rotation.z = -0.5; g.add(out.spoon); Object.assign(out, { floor: 0.2, r: 1.0, curve: 0.25, fire: false }); }
   if (kind === 'oven') { mesh(new RoundedBoxGeometry(4.1, 0.28, 3, 4, 0.1), mat('#b9452f', { roughness: 0.8 }), 0, 0.14, -0.1, g); const arch = new THREE.Shape(); arch.absarc(0, 0, 2.05, 0, Math.PI, false); arch.lineTo(-1.6, 0); arch.absarc(0, 0, 1.6, Math.PI, 0, true); arch.closePath(); const br = mesh(new THREE.ExtrudeGeometry(arch, { depth: 1.1, bevelEnabled: false, curveSegments: 32 }), mat('#c9583d', { roughness: 0.9 }), 0, 0.28, -1.75, g); br.scale.y = 0.85; const back = mesh(new THREE.CircleGeometry(1.6, 32, 0, Math.PI), new THREE.MeshStandardMaterial({ color: '#2a120a', emissive: '#ff5a14', emissiveIntensity: 0.55 }), 0, 0.28, -1.72, g); back.scale.y = 0.85; out.glow = back.material; mesh(lathe([[0, 0.02], [1.3, 0.02], [1.42, 0.12], [1.46, 0.1], [1.34, 0], [0, 0]], 56), steel(), 0, 0.29, 0.1, g); mesh(new THREE.CylinderGeometry(1.24, 1.26, 0.09, 56), mat('#f3dca6', { roughness: 0.9 }), 0, 0.36, 0.1, g); Object.assign(out, { floor: 0.42, r: 1.0, z: 0.1, fire: false }); }
   // where food may lie: radius (or half width and half depth) and the height of the rim
-  out.rim = { wok: [1.84, 0.63], pan: [1.62, 0.47], pot: [1.44, 1.27], fryer: [1.44, 1.27], grill: [1.5, 1.5, 0.84], mortar: [1.16, 1.55], mat: [1.42, 1.2, 1.32], bowl: [1.62, 0.95], oven: [1.2, 0.75] }[kind]; out.level = { grill: 0.672, mat: 0.175 }[kind];
+  out.rim = { wok: [1.84, 0.63], pan: [1.62, 0.47], pot: [1.44, 1.27], fryer: [1.44, 1.27], grill: [1.5, 1.5, 0.84], mortar: [1.16, 1.55], mat: [1.42, 1.2, 1.32], tray: [1.45, 1.2, 0.95], bowl: [1.62, 0.95], oven: [1.2, 0.75] }[kind]; out.level = { grill: 0.672, mat: 0.175, tray: TRAY }[kind];
   return out;
 }
 const grillSkin = () => geo('grillskin', () => { // an electric contact grill, scanned maps, its shell in gloss black
