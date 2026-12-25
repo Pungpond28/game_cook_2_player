@@ -2,6 +2,7 @@
 // (seared edge, grey band, pink middle) is worked out from how deep each point lies and how long the meat was seared.
 import * as THREE from 'three';
 import { plateAt } from './china.js';
+import { loadShapes, partsOf } from './assets.js';
 
 const TAU = Math.PI * 2, C = (h) => new THREE.Color(h), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, soft = (t) => t * t * (3 - 2 * t);
 const hash = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
@@ -56,12 +57,12 @@ const pic = (file, srgb, grey) => { if (!pics.has(file)) { const c = document.cr
 /** `sec` seconds on the grill set the middle; `brown` 0..1 the outside, `marks` 0..1 the bars of the grill. Change them through userData.heat. */
 export function meatSkin(id, { sec = 4, brown = 1, marks = 0 } = {}) {
   const kind = cutOf(id), L = LOOK[kind], m = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.35 });
-  const u = { uSec: { value: clamp((sec - 2) / 8, 0, 1) }, uBrown: { value: brown }, uMarks: { value: marks }, uBurn: { value: 0 } };
+  const u = { uSec: { value: clamp((sec - 2) / 8, 0, 1) }, uBrown: { value: brown }, uUnder: { value: brown }, uMarks: { value: marks }, uBurn: { value: 0 } };
   m.userData = { heat: u, whole: true };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u, { uGrain: { value: pic('s_crust', false, '#767676') }, uFibre: { value: pic('s_flesh', false, '#808080') }, uRawPic: { value: pic(L.face ?? 's_flesh', !!L.face, L.face ? L.raw : '#808080') }, uRaw: { value: C(L.raw) }, uOut: { value: C(L.out) }, uDeep: { value: L.deep.map(C) }, uFatty: { value: L.fat }, uStripe: { value: kind === 'salmon' ? 1 : 0 }, uPic: { value: L.face ? 1 : 0 } });
     s.vertexShader = 'attribute float aDeep, aFat; varying float vDeep, vFat; varying vec3 vOn, vUp;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvDeep = aDeep; vFat = aFat; vOn = position; vUp = normal;');
-    s.fragmentShader = `uniform float uSec, uBrown, uMarks, uBurn, uFatty, uStripe, uPic; uniform sampler2D uGrain, uFibre, uRawPic; uniform vec3 uRaw, uOut, uDeep[5]; varying float vDeep, vFat; varying vec3 vOn, vUp;
+    s.fragmentShader = `uniform float uSec, uBrown, uUnder, uMarks, uBurn, uFatty, uStripe, uPic; uniform sampler2D uGrain, uFibre, uRawPic; uniform vec3 uRaw, uOut, uDeep[5]; varying float vDeep, vFat; varying vec3 vOn, vUp;
 float sh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float sn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(sh(i), sh(i + vec2(1, 0)), f.x), mix(sh(i + vec2(0, 1)), sh(i + vec2(1, 1)), f.x), f.y); }
 vec3 ramp(float q) { q = clamp(q, 0.0, 1.0) * 4.0; vec3 c = mix(uDeep[0], uDeep[1], clamp(q, 0.0, 1.0)); c = mix(c, uDeep[2], clamp(q - 1.0, 0.0, 1.0)); c = mix(c, uDeep[3], clamp(q - 2.0, 0.0, 1.0)); return mix(c, uDeep[4], clamp(q - 3.0, 0.0, 1.0)); }
@@ -76,14 +77,14 @@ float mH, mGloss;
     float g = texture2D(uGrain, vOn.xz * 0.62).r * w.y + texture2D(uGrain, vOn.zy * vec2(0.62, 0.9)).r * w.x + texture2D(uGrain, vOn.xy * vec2(0.62, 0.9) + 0.37).r * w.z;
     vec3 raw = mix(uRaw * (0.55 + 0.9 * texture2D(uFibre, vOn.xz * vec2(0.9, 0.5)).r), texture2D(uRawPic, vOn.xz * 0.34 + 0.5).rgb * 0.92, uPic);
     float st = abs(fract(vOn.x * 5.0 + abs(vOn.z) * 1.6 + (mid - 0.5) * 0.25) - 0.5); raw = mix(raw, vec3(0.93, 0.62, 0.45), uStripe * (1.0 - smoothstep(0.03, 0.1, st)) * 0.7);
-    float got = clamp(uBrown * 1.7 - (1.0 - big * 0.55 - mid * 0.25 - g * 0.3) * 0.75, 0.0, 1.0), pale = clamp(uBrown * 6.0, 0.0, 1.0);
+    float brown = mix(uUnder, uBrown, smoothstep(0.08, 0.24, vOn.y)), got = clamp(brown * 1.7 - (1.0 - big * 0.55 - mid * 0.25 - g * 0.3) * 0.75, 0.0, 1.0), pale = clamp(brown * 6.0, 0.0, 1.0);
     vec3 crust = uOut * (0.42 + 1.25 * g) * mix(vec3(0.62, 0.55, 0.5), vec3(1.55, 1.4, 1.15), big * 0.55 + mid * 0.45);
     vec3 fatty = mix(vec3(0.93, 0.83, 0.74), vec3(0.4, 0.2, 0.07) * (0.5 + 0.95 * g), got);
     vec3 c = mix(mix(raw, uDeep[4] * (0.65 + 0.7 * g), pale * 0.85), crust, got);
     c = mix(c, fatty, smoothstep(0.1, 0.75, vFat + (mid - 0.5) * 0.7) * uFatty * 0.85);
     float line = abs(fract((vOn.x * 0.86 + vOn.z * 0.5) * 3.6 + (big - 0.5) * 0.12) - 0.5), bar = (1.0 - smoothstep(0.1, 0.19, line + (g - 0.46) * 0.22 + (mid - 0.5) * 0.09)) * smoothstep(0.35, 0.75, vUp.y) * uMarks;
     c = mix(c, vec3(0.022, 0.012, 0.008) * (0.6 + g), bar * 0.88);
-    float pep = max(grains(vOn.xz * 17.0, 0.2), grains(vOn.xz * 29.0 + 4.0, 0.16)) * smoothstep(0.3, 0.7, vUp.y) * smoothstep(0.15, 0.45, uBrown); c = mix(c, vec3(0.018, 0.013, 0.01), pep * 0.85);
+    float pep = max(grains(vOn.xz * 17.0, 0.2), grains(vOn.xz * 29.0 + 4.0, 0.16)) * smoothstep(0.3, 0.7, vUp.y) * smoothstep(0.15, 0.45, brown); c = mix(c, vec3(0.018, 0.013, 0.01), pep * 0.85);
     diffuseColor.rgb = mix(c, vec3(0.012, 0.01, 0.009) * (0.5 + g), uBurn * smoothstep(0.1, 0.6, uBurn + big * 0.5));
     mH = g + pep * 0.5 - bar * 0.35; mGloss = mix(0.4, 0.3 + 0.35 * (1.0 - g), got) + bar * 0.2;
   } else {
@@ -99,6 +100,30 @@ float mH, mGloss;
   };
   m.customProgramCacheKey = () => 'steak'; return m;
 }
+
+// Beef is a real rib steak, scanned: raw, its colour is the scan's and nothing else. Heat only darkens it, and keeps every fibre and fat seam.
+const scan = (file, srgb) => { if (!pics.has(file)) pics.set(file, new THREE.TextureLoader().load(`./models/${file}.webp`, (t) => { t.needsUpdate = true; })); const t = pics.get(file); t.flipY = false; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+export const loadBeef = () => { scan('s_ribeye', true); scan('s_ribeye_n'); return loadShapes(['ribeye']); };
+export function ribSkin({ brown = 0 } = {}) {
+  const m = new THREE.MeshPhysicalMaterial({ map: scan('s_ribeye', true), normalMap: scan('s_ribeye_n'), roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.4 });
+  const u = { uSec: { value: 0 }, uBrown: { value: brown }, uUnder: { value: brown }, uMarks: { value: 0 }, uBurn: { value: 0 } }; m.userData = { heat: u, whole: true };
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, u, { uGrain: { value: pic('s_crust', false, '#767676') } });
+    s.vertexShader = 'varying vec3 vOn;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvOn = position;');
+    s.fragmentShader = `uniform float uBrown, uUnder, uBurn; uniform sampler2D uGrain; varying vec3 vOn; float mGloss;
+float sh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float sn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(sh(i), sh(i + vec2(1, 0)), f.x), mix(sh(i + vec2(0, 1)), sh(i + vec2(1, 1)), f.x), f.y); }
+` + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+{ vec3 raw = diffuseColor.rgb; float l = dot(raw, vec3(0.3, 0.59, 0.11)), fat = smoothstep(0.32, 0.62, raw.g / max(raw.r, 0.02)) * smoothstep(0.08, 0.28, l), big = sn(vOn.xz * 3.2 + vOn.y * 4.0), mid = sn(vOn.xz * 9.0 + vOn.y * 11.0);
+  float g = texture2D(uGrain, vOn.xz * 0.62 + vOn.y * 0.3).r, brown = mix(uUnder, uBrown, smoothstep(0.12, 0.44, vOn.y)), got = clamp(brown * 1.75 - (1.0 - big * 0.5 - mid * 0.25 - g * 0.3) * 0.75, 0.0, 1.0), pale = clamp(brown * 6.0, 0.0, 1.0);
+  float d = clamp(l / mix(0.13, 0.42, fat), 0.35, 1.9);
+  vec3 grey = mix(vec3(0.27, 0.15, 0.1), vec3(0.62, 0.46, 0.3), fat) * d, crust = mix(vec3(0.115, 0.046, 0.017), vec3(0.42, 0.2, 0.06), fat) * d * (0.5 + 1.1 * g) * mix(0.7, 1.45, big * 0.5 + mid * 0.5);
+  vec3 c = mix(mix(raw, grey, pale * 0.85), crust, got); diffuseColor.rgb = mix(c, vec3(0.012, 0.01, 0.009) * (0.5 + g), uBurn * smoothstep(0.1, 0.6, uBurn + big * 0.5)); mGloss = mix(0.46, 0.28 + 0.3 * (1.0 - g), got); }`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mGloss;');
+  };
+  m.customProgramCacheKey = () => 'rib'; return m;
+}
+/** What lies in the pan: the scan for beef once it is here, else the shaped meat. */
+export const wholeCut = (id) => { const rib = cutOf(id) === 'beef' && partsOf('ribeye')?.steak; return rib ? [rib, ribSkin(), 0.96] : [meatGeo(cutOf(id)), meatSkin(id, { brown: 0 }), 1.08]; };
 
 const store = new Map(), kept = (k, fn) => { if (!store.has(k)) store.set(k, fn()); return store.get(k); };
 const part = (kind, a, b, m) => { const o = new THREE.Mesh(kept(`${kind}${a}:${b}`, () => meatGeo(kind, a, b)), m); o.castShadow = o.receiveShadow = true; return o; };

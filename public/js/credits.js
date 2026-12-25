@@ -79,6 +79,7 @@ export const CREDITS = [
   ["Florence Steak", "Alejandro Soriano", "https://sketchfab.com/3d-models/ba324110e80b4ada8da103497040a9b0", "CC BY 4.0"],
   ["Florence Steak - Fiorentina bistecca", "Shahriar Shahrabi", "https://sketchfab.com/3d-models/969285ae788c41cd914387cecf088708", "CC BY 4.0"],
   ["SilverCrest Panini/Grill machine", "Loïc ALIX", "https://sketchfab.com/3d-models/fcd515ee2cb5429191ba83fbecec375e", "CC BY 4.0"],
+  ["Côte de boeuf - prime rib", "alban", "https://sketchfab.com/3d-models/eb447af370b94ce5b3faf6206fe8594f", "CC BY 4.0"],
   ["simple frying pan", "The Exceptionist", "https://sketchfab.com/3d-models/b78c91a755b042059c68df4b655fec40", "CC BY 4.0"],
   ["Metal cutlery", "Okayest", "https://sketchfab.com/3d-models/8f59435c14c74e9dbe82a4c488882df9", "CC BY 4.0"],
 ];

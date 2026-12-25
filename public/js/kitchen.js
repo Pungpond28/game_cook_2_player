@@ -19,7 +19,7 @@ import { Oil } from './oil.js';
 import { tipOut, sprinkle as dropOn } from './serve.js';
 import { marketTexture, coverFit, lampRoom, bladeRoom } from './backdrop.js';
 import { ITEMS, SAUCES } from './dishes.js';
-import { cutOf, meatGeo, meatSkin } from './steak.js';
+import { wholeCut } from './steak.js';
 
 import { PLATE_R } from './china.js';
 
@@ -73,7 +73,7 @@ const reachOf = (g, S) => { if (!g.boundingBox) g.computeBoundingBox(); const b 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ease = (t) => t * t * (3 - 2 * t);
 const CORNERS = [[-0.38, -0.36, 0.17], [0.38, -0.36, 0.17], [-0.25, 0.34, -0.16], [0.25, 0.34, -0.16]]; // of the blade
 const HAND = [3.4, 1.45, 0.35], REST = [0.98, -0.45], LEAN = 0.25, hx = new THREE.Vector3(), hy = new THREE.Vector3(), hz = new THREE.Vector3(), hm = new THREE.Matrix4(); // where the hand is that holds the spatula, and where the blade rests
-const UP = new THREE.Vector3(0, 1, 0), tint = new THREE.Color(), tmp = new THREE.Object3D(), v3 = new THREE.Vector3(), tq = new THREE.Vector3(), tq4 = new THREE.Quaternion();
+const UP = new THREE.Vector3(0, 1, 0), tint = new THREE.Color(), tmp = new THREE.Object3D(), v3 = new THREE.Vector3(), tq = new THREE.Vector3(), tq4 = new THREE.Quaternion(), at3 = new THREE.Vector3(), ALONG = new THREE.Vector3(1, 0, 0);
 /** How big a piece is to its neighbours: half its middle measure. */
 const fall = (u) => u * (2 - u); // the last bit down: at once, then softly
 const girth = (g, s) => { if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox, S = Array.isArray(s) ? s : [s, s, s], d = [(b.max.x - b.min.x) * S[0], (b.max.y - b.min.y) * S[1], (b.max.z - b.min.z) * S[2]].sort((x, y) => x - y); return Math.min(0.15, Math.max(0.035, d[1] * 0.4)); };
@@ -558,7 +558,7 @@ export class Kitchen {
   }
   /** The pieces themselves; again when their scanned model comes in. They hang on the vessel, so they tilt with it. */
   fill(b) {
-    const whole = b.whole = this.desc.verb === 'sear' && ITEMS[b.id]?.[1] === 'slab', egg = b.id === 'egg', [geo, m, n0, s, lie = LIE(b.id)] = whole ? [meatGeo(cutOf(b.id)), meatSkin(b.id, { brown: 0, marks: 0 }), 1, 1.08, LIE(b.id)] : egg ? flakes() : bitsOf(b.id), cs = this.desc.cutScales?.[b.id] ?? 1, n = whole ? 1 : n0 < 60 ? Math.round(n0 * manyOf(cs)) : n0, im = new THREE.InstancedMesh(geo, whole ? m : living(m, b.id, this.desc.vessel === 'pot', this.soy), n); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; this.vessel.group.add(im);
+    const whole = b.whole = this.desc.verb === 'sear' && ITEMS[b.id]?.[1] === 'slab', egg = b.id === 'egg', [geo, m, n0, s, lie = LIE(b.id)] = whole ? ((w) => [w[0], w[1], 1, w[2], LIE(b.id)])(wholeCut(b.id)) : egg ? flakes() : bitsOf(b.id), cs = this.desc.cutScales?.[b.id] ?? 1, n = whole ? 1 : n0 < 60 ? Math.round(n0 * manyOf(cs)) : n0, im = new THREE.InstancedMesh(geo, whole ? m : living(m, b.id, this.desc.vessel === 'pot', this.soy), n); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; this.vessel.group.add(im);
     const rice = ITEMS[b.id]?.[1] === 'rice'; if (b.im) { b.im.removeFromParent(); b.im.material.dispose(); b.im.dispose(); }
     Object.assign(b, { im, lie, S: Array.isArray(s) ? s : [s, s, s], rad: rice ? 0.024 : girth(geo, s) * (ITEMS[b.id]?.[1] === 'noodle' && b.id !== 'sprout' ? 0.5 : 1), reach: egg ? 0 : reachOf(geo, Array.isArray(s) ? s : [s, s, s]), soak: soak(b.id) });
     if (cs !== 1 && !b.pool && !egg && !rice && !strands(b)) { b.S = b.S.map((x) => x * cs); b.rad *= cs; b.reach *= cs; }
@@ -712,9 +712,10 @@ export class Kitchen {
       if (b.t < 1 && !b.pool) { const u = ease(clamp((b.t - p.wait) / 0.62)); x = b.from.x + (p.tx - b.from.x) * u + (1 - u) * Math.sin(p.ph) * 0.5; z = b.from.z + (p.tz - b.from.z) * u + (1 - u) * Math.cos(p.ph) * 0.5; const y1 = 0.3 - this.vessel.top; y = y1 + (p.ty - y1) * u + 4 * u * (1 - u) * 1.9; spin = u * 5; }
       else if (b.going && b.going === this.flowing) { x = p.x; y = p.y; z = p.z; }
       else if (p.blend < 1) { const u = fall(p.blend); x = p.sx + (x - p.sx) * u; y = p.sy + (y - p.sy) * u; z = p.sz + (z - p.sz) * u; tq4.slerpQuaternions(p.sq, p.q, u); turned = tq4; p.x = x; p.y = y; p.z = z; }
-      else if (b.hop < 1) { const u = clamp((b.hop - p.wait) / 0.75); x = p.x0 + (p.tx - p.x0) * u; z = p.z0 + (p.tz - p.z0) * u; y = p.y0 + (p.ty - p.y0) * u + 4 * u * (1 - u) * p.h; spin = u * TAU; }
+      else if (b.hop < 1) { const u = clamp((b.hop - p.wait) / 0.75); x = p.x0 + (p.tx - p.x0) * u; z = p.z0 + (p.tz - p.z0) * u; y = p.y0 + (p.ty - p.y0) * u + 4 * u * (1 - u) * p.h; spin = u * TAU; if (b.whole) { p.over = ease(u); spin = 0; } }
       else if (boil) { if (this.vessel.float) y += Math.sin(this.time * 6 + p.ph) * 0.03; else y += Math.max(0, Math.sin(this.time * 11 + p.ph)) * 0.012; } // bobbing in water, only trembling on metal
-      tmp.position.set(x, y - (1 - melt) * 0.09, z); if (spin) tmp.quaternion.setFromEuler(new THREE.Euler(spin, 0, 0)).multiply(p.q); else tmp.quaternion.copy(turned); tmp.scale.set(b.S[0] * (p.long ?? 1) * grow * (b.dry ?? 1), b.S[1], b.S[2] * grow * (b.dry ?? 1)).multiplyScalar(p.big * melt); if (b.reach && !spin && b.t >= 1 && !this.vessel.rim[2]) keepIn(tmp, b.im.geometry, this.ground().G, this.vessel.rim[0] - 0.06, this.vessel.z ?? 0); tmp.updateMatrix(); b.im.setMatrixAt(i, tmp.matrix);
+      tmp.position.set(x, y - (1 - melt) * 0.09, z); if (spin) tmp.quaternion.setFromEuler(new THREE.Euler(spin, 0, 0)).multiply(p.q); else tmp.quaternion.copy(turned); if (b.whole && p.over) { const h = b.im.userData.thick ??= new THREE.Box3().setFromBufferAttribute(b.im.geometry.attributes.position).max.y * b.S[1], o = p.over * Math.PI; tmp.quaternion.multiply(tq4.setFromAxisAngle(ALONG, -o)); tmp.position.y += h / 2; tmp.position.sub(at3.set(0, h / 2, 0).applyQuaternion(tmp.quaternion)); } // half a turn about its own middle
+      tmp.scale.set(b.S[0] * (p.long ?? 1) * grow * (b.dry ?? 1), b.S[1], b.S[2] * grow * (b.dry ?? 1)).multiplyScalar(p.big * melt); if (b.reach && !spin && !b.whole && b.t >= 1 && !this.vessel.rim[2]) keepIn(tmp, b.im.geometry, this.ground().G, this.vessel.rim[0] - 0.06, this.vessel.z ?? 0); tmp.updateMatrix(); b.im.setMatrixAt(i, tmp.matrix);
     });
     b.im.instanceMatrix.needsUpdate = true;
   }
@@ -820,7 +821,7 @@ export class Kitchen {
     const t = this.running ? this.searT : d.count || 0, side = this.running ? clamp((this.searT - 1.25) / 0.1) : t ? 1 : 0;
     for (const b of this.bits) if (b.whole) {
       if (this.running && !this.flipped && this.searT > 0.9) { this.flipped = true; b.hop = 0; const p = b.list[0]; Object.assign(p, { x0: p.tx, y0: p.ty, z0: p.tz, h: 0.55, wait: 0 }); b.dirty = true; }
-      const h = b.im.material.userData.heat; h.uBrown.value = side ? 0.5 + 0.5 * clamp((t - 1) / 8) : 0.1 * clamp(t); // a flat pan leaves a crust, no bars
+      const h = b.im.material.userData.heat; h.uUnder.value = side ? 0.5 + 0.5 * clamp((t - 1) / 8) : 0.55 * clamp(t); h.uBrown.value = side ? 0.12 + 0.88 * clamp((t - 1) / 8) : 0.06 * clamp(t); if (side && b.list[0] && b.hop >= 1 && !b.list[0].over) { b.list[0].over = 1; b.dirty = true; }
     }
   }
 
@@ -843,6 +844,7 @@ export class Kitchen {
     for (const k of [...this.thumbs.keys()]) if (k[0] === 'd' || (k[0] === 'i' && ids.includes(k.slice(1))) || (k[0] === 's' && ids[0]?.startsWith('b_'))) this.thumbs.delete(k);
     if (ids[0] === 'b_prawn' && this.desc?.kind === 'chop' && this.desc.item === 'shrimp') { this.refill(); this.setCuts('shrimp', this.desc.cuts, null, this.desc.prep); }
     if (this.desc?.kind === 'chop' && ['garlic', 'onion'].includes(this.desc.item) && ids.includes(this.desc.item)) { this.refill(); this.setCuts(this.desc.item, this.desc.cuts, null, this.desc.prep); }
+    if (ids[0] === 'b_ribeye') { const old = this.vessel ? this.bits.filter((b) => b.whole) : []; for (const b of old) this.fill(b); if (old.length) { this.layAll(); for (const b of this.bits) this.drawBits(b); } } // the scanned steak came after it was in the pan
     if (ids[0]?.startsWith('b_')) { for (const s of this.spots) if (s.sauce && s.el.classList.contains('tray')) s.el.firstChild.removeAttribute('src'); return; }
     for (const s of this.spots) if (ids.includes(s.item)) {
       const old = s.body.userData.item;
