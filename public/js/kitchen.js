@@ -19,7 +19,8 @@ import { Oil } from './oil.js';
 import { tipOut, sprinkle as dropOn } from './serve.js';
 import { marketTexture, coverFit, lampRoom, bladeRoom } from './backdrop.js';
 import { ITEMS, SAUCES } from './dishes.js';
-import { wholeCut } from './steak.js';
+import { wholeCut, clove, cloveMat } from './steak.js';
+import { makeTongs } from './tongs.js';
 
 import { PLATE_R } from './china.js';
 
@@ -37,7 +38,7 @@ const PITCH = { chop: 0.8, egg: 0.72, season: 0.7, plate: 0.66, dish: 0.56, pick
 // What has to be on screen while cooking: half width, bottom, top and half depth of each vessel.
 const FRAME = { wok: [1.93, 0.5, 1.34, 1.93], pan: [1.75, 0.6, 1.2, 1.75], pot: [1.85, 0.5, 2.1, 1.6], fryer: [1.85, 0.5, 2.1, 1.6], grill: [1.7, 0, 0.8, 1.2], mortar: [1.5, 0, 2.7, 1.4], bowl: [1.8, 0, 1.6, 1.8], mat: [1.6, 0, 0.4, 1.5], tray: [1.85, 0, 0.9, 1.5], oven: [2.1, 0, 2.1, 1.5] };
 const DEEP = new THREE.Color();
-const COLD = ['mortar', 'bowl', 'mat', 'tray'], SLAB = ['sear', 'baste', 'rest'], BROWN = (s) => 1 - Math.exp(-s / 4.5), WARM = new THREE.Color('#ff9a50'), WHITE = new THREE.Color('#ffffff'), SMOKE = new THREE.Color('#37322f'), DAMP = new THREE.Color('#e3b9ae'), SOOT = new THREE.Color(), AMBER = new THREE.Color('#b5672a');
+const COLD = ['mortar', 'bowl', 'mat', 'tray'], SLAB = ['sear', 'baste', 'rest'], BROWN = (s) => 1 - Math.exp(-s / 3), WARM = new THREE.Color('#ff9a50'), WHITE = new THREE.Color('#ffffff'), SMOKE = new THREE.Color('#37322f'), DAMP = new THREE.Color('#e3b9ae'), SOOT = new THREE.Color(), AMBER = new THREE.Color('#b5672a');
 /** A flat puddle with an uneven edge, the way oil lies in a hot wok. */
 const raggedDisc = (R, n = 96) => { const g = new THREE.CircleGeometry(R, n), p = g.attributes.position; for (let i = 1; i < p.count; i++) { const a = ((i - 1) / n) * Math.PI * 2, k = 1 + 0.07 * Math.sin(a * 3 + 1) + 0.05 * Math.sin(a * 7 + 2.4) + 0.025 * Math.sin(a * 17); p.setXY(i, Math.cos(a) * R * k, Math.sin(a) * R * k); } return g; };
 /** Hot oil: clear and golden, thin at its edge, with the light caught along the rim and in ripples. */
@@ -168,7 +169,7 @@ export class Kitchen {
     }
     if (k === 'cook') {
       const v = this.vessel = makeVessel(desc.vessel); this.hero.add(v.group);
-      if (desc.verb === 'sear' && !(desc.sides > 0)) this.faces = [0, 0]; else if (SLAB.includes(desc.verb) && !this.faces?.some((x) => x > 0)) this.faces = [(desc.sear ?? 8) / 2, (desc.sear ?? 8) / 2]; if (desc.verb === 'sear') this.turned = (desc.sides ?? 0) % 2;
+      if (desc.verb === 'sear' && !(desc.sides > 0)) this.faces = [0, 0]; else if (SLAB.includes(desc.verb) && !this.faces?.some((x) => x > 0)) this.faces = [(desc.sear ?? 4) * 2.2, (desc.sear ?? 4) * 2.2]; if (desc.verb === 'sear') this.turned = (desc.sides ?? 0) % 2;
       if (SLAB.includes(desc.verb)) v.tool = void v.tool?.removeFromParent(); // tongs turn a steak, not a spatula
       if (v.fire) { this.stove = makeStove(); this.hero.add(this.stove); v.group.position.y = 0.72; }
       this.contact(this.stove ?? (v.body ?? v.group));
@@ -579,7 +580,7 @@ export class Kitchen {
   }
   /** The pieces themselves; again when their scanned model comes in. They hang on the vessel, so they tilt with it. */
   fill(b) {
-    const whole = b.whole = SLAB.includes(this.desc.verb) && ITEMS[b.id]?.[1] === 'slab', egg = b.id === 'egg', [geo, m, n0, s, lie = LIE(b.id)] = whole ? ((w) => [w[0], w[1], 1, w[2], LIE(b.id)])(wholeCut(b.id)) : egg ? flakes() : bitsOf(b.id), cs = this.desc.cutScales?.[b.id] ?? 1, n = whole ? 1 : n0 < 60 ? Math.round(n0 * manyOf(cs)) : n0, im = new THREE.InstancedMesh(geo, whole ? m : living(m, b.id, this.desc.vessel === 'pot', this.soy), n); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; this.vessel.group.add(im);
+    const whole = b.whole = SLAB.includes(this.desc.verb) && ITEMS[b.id]?.[1] === 'slab', egg = b.id === 'egg', [geo, m, n0, s, lie = LIE(b.id)] = whole ? ((w) => [w[0], w[1], 1, w[2], LIE(b.id)])(wholeCut(b.id)) : egg ? flakes() : SLAB.includes(this.desc.verb) && b.id === 'garlic' ? [clove(), cloveMat().clone(), 6, [0.17, 0.12, 0.17]] : bitsOf(b.id), cs = this.desc.cutScales?.[b.id] ?? 1, n = whole ? 1 : n0 < 60 ? Math.round(n0 * manyOf(cs)) : n0, im = new THREE.InstancedMesh(geo, whole ? m : living(m, b.id, this.desc.vessel === 'pot', this.soy), n); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; this.vessel.group.add(im);
     const rice = ITEMS[b.id]?.[1] === 'rice'; if (b.im) { b.im.removeFromParent(); b.im.material.dispose(); b.im.dispose(); }
     Object.assign(b, { im, lie, S: Array.isArray(s) ? s : [s, s, s], rad: rice ? 0.024 : girth(geo, s) * (ITEMS[b.id]?.[1] === 'noodle' && b.id !== 'sprout' ? 0.5 : 1), reach: egg ? 0 : reachOf(geo, Array.isArray(s) ? s : [s, s, s]), soak: soak(b.id) });
     if (cs !== 1 && !b.pool && !egg && !rice && !strands(b)) { b.S = b.S.map((x) => x * cs); b.rad *= cs; b.reach *= cs; }
@@ -840,10 +841,15 @@ export class Kitchen {
   /** Over on its other side, once for every press. */
   turnMeat() {
     this.turned = this.turned ? 0 : 1;
-    for (const b of this.bits) if (b.whole && b.list[0]) { const p = b.list[0]; b.hop = 0; Object.assign(p, { x0: p.tx, y0: p.ty, z0: p.tz, h: 0.55, wait: 0, o0: p.over ?? 0, o1: this.turned }); b.dirty = true; }
+    for (const b of this.bits) if (b.whole && b.list[0]) { const p = b.list[0]; b.hop = this.tongs?.visible ? Math.min(0, b.hop) : -0.5; Object.assign(p, { x0: p.tx, y0: p.ty, z0: p.tz, h: 0.55, wait: 0, o0: p.over ?? 0, o1: this.turned }); b.dirty = true; }
   }
   /** Each face browns for as long as it lies on the metal: [the face it came in on, the other]. */
   searing(dt) {
+    const held = this.bits.find((b) => b.whole && b.list[0]?.o1 !== undefined);
+    if (held && held.t >= 1 && (held.hop < 1.5 || this.tongs?.visible)) {
+      if (!this.tongs || this.tongs.parent !== held.im.parent) held.im.parent.add(this.tongs = makeTongs());
+      held.im.getMatrixAt(0, tmp.matrix); held.im.geometry.boundingBox ?? held.im.geometry.computeBoundingBox(); this.tongs.follow(held.hop, tmp.matrix, held.im.geometry.boundingBox, held.list[0].over ?? 0); if (held.hop >= 1) held.hop += dt / 0.7;
+    }
     const on = this.bits.some((b) => b.whole && b.t >= 1 && b.hop >= 1), f = this.faces; if (on && !this.paused && this.stove && this.heat !== null) f[this.turned ? 1 : 0] += dt * [0.6, 1, 1.5][this.heat];
     for (const b of this.bits) if (b.whole) { const h = b.im.material.userData.heat; h.uUnder.value = Math.max(BROWN(f[0]), 0.07 * clamp(f[1])); h.uBrown.value = Math.max(BROWN(f[1]), 0.07 * clamp(f[0])); }
   }

@@ -1,7 +1,6 @@
 // A whole steak and what a knife makes of it. One shape per meat, cut anywhere along its length; what a cut shows
 // (seared edge, grey band, pink middle) is worked out from how deep each point lies and how long the meat was seared.
 import * as THREE from 'three';
-import { plateAt } from './china.js';
 import { loadShapes, partsOf } from './assets.js';
 
 const TAU = Math.PI * 2, C = (h) => new THREE.Color(h), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, soft = (t) => t * t * (3 - 2 * t);
@@ -103,13 +102,13 @@ float mH, mGloss;
 
 // Beef is a real rib steak, scanned: raw, its colour is the scan's and nothing else. Heat only darkens it, and keeps every fibre and fat seam.
 const scan = (file, srgb) => { if (!pics.has(file)) pics.set(file, new THREE.TextureLoader().load(`./models/${file}.webp`, (t) => { t.needsUpdate = true; })); const t = pics.get(file); t.flipY = false; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
-export const loadBeef = () => { scan('s_ribeye', true); scan('s_ribeye_n'); scan('s_tray', true); scan('s_tray_n'); return loadShapes(['ribeye', 'tray']); };
+export const loadBeef = () => { scan('s_ribeye', true); scan('s_ribeye_n'); scan('s_tray', true); scan('s_tray_n'); scan('s_slices', true); return loadShapes(['ribeye', 'tray', 'tongs']); };
 /** The wooden board a steak is seasoned, rested and served on: "Cutting Board Asset (ver.2)" by Kless (see credits.js). Its top lies at TRAY. */
 export const TRAY = 0.2;
 export function makeTray() {
   const g = new THREE.Group(), fill = () => {
     const o = partsOf('tray')?.tray; if (!o) return false; for (const c of [...g.children]) { c.geometry.dispose(); c.removeFromParent(); }
-    const m = new THREE.Mesh(o, kept('trayskin', () => new THREE.MeshStandardMaterial({ map: scan('s_tray', true), normalMap: scan('s_tray_n'), color: '#c07a58', roughness: 0.58 }))); m.scale.setScalar(0.88); m.castShadow = m.receiveShadow = true; g.add(m); return true;
+    const m = new THREE.Mesh(o, kept('trayskin', () => new THREE.MeshStandardMaterial({ map: scan('s_tray', true), normalMap: scan('s_tray_n'), color: '#96604a', roughness: 0.58 }))); m.scale.setScalar(0.88); m.castShadow = m.receiveShadow = true; g.add(m); return true;
   };
   if (!fill()) { const m = new THREE.Mesh(new THREE.BoxGeometry(3.5, TRAY, 2.3).translate(0, TRAY / 2, 0), new THREE.MeshStandardMaterial({ color: '#7a4327', roughness: 0.6 })); m.castShadow = m.receiveShadow = true; g.add(m); loadShapes(['tray']).then(fill); }
   return g;
@@ -134,9 +133,9 @@ float sh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float sn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(sh(i), sh(i + vec2(1, 0)), f.x), mix(sh(i + vec2(0, 1)), sh(i + vec2(1, 1)), f.x), f.y); }
 ` + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
 { vec3 raw = diffuseColor.rgb; float l = dot(raw, vec3(0.3, 0.59, 0.11)), fat = smoothstep(0.32, 0.62, raw.g / max(raw.r, 0.02)) * smoothstep(0.08, 0.28, l), big = sn(vOn.xz * 3.2 + vOn.y * 4.0), mid = sn(vOn.xz * 9.0 + vOn.y * 11.0);
-  float g = texture2D(uGrain, vOn.xz * 0.62 + vOn.y * 0.3).r, brown = mix(uUnder, uBrown, smoothstep(0.12, 0.44, vOn.y)), got = clamp(brown * 1.75 - (1.0 - big * 0.5 - mid * 0.25 - g * 0.3) * 0.75, 0.0, 1.0), pale = clamp(brown * 6.0, 0.0, 1.0);
+  float g = texture2D(uGrain, vOn.xz * 0.62 + vOn.y * 0.3).r, brown = mix(uUnder, uBrown, smoothstep(0.12, 0.44, vOn.y)), got = clamp(brown * 2.2 - (1.0 - big * 0.5 - mid * 0.25 - g * 0.3) * 0.75, 0.0, 1.0), pale = clamp(brown * 6.0, 0.0, 1.0);
   float d = clamp(l / mix(0.13, 0.42, fat), 0.35, 1.9);
-  vec3 grey = mix(vec3(0.27, 0.15, 0.1), vec3(0.5, 0.37, 0.25), fat) * mix(1.0, d, 0.7), crust = mix(vec3(0.105, 0.043, 0.018), vec3(0.235, 0.112, 0.045), fat * 0.85) * mix(1.0, d, 0.55) * (0.35 + 1.0 * g) * mix(0.55, 1.4, big * 0.5 + mid * 0.5);
+  vec3 grey = mix(vec3(0.27, 0.15, 0.1), vec3(0.5, 0.37, 0.25), fat) * mix(1.0, d, 0.7), crust = mix(vec3(0.125, 0.048, 0.019), vec3(0.3, 0.135, 0.048), fat * 0.85) * mix(1.0, d, 0.55) * (0.35 + 1.0 * g) * mix(0.55, 1.4, big * 0.5 + mid * 0.5);
   vec3 c = mix(mix(raw, grey, pale * 0.85), crust, got); diffuseColor.rgb = mix(c, vec3(0.012, 0.01, 0.009) * (0.5 + g), uBurn * smoothstep(0.1, 0.6, uBurn + big * 0.5)); mGloss = mix(0.46, 0.28 + 0.3 * (1.0 - g), got); }`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mGloss;');
   };
   m.customProgramCacheKey = () => 'rib'; return m;
@@ -149,16 +148,45 @@ const part = (kind, a, b, m) => { const o = new THREE.Mesh(kept(`${kind}${a}:${b
 /** The whole piece, lying flat round its own middle. */
 export const wholeSteak = (id, o) => part(cutOf(id), -1, 1, meatSkin(id, o));
 
-/** On the plate: the back is left whole, the rest is cut thick and falls towards whoever looks, showing the middle. */
-export function carved(id, sec) {
-  const kind = cutOf(id), S = SHAPE[kind], m = meatSkin(id, { sec }), g = new THREE.Group(), from = -0.28, n = 6, w = (1 - from) / n, lean = 0.8;
-  g.position.set(-0.3, 0, -0.1); g.rotation.y = -1.12; g.scale.setScalar(1.16); g.updateMatrix();
-  const v = new THREE.Vector3(), rest = (o) => { o.updateMatrix(); const p = o.geometry.attributes.position; let up = -9; for (let i = 0; i < p.count; i += 2) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrix); const y = v.y; v.applyMatrix4(g.matrix); up = Math.max(up, plateAt(Math.hypot(v.x, v.z)) / g.scale.y - y); } o.position.y += up + 0.002; g.add(o); };
-  const back = part(kind, -1, from, m); back.position.x = -0.42; rest(back);
-  for (let i = 0; i < n; i++) {
-    const a = from + i * w, o = part(kind, a, i === n - 1 ? 1 : a + w, m), l = lean + (i === 0 ? -0.14 : 0) + 0.05 * Math.sin(i * 2.3), hold = new THREE.Vector3(a * S.long, 0, 0).applyAxisAngle(new THREE.Vector3(0, 0, 1), l);
-    o.rotation.set(0, 0.05 * Math.sin(i * 1.7 + 1), l, 'YZX'); o.position.set(from * S.long - 0.42 + 0.2 + i * (w * S.long / Math.cos(lean)) * 0.94 - hold.x, 0, 0.03 * Math.sin(i * 2.1)); rest(o);
-  }
+// Slices of a real grilled steak, cut out of the scan "Florence Steak" by Alejandro Soriano (see credits.js): the cut face is its picture as it is, 1024 wide here; the sides are crust.
+const CUTS = [
+  [[480, 85], [530, 38], [575, 60], [640, 130], [715, 205], [780, 330], [778, 400], [750, 470], [700, 522], [650, 515], [600, 400], [540, 300], [490, 215], [465, 160]],
+  [[790, 30], [815, 10], [888, 28], [905, 110], [900, 320], [920, 390], [890, 440], [830, 495], [785, 505], [772, 470], [785, 380], [760, 280], [735, 190], [750, 100]],
+  [[62, 418], [180, 437], [370, 462], [460, 520], [493, 590], [500, 660], [545, 750], [470, 722], [330, 685], [200, 655], [110, 625], [50, 545]],
+  [[278, 200], [335, 163], [400, 185], [465, 205], [510, 270], [560, 360], [600, 440], [625, 510], [560, 530], [495, 562], [430, 500], [375, 430], [350, 380], [285, 320]],
+];
+const slab = (i) => kept('slab' + i, () => {
+  const N = 72, U = 0.00235, H = 0.27, line = new THREE.CatmullRomCurve3(CUTS[i].map(([x, y]) => new THREE.Vector3(x, 0, y)), true, 'centripetal').getSpacedPoints(N).slice(0, N), mid = line.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(N);
+  let xx = 0, zz = 0, xz = 0; for (const p of line) { const x = p.x - mid.x, z = p.z - mid.z; xx += x * x; zz += z * z; xz += x * z; } const t = 0.5 * Math.atan2(2 * xz, xx - zz), co = Math.cos(t), si = Math.sin(t);
+  const pos = [], uv = [], side = [], deep = [], idx = [], ring = (k, y, s) => { for (const p of line) { const x = p.x - mid.x, z = p.z - mid.z, n = (noise(p.x * 0.03, y * 9, p.z * 0.03) - 0.5) * 0.05; pos.push((x * co + z * si) * U * (k + (s ? n : 0)), y + (s || k > 0.97 ? 0 : (noise(p.x * k * 0.02 + 3, i, p.z * k * 0.02) - 0.5) * 0.03), (z * co - x * si) * U * (k + (s ? n : 0))); uv.push((mid.x + x * Math.min(k, 0.985)) / 1024, (mid.z + z * Math.min(k, 0.985)) / 1024); side.push(s); deep.push(1 - Math.min(1, k)); } };
+  for (const k of [0.02, 0.35, 0.6, 0.78, 0.9, 0.96]) ring(k, H, 0); ring(0.99, H - 0.012, 0); ring(1.012, H - 0.04, 0.6); ring(1.03, H * 0.62, 1); ring(1.02, H * 0.3, 1); ring(0.98, 0.02, 1); ring(0.93, 0, 1);
+  for (let r = 0; r < pos.length / 3 / N - 1; r++) for (let j = 0; j < N; j++) { const a = r * N + j, b = r * N + (j + 1) % N; idx.push(a, b, a + N, b, b + N, a + N); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aSide', new THREE.Float32BufferAttribute(side, 1)); g.setAttribute('aDeep', new THREE.Float32BufferAttribute(deep, 1)); g.setIndex(idx); g.computeVertexNormals();
+  if (g.attributes.normal.getY(0) < 0) { for (let k = 0; k < idx.length; k += 3) [idx[k], idx[k + 1]] = [idx[k + 1], idx[k]]; g.setIndex(idx); g.computeVertexNormals(); } return g;
+});
+/** The cut faces: the picture's own colours are medium rare; longer in the pan the pink closes in from the edge, then goes. */
+export function sliceSkin(sec) {
+  const m = new THREE.MeshPhysicalMaterial({ map: scan('s_slices', true), bumpMap: scan('s_slices', true), bumpScale: 1.6, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.35 }), u = { uSec: { value: clamp((sec - 4) / 6, 0, 1) }, uRare: { value: clamp((4 - sec) / 2, 0, 1) }, uBurn: { value: 0 } }; m.userData = { heat: u, whole: true };
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, u, { uGrain: { value: pic('s_crust', false, '#767676') } });
+    s.vertexShader = 'attribute float aSide, aDeep; varying float vSide, vDeep; varying vec3 vOn;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvOn = position; vSide = aSide; vDeep = aDeep;');
+    s.fragmentShader = `uniform float uSec, uRare, uBurn; uniform sampler2D uGrain; varying float vSide, vDeep; varying vec3 vOn;
+` + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+{ vec3 c = diffuseColor.rgb * 0.8; float l = dot(c, vec3(0.3, 0.59, 0.11)), pink = smoothstep(0.42, 0.66, (c.r - c.g) / max(c.r, 0.02)) * smoothstep(0.03, 0.09, c.r);
+  float g = texture2D(uGrain, vec2(vOn.x + vOn.z, vOn.y * 1.6) * 0.8).r, g2 = texture2D(uGrain, vec2(vOn.z - vOn.x, vOn.y) * 1.9).r;
+  float done = clamp(uSec * 2.6 - vDeep * 1.7 * (1.0 - smoothstep(0.4, 1.0, uSec)), 0.0, 1.0); vec3 cooked = mix(vec3(0.36, 0.215, 0.15), vec3(0.25, 0.165, 0.115), uSec) * clamp(l / 0.13, 0.4, 1.7);
+  c = mix(c, mix(mix(c, cooked, 0.35 * smoothstep(0.0, 0.3, uSec)), cooked, done), pink); c = mix(c, c * vec3(1.05, 0.72, 0.72), pink * uRare);
+  vec3 crust = mix(vec3(0.05, 0.02, 0.009), vec3(0.24, 0.105, 0.04), smoothstep(0.25, 0.75, g * 0.6 + g2 * 0.4)); c = mix(c, crust, smoothstep(0.15, 0.75, vSide + (g2 - 0.5) * 0.5));
+  diffuseColor.rgb = mix(c, vec3(0.012, 0.01, 0.009) * (0.5 + g), uBurn * mix(0.35, 1.0, vSide)); }`);
+  };
+  m.customProgramCacheKey = () => 'slice'; return m;
+}
+/** Served as in the photos: one piece whole at the back of the board, thick slices side by side in front of it. */
+export function served(id, sec, burn = 0) {
+  const g = new THREE.Group(), [geo, skin, k] = wholeCut(id), h = skin.userData.heat, m = sliceSkin(sec), put = (o, x, z, a) => { o.position.set(x, TRAY, z); o.rotation.y = a; o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+  h.uBrown.value = h.uUnder.value = 1; h.uBurn.value = m.userData.heat.uBurn.value = burn; if (h.uSec) h.uSec.value = 1;
+  put(new THREE.Mesh(geo, skin), -0.12, -0.42, 0.06).scale.setScalar(k * 0.94);
+  [[0, -1.02, 0.52, 1.42], [1, -0.5, 0.57, 1.5], [3, 0.06, 0.54, 1.62], [2, 0.6, 0.5, 1.72]].forEach(([i, x, z, a]) => put(new THREE.Mesh(slab(i), m), x, z, a).scale.setScalar(0.9));
   return g;
 }
 
