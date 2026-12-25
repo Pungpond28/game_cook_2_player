@@ -814,7 +814,7 @@ export class Kitchen {
     }
     if (this.vessel?.tool && this.loose) { this.holdTool(dt);
     } else if (this.vessel?.tool) { const k = this.swing < 1 ? Math.sin(this.swing * TAU) : 0, t = this.vessel.tool; t.rotation.y = this.turn * 0.25 % 0.5 + k * 0.5; t.position.x = -Math.abs(k) * 0.35; t.position.y = d.verb === 'toss' && this.swing < 1 ? 0.5 * Math.sin(this.swing * Math.PI) : 0; }
-    const bare = this.spots.find((s) => s.el.classList.contains('tray') && !s.el.firstChild.getAttribute('src')); if (bare) bare.el.firstChild.src = bare.sauce ? this.saucePic(bare.sauce) : this.itemPic(bare.item); // one a frame, before the scene is drawn
+    const trays = this.spots.filter((s) => s.el.classList.contains('tray')), bare = trays.find((s) => !s.el.firstChild.getAttribute('src')) ?? trays.find((s) => 'stale' in s.el.firstChild.dataset); if (bare) delete bare.el.firstChild.dataset.stale, bare.el.firstChild.src = bare.sauce ? this.saucePic(bare.sauce) : this.itemPic(bare.item); // one a frame, before the scene is drawn
     if (d?.kind === 'cook') for (const p of [...this.pourers]) this.carry(p, dt);
     if (this.pool) { const f = this.flowing; if (this.saucy) this.pool.group.visible = !this.bits.some((b) => b.id === 'stock' && b.t > 0.9); /* under the sauce, not pushed up through it */ this.pool.tick(dt, f?.push ?? null, this.heat === null ? 0 : [0.4, 1, 1.5][this.heat ?? 1]); if (this.pool.soaked) for (const b of this.bits) if (fine(b)) { const u = b.im.material.userData.oil; if (u) u.value = this.pool.soaked; } }
     if (this.stain > 0) { this.stain -= dt; if (!this.flowing) { for (const b of this.bits) if (!b.pool) for (const p of b.list) if (p.soak > p.sauce) p.sauce = Math.min(p.soak, p.sauce + dt * 0.7); else if (p.soak < p.sauce) p.sauce = Math.max(p.soak, p.sauce - dt * 0.7); this.shade(true); } }
@@ -880,11 +880,11 @@ export class Kitchen {
     if (ids[0] === 'b_ribeye' && this.desc?.kind === 'chop' && this.desc.cooked) this.setCuts(this.desc.item, this.desc.cuts, null, this.desc.prep);
     if (ids[0] === 'b_ribeye' && this.meat && this.desc?.kind === 'season') { const [geo, m] = wholeCut(this.desc.on); this.meat.geometry = geo; this.meat.material = m; this.wet(); }
     if (ids[0] === 'b_ribeye') { const old = this.vessel ? this.bits.filter((b) => b.whole) : []; for (const b of old) this.fill(b); if (old.length) { this.layAll(); for (const b of this.bits) this.drawBits(b); } } // the scanned steak came after it was in the pan
-    if (ids[0]?.startsWith('b_')) { for (const s of this.spots) if (s.sauce && s.el.classList.contains('tray')) s.el.firstChild.removeAttribute('src'); if (this.plate && this.desc) { clearTimeout(this.replate); this.replate = setTimeout(() => { if (this.serving) this.replateLater = true; else this.replated(); }, 80); } this.onModels?.(); return; }
+    if (ids[0]?.startsWith('b_')) { for (const s of this.spots) if (s.sauce && s.el.classList.contains('tray')) s.el.firstChild.dataset.stale = ''; if (this.plate && this.desc) { clearTimeout(this.replate); this.replate = setTimeout(() => { if (this.serving) this.replateLater = true; else this.replated(); }, 80); } this.onModels?.(); return; }
     for (const s of this.spots) if (ids.includes(s.item)) {
       const old = s.body.userData.item;
       if (old) { const it = makeItem(s.item); it.position.copy(old.position); it.scale.copy(old.scale); it.visible = old.visible; s.body.add(it); old.removeFromParent(); s.body.userData.item = it; }
-      if (s.el.classList.contains('tray')) s.el.firstChild.removeAttribute('src');
+      if (s.el.classList.contains('tray')) s.el.firstChild.dataset.stale = '';
     }
     if (this.vessel) { const old = this.bits.filter((b) => !b.pool && ids.includes(b.id)); for (const b of old) this.fill(b); if (old.length) { this.layAll(); for (const b of this.bits) this.drawBits(b); } }
     if (this.desc?.kind === 'chop') { // the board or the food's surface came after the station was built

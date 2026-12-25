@@ -427,3 +427,6 @@ dialog{width:calc(100% - 24px)}
 #menu-skip p{margin:12px 2px 8px;font-weight:600}#skips{display:flex;flex-wrap:wrap;gap:8px}#skips .btn{flex:1 1 40%;min-height:44px}
 #menu>.btn{margin-top:14px;width:100%}
 @media (orientation:landscape) and (max-height:480px){#menu{max-width:640px}#menu .opt{min-height:46px;padding:4px 2px}#menu-room{display:grid;grid-template-columns:1fr 1fr;column-gap:20px}#menu-skip{grid-column:1/3}}
+
+/* a small picture that is still being made shows nothing, not an empty frame */
+img:not([src]){visibility:hidden}
