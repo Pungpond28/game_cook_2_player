@@ -29,7 +29,7 @@ vColor = vec3(1.0);
 float lum = dot(diffuseColor.rgb, vec3(0.35, 0.45, 0.2)), hueK = (fract(vLive.x * 57.0) - 0.5) * 0.12;
 vec3 rawC = mix(diffuseColor.rgb, vec3(lum), uGrey) * uRaw, doneC = mix(diffuseColor.rgb * uDone, uTone * (0.5 + 1.5 * lum), uMeat);
 if (uKind > 1.5) { float red = step(0.58, fract(vLive.x * 91.7)); vec3 crumb = mix(vec3(0.93, 0.72, 0.36), vec3(0.62, 0.05, 0.02), red); rawC = crumb * (0.55 + 1.1 * lum); doneC = rawC * vec3(0.92, 0.72, 0.5); } // garlic and chilli, crumb by crumb
-else if (uKind > 0.5) doneC = mix(vec3(0.86, 0.17, 0.03), vec3(0.98, 0.62, 0.42), smoothstep(0.2, 0.66, lum)) * (0.7 + 0.6 * lum); // a prawn turns orange in bands over white
+else if (uKind > 0.5) doneC = diffuseColor.rgb; // its picture is that of a cooked prawn, orange in bands over white
 vec3 now = mix(rawC, doneC, vLive.y); float l2 = dot(now, vec3(0.35, 0.45, 0.2));
 now = mix(now, uSauce * (0.3 + 1.5 * l2), vLive.z); now *= mix(vec3(1.0), vec3(1.03, 0.93, 0.7), uOil * (1.0 - vLive.z * 0.7));
 diffuseColor.rgb = now * vLive.x * vec3(1.0 + hueK, 1.0, 1.0 - hueK);
