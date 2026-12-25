@@ -137,7 +137,7 @@ function friedEgg(g) {
 const lying = (rx = 0, j = 0.7) => ({ rx, j });
 // [geometry, material, how many, size, how it lies]
 // Small things keep their own scan in the pan: how many, how long, how they lie.
-const WHOLE = { shrimp: [8, 0.58, 0.5], dried_shrimp: [16, 0.26, 1.6], peanut: [16, 0.26, 1.6], blueberry: [12, 0.22, 1.6], strawberry: [6, 0.42, 1.6], mushroom: [8, 0.42, 1.8], shiitake: [7, 0.5, 0.9], kaffir: [9, 0.5, 0.9], bacon: [7, 0.8, 0.5],
+const WHOLE = { shrimp: [8, 0.58, 0.5], tomato: [10, 0.54, 0.6], dried_shrimp: [16, 0.26, 1.6], peanut: [16, 0.26, 1.6], blueberry: [12, 0.22, 1.6], strawberry: [6, 0.42, 1.6], mushroom: [8, 0.42, 1.8], shiitake: [7, 0.5, 0.9], kaffir: [9, 0.5, 0.9], bacon: [7, 0.8, 0.5],
   tofu: [11, 0.27, 1.6], crab: [7, 0.55, 0.6], baby_corn: [8, 0.5, 0.6], asparagus: [8, 0.62, 0.5], long_bean: [20, 0.55, 0.5], sprout: [26, 0.8, 0.6], cashew: [18, 0.27, 1.6], macaroni: [24, 0.3, 1.6], penne: [24, 0.36, 1.6], olive: [12, 0.24, 1.6], fish_ball: [8, 0.34, 1.6], pork_rind: [10, 0.42, 1], seaweed: [8, 0.5, 0.7], butter: [2, 0.45, 0.4],
   squid: [9, 0.52, 0.4], mozzarella: [8, 0.44, 0.3], chashu: [6, 0.62, 0.3], tortilla: [3, 1.4, 0.12], dough: [1, 2.3, 0], fried_chili: [6, 0.6, 1.2], kale: [14, 0.72, 0.9], spinach: [14, 0.62, 0.9], morning_glory: [16, 0.95, 0.5], sweet_basil: [16, 0.42, 0.9], coriander: [10, 0.45, 0.9], boiled_egg: [4, 0.6, 0.4], roll: [4, 0.6, 0.6],
   ...Object.fromEntries([[['pork_mince', 'chicken_mince', 'beef_mince'], [60, 0.25, 1.6, 0.45]], [['pounded', 'satay_paste', 'sour_paste'], [90, 0.12, 1.6, 0.55]]].flatMap(([ids, v]) => ids.map((id) => [id, v]))) };
@@ -329,8 +329,23 @@ function cutBunch(id, cuts, [parts, m, capped], old) {
   return layCuts(g, L, edges, capped && parts.length === 1, old);
 }
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
-/** A raw shrimp: whole, then without head, shell and vein, which stay on the board beside it. */
+/** A raw prawn, from a scan by ffish.asia (see credits.js): whole, then without head, shell and vein, which stay on the board beside it. */
+const prawnSkin = () => geo('prawnSkin', () => {
+  const both = [0, 1].map(() => new THREE.MeshPhysicalMaterial({ color: '#8d7c68', roughness: 0.36, clearcoat: 0.55, clearcoatRoughness: 0.22, side: THREE.DoubleSide })), [skin, meat] = both; skin.userData.meat = meat;
+  const load = (f, set) => new THREE.TextureLoader().load(`./models/${f}.webp`, (t) => { t.flipY = false; t.anisotropy = 8; for (const m of both) { set(m, t); m.needsUpdate = true; } });
+  load('prawn', (m, t) => { t.colorSpace = THREE.SRGBColorSpace; m.map = t; m.color.setRGB(...(m === meat ? [0.86, 0.74, 0.69] : [1.25, 1.25, 1.25])); }); load('prawn_n', (m, t) => (m.normalMap = t)); return skin;
+});
+export const loadPrawn = () => { prawnSkin(); return loadShapes(['prawn']); };
 function shrimpBody(prep = [], old) {
+  const p = partsOf('prawn'); if (!p) return builtShrimp(prep, old);
+  const g = new THREE.Group(), skin = prawnSkin(), meat = mat('#efc0a4', { roughness: 0.3, side: THREE.DoubleSide }); // each part turns about its own middle
+  const part = (...ms) => { const b = new THREE.Box3(); for (const [q] of ms) { q.computeBoundingBox(); b.union(q.boundingBox); } const c = b.getCenter(V3(0, 0, 0)), h = new THREE.Group(), o = new THREE.Group(); h.position.copy(c); h.add(o); g.add(h); for (const [q, m] of ms) mesh(q, m, -c.x, -c.y, -c.z, o); return o; };
+  mesh(p.flesh, skin.userData.meat, 0, 0, 0, g); mesh(p.tail, skin, 0, 0, 0, g);
+  const head = part([p.head, skin], [p.headcap, meat]), shell = part([p.shell, skin]), vein = part([p.vein, mat('#1f1310', { roughness: 0.3 })]);
+  return layParts(g, [[head, 'head', [-0.32, 0, 0.18, 0, 0.42, 0]], [shell, 'peel', [0.05, 0, -0.98, -0.5, -0.16, 0]], [vein, 'vein', [0.1, 0, 0.72, 1.2, 0.12, 0]]], prep, old, -0.38, 0.95);
+}
+/** The same built by hand, until the scan is here. */
+function builtShrimp(prep = [], old) {
   const g = new THREE.Group(), all = new THREE.Group(), part = (x, y, z) => { const o = new THREE.Group(), i = new THREE.Group(); o.add(i); i.position.set(-x, -y, -z); const h = new THREE.Group(); h.position.set(x, y, z); h.add(o); all.add(h); return [o, i]; };
   const flesh = mat('#ffb899', { roughness: 0.22 }), shell = mat('#f39c64', { roughness: 0.28, side: THREE.DoubleSide }), tailM = mat('#e04b24', { roughness: 0.32 }), headM = mat('#d46030', { roughness: 0.36 });
   const spine = new THREE.CatmullRomCurve3([V3(-0.52, 0.24, 0), V3(-0.08, 0.3, -0.04), V3(0.45, 0.22, -0.02), V3(0.92, 0.1, 0.04)]);
@@ -639,7 +654,7 @@ export function makePlate(look, foods, garnish, extra = {}) {
     for (let i = 0; i < 9; i++) { const l = scaled(mesh(greenGeo('lettuce'), leafMat('lettuce'), 0, 0.5, 0, g), 1.25); l.rotation.order = 'YXZ'; l.rotation.set(1.5, i * 0.7, 0); }
     scaled(mesh(geo('patty', () => { const e = topUV(new THREE.SphereGeometry(1, 72, 40)), p = e.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.035 * Math.sin(x * 19 + z * 7) * Math.cos(z * 17 - x * 5) + 0.025 * Math.sin(x * 31 + y * 9) * Math.sin(z * 37); p.setXYZ(i, x * k, Math.sign(y) * Math.abs(y) ** 0.45 * k, z * k); } e.computeVertexNormals(); return e; }), crust('patty', '#6b3a22', [['#8a5230', 90, 5, 20, 0.6], ['#3a1c10', 120, 3, 12, 0.6], ['#a06a42', 60, 2, 7, 0.5]], { roughness: 0.5, bumpScale: 5 }), 0, 0.64, 0, g), 1.06, 0.16, 1.06);
     const f = main.find((id) => ['cheese', 'bacon', 'pineapple', 'fried_egg', 'avocado'].includes(id)) ?? 'cheese'; if (f === 'cheese') turn(scaled(mesh(boxGeo(), mat('#ffb52e', { roughness: 0.3 }), 0, 0.84, 0, g), 1.65, 0.05, 1.65), 0, 0.5); else heap(g, f, 1, 0.75, 0.84, 0.04, 'f', 1, { over: true });
-    const [tg, tm] = bitsOf('tomato'); tg.computeBoundingBox(); const tw = tg.boundingBox.max.x - tg.boundingBox.min.x; if (tg.userData.cross) for (const [x, z] of [[-0.42, 0.25], [0.42, 0.2], [0, -0.45]]) scaled(mesh(tg, tm, x, 0.93, z, g), 0.9 / tw, 0.09, 0.9 / tw); else scaled(mesh(discGeo(), mat('#e0301f'), 0, 0.93, 0, g), 0.85, 0.09, 0.85);
+    const [, , ta, tb] = ITEMS.tomato, tm = crossMat('tomato', ta, tb, new THREE.Color(tb).lerp(new THREE.Color('#fffbe0'), 0.5).getStyle()); for (const [x, z] of [[-0.42, 0.25], [0.42, 0.2], [0, -0.45]]) scaled(mesh(geo('roundslice', () => flat(new THREE.CylinderGeometry(1, 1, 1, 40))), tm, x, 0.93, z, g), 0.45, 0.09, 0.45);
     if (scan) tintAll(bun, '#f0b878'); bun.scale.set(2 / w, 1.55 / w, 2 / w); bun.position.set(0, scan ? 0.92 : 0.98, 0); bun.position.y -= box.min.y * bun.scale.y; g.add(bun); top = 0.3; gx = 1.35; gz = 0.7; }
   if (kind === 'sushi') { const f = main.find((id) => ['salmon', 'tuna', 'crab', 'shrimp', 'ham'].includes(id)) ?? 'salmon', k = main.find((id) => ['avocado', 'cucumber', 'cheese', 'mango', 'carrot'].includes(id)) ?? 'cucumber', nori = mat('#16291f', { tex: 'skin', roughness: 0.6 });
     const core = (id) => { const c = ITEMS[id][3] ?? ITEMS[id][2]; return crust('core' + id, c, [['#ffffff', 26, 4, 16, 0.22], [ITEMS[id][2], 30, 4, 18, 0.35]], { roughness: 0.28, bumpScale: 1 }); };

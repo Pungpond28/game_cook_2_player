@@ -6,7 +6,7 @@ import { Net, createRoom } from './net.js';
 import { Solo } from './solo.js';
 import { Echo } from './echo.js';
 import { loadModels, loadShapes } from './assets.js';
-import { loadBottles } from './models.js';
+import { loadBottles, loadPrawn } from './models.js';
 import { CREDITS } from './credits.js';
 import { sfx, unlock, setSound, sizzling, pause as pauseSound } from './audio.js';
 
@@ -51,7 +51,7 @@ function message(m) {
 const idsIn = (o, out = new Set()) => { if (typeof o === 'string') out.add(o); else if (o && typeof o === 'object') Object.values(o).forEach((x) => idsIn(x, out)); return out; };
 const ALSO = { rice: ['rice'], side: ['rice'], noodle: ['thin_noodle'], sushi: ['rice'], dessert: ['sticky_rice'], burger: ['bun', 'tomato', 'lettuce'], skewer: ['cucumber'], pakbung: ['garlic', 'chili'] }; // on the plate without being in the recipe
 let preloaded = null; loadModels(['board']); loadShapes(['turner', 'knife']); loadBottles();
-function preload(v) { const d = playing() && v.dish; if (d && d !== preloaded) { preloaded = d; const x = dishById(d); loadModels([...idsIn(x), ...(ALSO[x.look[0]] ?? []), ...(x.look[2] ?? [])]); } if (v.task) loadModels([...idsIn(v.task)]); }
+function preload(v) { const d = playing() && v.dish; if (d && d !== preloaded) { preloaded = d; const x = dishById(d); loadModels([...idsIn(x), ...(ALSO[x.look[0]] ?? []), ...(x.look[2] ?? [])]); if (idsIn(x).has('shrimp')) loadPrawn(); } if (v.task) loadModels([...idsIn(v.task)]); }
 function onView(v) {
   const old = S.v, now = performance.now(), fresh = !old || old.n !== v.n || old.phase !== v.phase;
   S.v = v; preload(v); S.end = v.left === null || v.paused ? null : now + v.left; S.peekEnd = v.peekLeft ? now + v.peekLeft : null;

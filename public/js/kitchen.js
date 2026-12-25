@@ -707,6 +707,7 @@ export class Kitchen {
   /** Scanned models came in: redo the pictures they appear in, and swap what is waiting on the table. */
   arrived(ids) {
     for (const k of [...this.thumbs.keys()]) if (k[0] === 'd' || (k[0] === 'i' && ids.includes(k.slice(1))) || (k[0] === 's' && ids[0]?.startsWith('b_'))) this.thumbs.delete(k);
+    if (ids[0] === 'b_prawn' && this.desc?.kind === 'chop' && this.desc.item === 'shrimp') this.setCuts('shrimp', this.desc.cuts, null, this.desc.prep);
     if (ids[0]?.startsWith('b_')) { for (const s of this.spots) if (s.sauce && s.el.classList.contains('tray')) s.el.firstChild.removeAttribute('src'); return; }
     for (const s of this.spots) if (ids.includes(s.item)) {
       const old = s.body.userData.item;

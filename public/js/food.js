@@ -139,8 +139,9 @@ export const vegMat = (rough = 0.36, name = 'skin') => mat('#ffffff', { vertexCo
 // Pictures laid straight down onto a shape.
 export function flat(g, k = 0.5) { const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) * k + 0.5, p.getZ(i) * k + 0.5); return g; }
 // What the knife shows: the inside of each vegetable, drawn. The rind fills the corners, so the rim of a slice gets it too.
+const PHOTO = new Set(['tomato']); // these start drawn and turn into the photograph of a real cut one when it is here
 export const crossMap = (id, rind, flesh, core) => once('x' + id + rind, () => {
-  const S = 256, c = document.createElement('canvas'), r = rng('x' + id), x = c.getContext('2d'); c.width = c.height = S; x.translate(S / 2, S / 2); x.scale(S / 2, S / 2);
+  const S = PHOTO.has(id) ? 512 : 256, c = document.createElement('canvas'), r = rng('x' + id), x = c.getContext('2d'); c.width = c.height = S; x.translate(S / 2, S / 2); x.scale(S / 2, S / 2);
   const disc = (d, f, X = 0, Y = 0, e = d, a = 0) => { x.beginPath(); x.ellipse(X, Y, d, e, a, 0, TAU); x.fillStyle = f; x.fill(); }, fade = (a, b, d = 1) => { const g = x.createRadialGradient(0, 0, 0, 0, 0, d); g.addColorStop(0, a); g.addColorStop(1, b); return g; };
   const mix = (a, b, t) => col(a).lerp(col(b), t).getStyle(), at = (a, d) => [Math.cos(a) * d, Math.sin(a) * d];
   const seeds = (n, d, w, l, f, spread = 0.04) => { for (let i = 0; i < n; i++) { const a = (i / n) * TAU + r() * 0.2, [X, Y] = at(a, d + (r() - 0.5) * spread); disc(l, f, X, Y, w, a); disc(l * 0.55, 'rgba(255,255,255,.35)', X, Y, w * 0.4, a); } };
@@ -170,7 +171,7 @@ export const crossMap = (id, rind, flesh, core) => once('x' + id + rind, () => {
   else if (id === 'galangal' || id === 'sweet_potato' || id === 'potato') { disc(0.95, fade(mix(flesh, '#ffffff', 0.18), flesh)); ring(0.8, 'rgba(150,100,40,.28)', 0.02); for (let i = 0; i < 60; i++) { const [X, Y] = at(r() * TAU, Math.sqrt(r()) * 0.88); disc(0.012 + r() * 0.012, id === 'potato' ? 'rgba(255,255,255,.35)' : 'rgba(150,90,40,.3)', X, Y); } }
   else { disc(0.94, fade(core, flesh)); for (let i = 0; i < 40; i++) { const a = r() * TAU; x.beginPath(); x.moveTo(...at(a, 0.15 + r() * 0.3)); x.lineTo(...at(a, 0.6 + r() * 0.3)); x.strokeStyle = 'rgba(255,255,255,.16)'; x.lineWidth = 0.02; x.stroke(); } }
   for (let i = 0; i < 500; i++) { const [X, Y] = at(r() * TAU, Math.sqrt(r())); disc(0.006 + r() * 0.012, r() > 0.5 ? 'rgba(255,255,255,.09)' : 'rgba(70,40,10,.08)', X, Y); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (PHOTO.has(id)) { const p = new Image(); p.onload = () => { x.drawImage(p, -1, -1, 2, 2); t.needsUpdate = true; }; p.src = `./models/x_${id}.webp`; } return t;
 });
 export const crossMat = (id, rind, flesh, core, rough = 0.32) => once('m' + id + rind, () => { const map = crossMap(id, rind, flesh, core); return new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 0.6, roughness: rough, side: THREE.DoubleSide }); });
 // A quarter of a round fruit: skin outside, two flat cut faces.

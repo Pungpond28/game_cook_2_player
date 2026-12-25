@@ -13,12 +13,12 @@ export const SCANS = {
   pork: { file: 'pork2', at: [[-0.02, -0.22, 0.95, 0.25, LIE], [0.05, 0.26, 0.95, 0.1, LIE]] }, chicken: { at: one }, beef: { at: [[0, 0, 1, 0.3]] }, duck: { at: [[0, 0, 0.95, 0.5]] },
   bacon: { at: [[-0.3, 0, 1, 0.35], [0.02, 0.02, 1, 0.2], [0.34, 0, 1, 0.3]] }, salmon: { at: [[-0.05, -0.24, 0.85, 0.2], [0.08, 0.26, 0.85, 0.3]] }, tuna: { at: [[0, 0, 0.95, 0.3]] },
   ham: { at: [[0, 0, 1, 0.3]] }, chinese_sausage: { at: [[-0.22, 0, 0.95, 0.5], [0.24, 0.05, 0.95, 0.35]] }, sausage: { at: [[0, -0.2, 0.95, 0.35], [0.05, 0.2, 0.95, 0.25]] },
-  shrimp: { raw: [0.5, 0.56, 0.6], at: [[0, -0.32, 0.85, 0.3], [0.05, 0.02, 0.85, 0.15], [-0.02, 0.36, 0.85, 0.35]] }, dried_shrimp: { file: 'shrimp', tint: [1.25, 0.52, 0.3], at: [[-0.4, -0.3, 0.4, 0.3], [0.2, -0.36, 0.4, 1.2], [-0.12, 0, 0.42, 2.2], [0.42, 0.02, 0.4, -0.5], [-0.42, 0.32, 0.4, 0.9], [0.14, 0.36, 0.42, -0.2], [0.05, -0.12, 0.38, 2.8]] },
+  shrimp: { file: 'prawn_whole', bit: 'shrimp', at: [[0, -0.34, 1.2, 0.3], [0.06, 0.02, 1.25, 0.15], [-0.02, 0.4, 1.2, 0.35]] }, dried_shrimp: { file: 'shrimp', tint: [1.25, 0.52, 0.3], at: [[-0.4, -0.3, 0.4, 0.3], [0.2, -0.36, 0.4, 1.2], [-0.12, 0, 0.42, 2.2], [0.42, 0.02, 0.4, -0.5], [-0.42, 0.32, 0.4, 0.9], [0.14, 0.36, 0.42, -0.2], [0.05, -0.12, 0.38, 2.8]] },
   garlic: { at: [[-0.3, -0.15, 0.72, 0], [0.36, 0.15, 0.62, 1.4]] }, shallot: { at: [[-0.38, -0.1, 0.62, 0], [0.1, -0.34, 0.56, 2], [0.32, 0.22, 0.6, 1, 1.2]] }, onion: { at: one },
   bell: { at: [[0, 0, 0.85, 0.4]] },
   spring_onion: { at: [[-0.16, 0, 1.15, 0.5, LIE], [0.04, 0.02, 1.2, 0.35, LIE], [0.22, 0, 1.1, 0.6, LIE]] }, lemongrass: { file: 'spring_onion', tint: '#fff0b4', at: [[-0.14, 0, 1.2, 0.5, LIE], [0.12, 0.02, 1.2, 0.35, LIE]] },
   galangal: { at: one }, carrot: { at: [[-0.17, 0, 1.05, 0.55], [0.2, 0.04, 1, 0.35]] }, cucumber: { at: [[0, -0.15, 1, 0.5], [0.05, 0.18, 0.95, 0.35]] }, purple_eggplant: { at: [[-0.2, 0, 1.05, 0.5], [0.22, 0.04, 1, 0.3]] },
-  papaya: { at: [[0, 0, 0.95, 0.35]] }, mango: { at: [[0, 0, 0.9, 0.35]] }, potato: { at: [[-0.2, -0.2, 0.75, 0.3], [0.28, 0.3, 0.65, -0.4]] }, tomato: { at: [[-0.26, -0.15, 0.68, 0], [0.4, 0.22, 0.58, 1]] }, lime: { at: one },
+  papaya: { at: [[0, 0, 0.95, 0.35]] }, mango: { at: [[0, 0, 0.9, 0.35]] }, potato: { at: [[-0.2, -0.2, 0.75, 0.3], [0.28, 0.3, 0.65, -0.4]] }, tomato: { bit: 'tomato_wedge', at: [[-0.28, -0.15, 0.82, 0], [0.42, 0.24, 0.7, 1]] }, lime: { at: one },
   mushroom: { tint: '#d8cfc4', at: [[-0.32, -0.25, 0.42, 0], [0.32, -0.2, 0.45, 1], [-0.2, 0.32, 0.45, 2], [0.38, 0.36, 0.4, 3], [0.02, 0.02, 0.4, 4]] }, shiitake: { at: [[-0.28, -0.12, 0.72, 0.3], [0.36, 0.2, 0.65, -0.5, -0.9]] },
   basil: { at: [[0, 0, 0.9, 0]] }, mint: { at: [[-0.25, 0, 0.85, 0.4, LIE - 0.15], [0.25, 0.05, 0.85, -0.4, LIE - 0.2]] }, kaffir: { file: 'lemon_leaf', at: [[-0.02, -0.15, 0.95, 0.3, LIE - 0.12], [0.06, 0.2, 0.85, 2.8, LIE - 0.12]] },
   cabbage: { at: [[0, 0, 0.88, 0.5]] }, lettuce: { at: [[0, 0, 0.95, 0]] }, kimchi: { file: 'napa', tint: '#ff7a48', at: [[0, 0, 0.85, 0.5, -0.4]] }, peas: { at: [[-0.2, 0, 1, 0.5], [0.32, 0.05, 0.9, 0.2]] },
@@ -97,7 +97,6 @@ export function scanOf(id, bit = false) {
 export function real(id) {
   let m = scanOf(id); if (!m) return null;
   if (!made.has(id)) {
-    if (SCANS[id].raw) { m = m.clone(); m.material = m.material.clone(); m.material.color.setRGB(...SCANS[id].raw); m.material.roughness = 0.3; } // uncooked: grey and wet, only on the table
     const g = new THREE.Group(), box = new THREE.Box3();
     for (const [x, z, k, turn = 0, tip = 0, roll = 0] of SCANS[id].at) {
       const c = m.clone(); c.rotation.set(tip, turn, roll, 'YXZ'); c.scale.multiplyScalar(k); c.position.set(0, 0, 0); c.updateMatrixWorld(true); box.setFromObject(c, true);
