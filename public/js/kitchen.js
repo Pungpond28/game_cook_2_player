@@ -809,7 +809,7 @@ export class Kitchen {
     const served = d?.kind === 'dish' || (d?.kind === 'plate' && !this.serving), hot = !!(this.steamAt && (served || power)), foot = served ? -0.15 : -0.72, gap = Math.min(0.1, T - (this.steamWas ?? T)); this.steamWas = T;
     this.steamT += gap * (this.running ? 1.15 : 0.62); this.steamK += ((hot ? 1 : 0) - this.steamK) * Math.min(1, gap * 1.6); // it comes and goes slowly
     this.steam.forEach((s, i) => { s.visible = this.effects && this.steamK > 0.02 && !!this.steamAt && (this.quality > 0.7 || i < 2); if (!s.visible) return; const a = i * 2.4 + 0.5, r = served ? 0.45 : 0.72, u = s.material.uniforms; s.position.set(this.steamAt[0] + Math.sin(a) * r, this.steamAt[1] + foot, this.steamAt[2] + Math.cos(a) * r * 0.55);
-      u.time.value = this.steamT + i * 3.1; u.tall.value = (served ? 3.3 : 2.7) * (1 - 0.13 * (i % 3)); u.wide.value = served ? 1.7 : 1.35; u.dense.value = this.steamK * (served ? 1.15 : 0.75 + power * 0.25) * [1, 0.8, 0.6, 0.5][i]; u.tint.value.lerpColors(WARM, WHITE, served ? 1 : 0.8); if (!served && this.burn) { u.dense.value *= 1 + this.burn * 1.3; u.tint.value.lerp(SMOKE, Math.min(1, this.burn * 1.1)); } });
+      u.time.value = this.steamT + i * 3.1; u.near.value = d?.vessel === 'grill' ? 1.6 : 0; u.tall.value = (served ? 3.3 : 2.7) * (1 - 0.13 * (i % 3)); u.wide.value = served ? 1.7 : 1.35; u.dense.value = this.steamK * (served ? 1.15 : 0.75 + power * 0.25) * [1, 0.8, 0.6, 0.5][i]; u.tint.value.lerpColors(WARM, WHITE, served ? 1 : 0.8); if (!served && this.burn) { u.dense.value *= 1 + this.burn * 1.3; u.tint.value.lerp(SMOKE, Math.min(1, this.burn * 1.1)); } });
     if (this.view) { coverFit(this.market, this.w / this.h); this.renderer.render(this.scene, this.cam); }
   }
 

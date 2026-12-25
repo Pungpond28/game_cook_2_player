@@ -16,7 +16,7 @@ export const flameMap = () => picture(64, 128, (x, v) => {
  *  that gives the bright silky lines with clear air between them. It moves all the time; nothing is a picture that slides up. */
 const veil = () => { const g = new THREE.PlaneGeometry(1, 1, 36, 120); g.translate(0, 0.5, 0); return g; };
 const VERT = `
-uniform float time, seed, tall, wide; varying float vU, vT, vP, vD;
+uniform float time, seed, tall, wide, near; varying float vU, vT, vP, vD;
 vec2 at(float u, float t) {
   float p = t * 2.3 - time, g = smoothstep(0.0, 0.42, t) * (0.45 + 0.55 * t);
   float x = u * mix(1.0, 0.36, smoothstep(0.0, 0.85, t)) + g * (0.25 * sin(p * 1.7 + seed) + 0.15 * sin(p * 3.3 + seed * 1.7 + u * 3.4) + 0.05 * sin(p * 6.1 + seed * 2.9 + u * 7.0)) + 0.12 * t * sin(time * 0.37 + seed);
@@ -27,6 +27,7 @@ void main() {
   float u = position.x, t = position.y; vec2 q = at(u, t), a = (at(u + 0.004, t) - q) / 0.004, b = (at(u, t + 0.004) - q) / 0.004;
   vD = (a.x * b.y - a.y * b.x) / (wide * tall); vU = u; vT = t; vP = t * 2.3 - time;
   vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); c.xy += q; gl_Position = projectionMatrix * c;
+  c.z += near; vec4 n = projectionMatrix * c; gl_Position.z = n.z / n.w * gl_Position.w; // a thick steak must not cut the wisp off in a straight line
 }`;
 const FRAG = `
 uniform float seed, dense; uniform vec3 tint; varying float vU, vT, vP, vD;
@@ -43,4 +44,4 @@ void main() {
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
-export const makeSteam = (n) => { const g = veil(); return [...Array(n)].map((_, i) => { const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { time: { value: 0 }, seed: { value: 1.3 + i * 2.17 }, tall: { value: 1 }, wide: { value: 1 }, dense: { value: 0 }, tint: { value: new THREE.Color('#fff') } } })); m.frustumCulled = false; m.visible = false; m.renderOrder = 5; return m; }); };
+export const makeSteam = (n) => { const g = veil(); return [...Array(n)].map((_, i) => { const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { time: { value: 0 }, seed: { value: 1.3 + i * 2.17 }, tall: { value: 1 }, wide: { value: 1 }, near: { value: 0 }, dense: { value: 0 }, tint: { value: new THREE.Color('#fff') } } })); m.frustumCulled = false; m.visible = false; m.renderOrder = 5; return m; }); };
