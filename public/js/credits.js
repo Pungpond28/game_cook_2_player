@@ -69,4 +69,9 @@ export const CREDITS = [
   ["Tomato", "Businessuse", "https://sketchfab.com/3d-models/a201548833ce422aa70d4685f6403e2d", "CC BY 4.0"],
   ["Red Chili Pepper", "kabage", "https://sketchfab.com/3d-models/220d80c0d9a9402aabfe945982251ad6", "CC BY 4.0"],
   ["Dark Wooden Planks", "Poly Haven", "https://polyhaven.com/a/dark_wooden_planks", "CC0"],
+  ["Tomato 2", "Moshe Caine", "https://sketchfab.com/3d-models/201d42a9e5e54f1b836eff39a892ed88", "CC BY 4.0"],
+  ["Cucumber combo", "Lassi Kaukonen", "https://sketchfab.com/3d-models/c5a247bf34164578a03cca7649e9b8a9", "CC BY 4.0"],
+  ["Food Lime 01", "Oliver Harries (Poly Haven)", "https://polyhaven.com/a/food_lime_01", "CC0"],
+  ["FoodCrossSectionSet002", "ambientCG", "https://ambientcg.com/view?id=FoodCrossSectionSet002", "CC0"],
+  ["Lime slices.jpg", "Wikimedia Commons", "https://commons.wikimedia.org/wiki/File:Lime_slices.jpg", "CC0"],
 ];

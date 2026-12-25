@@ -8,7 +8,7 @@ import { mat } from './textures.js';
 import { omeletGeo, omeletMat } from './omelet.js';
 import { layCuts, snap, layParts } from './cutting.js';
 import { shrimpFlesh, SLIT, X0, LONG } from './prawn.js';
-import { real, tileOf, pieceOf, bareOf, loadModels, partsOf, loadShapes } from './assets.js';
+import { real, tileOf, pieceOf, scanOf, bareOf, loadModels, partsOf, loadShapes } from './assets.js';
 import { noodleGeo, nestGeo, noodleMat, leafGeo as greenGeo, leafMat, vegMat, wedgeGeo, petalGeo, sliceGeo, shredGeo, cutGeo, crumbGeo, crossMat, flat, made } from './food.js';
 export { mat };
 
@@ -138,7 +138,7 @@ function friedEgg(g) {
 const lying = (rx = 0, j = 0.7) => ({ rx, j });
 // [geometry, material, how many, size, how it lies]
 // Small things keep their own scan in the pan: how many, how long, how they lie.
-const WHOLE = { shrimp: [8, 0.58, 0.5], tomato: [10, 0.54, 0.6], dried_shrimp: [16, 0.26, 1.6], peanut: [16, 0.26, 1.6], blueberry: [12, 0.22, 1.6], strawberry: [6, 0.42, 1.6], mushroom: [8, 0.42, 1.8], shiitake: [7, 0.5, 0.9], kaffir: [9, 0.5, 0.9], bacon: [7, 0.8, 0.5],
+const WHOLE = { shrimp: [8, 0.58, 0.5], tomato: [10, 0.54, 0.6], cucumber: [14, 0.42, 0.5], dried_shrimp: [16, 0.26, 1.6], peanut: [16, 0.26, 1.6], blueberry: [12, 0.22, 1.6], strawberry: [6, 0.42, 1.6], mushroom: [8, 0.42, 1.8], shiitake: [7, 0.5, 0.9], kaffir: [9, 0.5, 0.9], bacon: [7, 0.8, 0.5],
   tofu: [11, 0.27, 1.6], crab: [7, 0.55, 0.6], baby_corn: [8, 0.5, 0.6], asparagus: [8, 0.62, 0.5], long_bean: [20, 0.55, 0.5], sprout: [26, 0.8, 0.6], cashew: [18, 0.27, 1.6], macaroni: [24, 0.3, 1.6], penne: [24, 0.36, 1.6], olive: [12, 0.24, 1.6], fish_ball: [8, 0.34, 1.6], pork_rind: [10, 0.42, 1], seaweed: [8, 0.5, 0.7], butter: [2, 0.45, 0.4],
   squid: [9, 0.52, 0.4], mozzarella: [8, 0.44, 0.3], chashu: [6, 0.62, 0.3], tortilla: [3, 1.4, 0.12], dough: [1, 2.3, 0], fried_chili: [6, 0.6, 1.2], kale: [14, 0.72, 0.9], spinach: [14, 0.62, 0.9], morning_glory: [16, 0.95, 0.5], sweet_basil: [16, 0.42, 0.9], coriander: [10, 0.45, 0.9], boiled_egg: [4, 0.6, 0.4], roll: [4, 0.6, 0.6],
   ...Object.fromEntries([[['pork_mince', 'chicken_mince', 'beef_mince'], [60, 0.25, 1.6, 0.45]], [['pounded', 'satay_paste', 'sour_paste'], [90, 0.12, 1.6, 0.55]]].flatMap(([ids, v]) => ids.map((id) => [id, v]))) };
@@ -254,7 +254,7 @@ export const cutLength = (id) => bodyOf(id).L;
 // Thin things are chopped as a real bunch: every stem or leaf is cut through where the knife fell. [how many, thickness, gap between them]
 const BUNCH = { long_bean: [9, 1, 0.2], asparagus: [5, 1, 0.42], baby_corn: [4, 0.8, 0.62], chili: [4, 1, 0.46], green_chili: [4, 1, 0.46], fried_chili: [4, 1, 0.46], spring_onion: [7, 1.35, 0.2], lemongrass: [4, 1.7, 0.36] };
 // Scanned vegetables that are cut whole, with how much thicker than the scan they lie on the board.
-const WHOLE_CUT = { garlic: 1, mango: 0.9, papaya: 0.9, galangal: 1, potato: 1.1, tomato: 1, onion: 1, shallot: 0.8, carrot: 1.5, cucumber: 1.7,
+const WHOLE_CUT = { garlic: 1, mango: 0.9, papaya: 0.9, galangal: 1, potato: 1.1, tomato: 1, lime: 1, onion: 1, shallot: 0.8, carrot: 1.5, cucumber: 1.7,
   bell: 1, pumpkin: 1, avocado: 1, sweet_potato: 1, pineapple: 1, banana: 1, ham: 1.1, duck: 1, purple_eggplant: 1.1, chinese_sausage: [2, 1.1, 0.86], sausage: [3, 1.1, 0.72], bacon: [3, 1.2, 0.95], shiitake: [2, 1, 1.75], mushroom: [2, 1, 1.75], strawberry: [2, 1, 1.45], eggplant: [2, 1, 1.75], squid: 1, corn: 1, tofu: 0.9, crab: [3, 1, 0.9], mozzarella: 1, kale: 1, spinach: 1, morning_glory: 1, sweet_basil: 1, coriander: 1 };
 // Whole things no scan covers, built lying along x.
 const BUILT = {
@@ -267,14 +267,17 @@ function coloured(parts) { // one triangle soup, each part with its own paint
   const g = new THREE.BufferGeometry(); for (const n in out) g.setAttribute(n, new THREE.Float32BufferAttribute(out[n], n === 'uv' ? 2 : 3)); return g;
 }
 const bunches = new Map();
+/** A scan whose stalk is painted on the right fifth of its sheet, without that stalk and lying on its side: the knife then takes round slices. */
+const STALK = new Set(['tomato']);
+function bareScan(src) { const g = src.index ? src.toNonIndexed() : src.clone(), u = g.attributes.uv, keep = []; for (let i = 0; i < u.count; i += 3) if (u.getX(i) < 0.8) keep.push(i, i + 1, i + 2); g.setIndex(keep); return g.toNonIndexed().rotateZ(-Math.PI / 2); }
 function bunchOf(id) { // [geometry along x, material, capped], or null when this one is cut as a solid
   const whole = WHOLE_CUT[id], green = ITEMS[id][1] === 'leaf', leaf = green && !(whole && pieceOf(id, true)), B = whole ? [whole].flat().length > 1 ? whole : [1, whole, 0] : BUNCH[id]; if (!leaf && !B) return null;
   const scan = leaf ? null : pieceOf(id, true), built = BUILT[id]; if (!leaf && !scan && !built && !made(id)) return null;
   const key = id + (scan ? 1 : 0); if (!bunches.has(key)) {
-    const src = leaf ? greenGeo(id) : built ? built() : scan ? scan[0] : made(id), base = src.index ? src.toNonIndexed() : src.clone(), r = seeded('cut' + id), L = cutLength(id), parts = [], o = new THREE.Object3D(); o.rotation.order = 'YXZ';
+    const src = leaf ? greenGeo(id) : built ? built() : scan ? scan[0] : made(id), base = scan && STALK.has(id) ? bareScan(src) : (src.index ? src.toNonIndexed() : src.clone()), r = seeded('cut' + id), L = cutLength(id), parts = [], o = new THREE.Object3D(); o.rotation.order = 'YXZ';
     if (scan && !built) { // longest way along the board, flattest side down
       const size = () => { base.computeBoundingBox(); return base.boundingBox.getSize(new THREE.Vector3()); }; let s = size();
-      if (s.y >= s.x && s.y >= s.z) base.rotateZ(-Math.PI / 2); else if (s.z > s.x) base.rotateY(Math.PI / 2); s = size(); if (s.y > s.z) base.rotateX(Math.PI / 2); base.computeBoundingBox(); const m = base.boundingBox; base.translate(0, -(m.min.y + m.max.y) / 2, -(m.min.z + m.max.z) / 2);
+      if (STALK.has(id)) ; else if (s.y >= s.x && s.y >= s.z) base.rotateZ(-Math.PI / 2); else if (s.z > s.x) base.rotateY(Math.PI / 2); s = size(); if (s.y > s.z && !STALK.has(id)) base.rotateX(Math.PI / 2); base.computeBoundingBox(); const m = base.boundingBox; base.translate(0, -(m.min.y + m.max.y) / 2, -(m.min.z + m.max.z) / 2);
     } else if (leaf) base.rotateZ(-Math.PI / 2);
     base.computeBoundingBox(); const b = base.boundingBox, len = b.max.x - b.min.x; base.translate(leaf ? -b.min.x : -(b.min.x + b.max.x) / 2, 0, 0).scale(1 / len, 1 / len, 1 / len);
     const n = leaf ? 13 : B[0], row = leaf ? n : whole ? n : Math.ceil(n * 0.6);
@@ -311,7 +314,7 @@ function between(parts, x0, x1, capped) {
       }
       for (let j = 1; j < poly.length - 1; j++) for (const v of [poly[0], poly[j], poly[j + 1]]) v.forEach((c, n) => { for (const x of c) out[n][end[n]++] = x; });
     }
-    if (capped) for (const [q, s] of seg.entries()) if (s.length > 4) { const out = q ? 1 : -1; const c = [0, 1, 2].map((h) => s.reduce((a, p) => a + p[h], 0) / s.length); const w = [1, 2].map((h) => Math.max(...s.map((p) => Math.abs(p[h] - c[h]))) * 2 || 1), at2 = (p) => [0.5 + (p[2] - c[2]) / w[1], 0.5 + (p[1] - c[1]) / w[0]]; for (let j = 0; j + 1 < s.length; j += 2) { const p = s[j], q = s[j + 1], [a, b] = ((p[1] - c[1]) * (q[2] - c[2]) - (p[2] - c[2]) * (q[1] - c[1])) * out > 0 ? [p, q] : [q, p]; cap.push(...c, ...a, ...b); uv.push(0.5, 0.5, ...at2(a), ...at2(b)); side.push(out, out, out); } }
+    if (capped) for (const [q, s] of seg.entries()) if (s.length > 4) { const out = q ? 1 : -1; const c = [0, 1, 2].map((h) => s.reduce((a, p) => a + p[h], 0) / s.length); const w = [1, 2].map((h) => Math.max(...s.map((p) => Math.abs(p[h] - c[h]))) * 2 || 1), at2 = (p) => { const a = (p[2] - c[2]) / w[1], b = (p[1] - c[1]) / w[0], l = 0.485 / (Math.hypot(a, b) || 1); return [0.5 + a * l, 0.5 + b * l]; }; for (let j = 0; j + 1 < s.length; j += 2) { const p = s[j], q = s[j + 1], [a, b] = ((p[1] - c[1]) * (q[2] - c[2]) - (p[2] - c[2]) * (q[1] - c[1])) * out > 0 ? [p, q] : [q, p]; cap.push(...c, ...a, ...b); uv.push(0.5, 0.5, ...at2(a), ...at2(b)); side.push(out, out, out); } }
   }
   const g = new THREE.BufferGeometry(); names.forEach((n, i) => g.setAttribute(n, new THREE.BufferAttribute(out[i].slice(0, end[i]), size[i])));
   let c = null; if (cap.length) { c = new THREE.BufferGeometry(); c.setAttribute('position', new THREE.Float32BufferAttribute(cap, 3)); c.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); const F = c.attributes.position, N = new Float32Array(cap.length); for (let i = 0; i < F.count; i++) N[i * 3] = side[i]; c.setAttribute('normal', new THREE.BufferAttribute(N, 3)); } return [g, c];
@@ -587,7 +590,7 @@ const cup = (g, color, x, z, r = 0.36) => { const c = new THREE.Group(), d = dis
 // Slices laid in a row along the rim, each one leaning on the one before it.
 function row(g, id, a0, n, r = 1.36, size = 1) {
   const [ge, m, , s] = bitsOf(id); ge.computeBoundingBox(); const q = ge.boundingBox.getSize(new THREE.Vector3()), S = (Array.isArray(s) ? s : [s, s, s]).map((k) => k * size), w = Math.max(q.x * S[0], q.z * S[2]), th = q.y * S[1], da = w * 0.52 / r;
-  for (let i = 0; i < n; i++) { const a = a0 + i * da, p = new THREE.Group(); scaled(mesh(ge, m, 0, 0, 0, p), ...S); p.rotation.order = 'YXZ'; p.rotation.set(0, -a, 0); p.children[0].rotation.x = i ? -Math.min(0.5, th / (w * 0.4)) - 0.08 : 0; p.position.set(Math.cos(a) * r, 0.13 + th / 2 + (i ? w * 0.09 : 0), Math.sin(a) * r); p.name = 'side'; g.add(p); }
+  for (let i = 0; i < n; i++) { const a = a0 + i * da, p = new THREE.Group(); scaled(mesh(ge, m, 0, 0, 0, p), ...S).rotation.set(0, i * 2.2, i % 2 * Math.PI); p.rotation.order = 'YXZ'; p.rotation.set(0, -a, 0); p.children[0].rotation.x = i ? -Math.min(0.5, th / (w * 0.4)) - 0.08 : 0; p.position.set(Math.cos(a) * r, 0.13 + th / 2 + (i ? w * 0.09 : 0), Math.sin(a) * r); p.name = 'side'; g.add(p); }
 }
 // Rice turned out of a bowl: a round dome whose skin is real grains, with little pieces of `bits` pressed in among them.
 const domeAt = (R, h, u, a) => { const t = u ** 0.62 * Math.PI / 2, r = Math.sin(t) ** 0.88, y = Math.cos(t) ** 0.88; return [R * r * Math.cos(a), h * y, R * r * Math.sin(a)]; };
@@ -624,6 +627,7 @@ function halves(id) {
   const g = new THREE.Group(), [, , a, b] = ITEMS[id], R = 0.62;
   for (const [x, z, tilt, turnY] of [[-0.5, 0.55, 0.1, 0.45], [0.3, -0.45, 0.2, -0.5]]) {
     const h = new THREE.Group(), q = new THREE.Group(); q.add(h); q.position.set(x, R, z); q.rotation.y = turnY; h.rotation.x = tilt; g.add(q);
+    const cut = scanOf(id, true); if (cut) { const c = mesh(cut.geometry, cut.material, 0, 0, 0, h); c.scale.setScalar(R); c.rotation.y = x * 3; continue; }
     mesh(geo('limehalf', () => new THREE.SphereGeometry(1, 32, 14, 0, TAU, Math.PI / 2, Math.PI / 2)), mat(a, { roughness: 0.35, tex: 'skin' }), 0, 0, 0, h).scale.set(R, R * 1.05, R);
     const face = mesh(geo('halfface', () => flat(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2))), crossMat(id, a, b, "#eef5cf"), 0, 0.004, 0, h); face.scale.setScalar(R);
   }
