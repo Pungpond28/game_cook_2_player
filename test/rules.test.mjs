@@ -245,6 +245,20 @@ test('steak steps in the wrong order are refused, and starting a step over clear
   assert.equal(w.st[AT.baste].heat, 1, 'the pan is still hot'); apply(task, w, { k: 'add', ref: 'butter' }); apply(task, w, { k: 'reset', at: AT.baste });
   assert.equal(w.st[AT.baste].heat, 1); assert.ok(!('order' in task.steps[AT.baste]));
 });
+test('steak black pepper sauce step scores 100 when followed and penalizes wrong order or decoy', () => {
+  const { task, answer } = makeRound('steak', 2, rng(9)), at = task.steps.findIndex((s) => s.verb === 'stir');
+  assert.equal(at, 5); assert.deepEqual(answer['5:order'], ['stock', 'sauce_mix']);
+  const decoy = task.steps[at].sauces[0].bottles.find((id) => !(`sauce:${id}` in answer));
+  const perfectRun = steak(2, 9);
+  assert.equal(perfectRun.r.total, 100);
+  const withDecoy = steak(2, 9, (l) => { const i = l.findIndex((a) => a.k === 'spoon' && a.id === 'cream'); return l.toSpliced(i, 0, { k: 'spoon', id: decoy }); });
+  assert.ok(withDecoy.r.total < 100 && withDecoy.r.extra.some((e) => e.id === decoy));
+  const wrongOrder = steak(2, 9, (l) => {
+    const i = l.findIndex((a) => a.k === 'add' && a.ref === 'stock'), j = l.findIndex((a) => a.k === 'spoon' && a.id === 'cream');
+    return l.toSpliced(i, 1).toSpliced(j, 0, l[i]);
+  });
+  assert.equal(lineOf(wrongOrder, '5:order'), 0); assert.ok(wrongOrder.r.total < 100);
+});
 
 test('free-chop removes piece-count memorization and scales wok piece sizes', () => {
   const { task, answer } = makeRound('khao_pad', 2, rng(11));

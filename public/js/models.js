@@ -206,8 +206,8 @@ export function poolOf(id, vessel) {
   const splash = id === 'sauce_mix' && (vessel === 'wok' || vessel === 'pan'), [r, h, y] = POOL[splash && vessel === 'wok' ? 'splash' : vessel] ?? POOL.bowl, thick = id === 'batter'; // a few spoons of sauce, not a soup
   return [poolGeo(vessel === 'pot'), new THREE.MeshStandardMaterial({ color: beaten ? '#f8b52e' : splash ? '#2a1208' : ITEMS[id][2], roughness: thick ? 0.5 : vessel === 'fryer' ? 0.4 : 0.1, transparent: true, opacity: thick || vessel === 'fryer' ? 1 : splash ? 0.8 : 0.93, side: THREE.DoubleSide, ...(vessel === 'pot' && surfaceOf(id)) }), thick ? 0.95 : r, thick ? 0.13 : h, y];
 }
-/** A sauce being made in the pan: smooth, opaque, and ground pepper shows once it is in. */
-export const panSauce = (color) => { const p = crust('panSauce', '#ffffff', [['#17100b', 260, 1, 3.4, 0.9], ['#3a2a1c', 160, 1, 2.4, 0.8]], {}).map, m = new THREE.MeshStandardMaterial({ color, roughness: 0.14, bumpMap: ripple(), bumpScale: 2.2, envMapIntensity: 1.3, transparent: true, opacity: 0.5 }); m.userData.speckled = () => { if (!m.map) { m.map = p; m.needsUpdate = true; } }; return [geo('panSauce', () => topUV(poolGeo(false).clone(), 2.6)), m]; };
+/** A sauce being made in the pan: smooth, velvety clearcoat glaze, and cracked pepper shows once it is in. */
+export const panSauce = (color) => { const p = crust('panSauce', '#ffffff', [['#17100b', 260, 1, 3.4, 0.9], ['#3a2a1c', 160, 1, 2.4, 0.8]], {}).map, m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.14, clearcoat: 0.88, clearcoatRoughness: 0.12, bumpMap: ripple(), bumpScale: 2.2, envMapIntensity: 1.35, transparent: true, opacity: 0.54 }); m.userData.speckled = () => { if (!m.map) { m.map = p; m.needsUpdate = true; } }; return [geo('panSauce', () => topUV(poolGeo(false).clone(), 2.6)), m]; };
 // A soft curd of scrambled egg: folded and rounded, never faceted.
 const curd = () => geo('curd', () => { const g = topUV(new THREE.SphereGeometry(1, 22, 16)), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.2 * Math.sin(x * 4 + z * 3 + 1) * Math.cos(z * 4 - y * 2) + 0.1 * Math.sin(x * 9 - z * 6) * Math.cos(y * 7 + z * 5); p.setXYZ(i, x * k, y * k + 0.35 * Math.sin(x * 2.6 + 0.6) * Math.cos(z * 2.2), z * k); } g.computeVertexNormals(); return g; });
 function shapeOf(id) {
@@ -511,9 +511,10 @@ const turnWood = () => geo('turnWood', () => new THREE.MeshStandardMaterial({
 export function makeCounterProps(dim) {
   const g = new THREE.Group(); g.name = 'counterProps';
   const put = (o, x, y, z, ry = 0, s = 1) => { o.scale.setScalar(s); o.rotation.y = ry; o.position.set(x, y, z); o.traverse((c) => { if (c.isMesh) { c.castShadow = false; c.receiveShadow = true; } }); g.add(o); return o; };
-  // Dark unlabelled kitchen condiment bottles tucked against the far back rail (no brand names, shared bottles.js geometry)
+  // Dark unlabelled kitchen condiment bottles tucked against the far back rail (hidden during season steps so they never compete with tappable bottles)
+  const bottles = new THREE.Group(); bottles.name = 'propBottles'; g.add(bottles);
   for (const [id, x, z, ry, s] of [['olive_oil', -4.45, 0.42, 0.45, 0.94], ['soy', -4.1, 0.28, -0.3, 0.88], ['pepper', 4.42, 0.44, -0.5, 0.94], ['salt', 3.1, 0.36, 0.35, 0.84]]) {
-    put(makeBottle(id), x, 0, z, ry, s);
+    const o = put(makeBottle(id), x, 0, z, ry, s); bottles.add(o);
   }
   const crockMat = geo('crockMat', () => {
     const m = new THREE.MeshPhysicalMaterial({ map: pbr('s_crock', { srgb: true, flipY: false }), normalMap: pbr('s_crock_n', { flipY: false }), normalScale: new THREE.Vector2(0.9, 0.9), color: '#cfc4b6', roughness: 0.52, clearcoat: 0.35, clearcoatRoughness: 0.38 });
