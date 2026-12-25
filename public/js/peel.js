@@ -97,6 +97,8 @@ function clove(i, grow = 0) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); const N = g.attributes.normal; for (let j = 0; j <= nv; j++) { const a = j * (nu + 1), b = a + nu; v.set(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize(); N.setXYZ(a, v.x, v.y, v.z); N.setXYZ(b, v.x, v.y, v.z); }
   g.scale(BIG, BIG, BIG); return g.toNonIndexed();
 }
+/** The peeled clove and its flesh, for the plate. */
+export const cloveShape = () => clove(0), garlicFlesh = () => FLESH.garlic();
 const spot = (i) => { const [x, z, yaw] = CLOVES[i]; return [V(x, 0.2, z), turn(0, yaw, 0)]; }; // where a clove lies: its middle and how it is turned
 const cloves = () => once('cloves', () => CLOVES.map((_, i) => { const g = clove(i), [p, q] = spot(i); g.applyQuaternion(q); g.computeBoundingBox(); g.translate(p.x, -g.boundingBox.min.y, p.z); g.userData.y = -g.boundingBox.min.y; return g; }));
 const heightOf = (i) => { const g = cloves()[i]; return g.userData.y; };
