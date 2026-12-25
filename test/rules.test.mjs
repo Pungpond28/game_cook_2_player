@@ -195,11 +195,13 @@ for (const [id, real] of Object.entries(REAL)) test(`${id} is made in the real o
 
 test('steak uses doneness tiers (2/4/6/8/10s) with matching labels', () => {
   const seen = new Set();
-  for (let seed = 1; seed <= 80; seed++) {
+  const may = { beef: [2, 4, 6, 8, 10], tuna: [2, 4], salmon: [4, 6, 8], pork: [6, 8, 10], chicken: [10] };
+  for (let seed = 1; seed <= 200; seed++) {
     const { task, answer } = makeRound('steak', 2, rng(seed));
     const grill = task.steps.findIndex((s) => s.kind === 'cook' && s.vessel === 'grill');
     const sec = answer[`${grill}:count`];
     assert.ok([2, 4, 6, 8, 10].includes(sec), `unexpected doneness sec ${sec}`);
+    assert.ok(may[answer['slot:meat']].includes(sec), `${answer['slot:meat']} at ${sec}s`); // no raw chicken
     seen.add(sec);
     const label = describe(task, {}, `${grill}:count`).say(sec);
     assert.match(label, /(Rare|Medium Rare|Medium|Medium Well|Well Done) \(\d+ วิ\)/);

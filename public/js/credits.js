@@ -76,4 +76,6 @@ export const CREDITS = [
   ["Food Lime 01", "Oliver Harries (Poly Haven)", "https://polyhaven.com/a/food_lime_01", "CC0"],
   ["FoodCrossSectionSet002", "ambientCG", "https://ambientcg.com/view?id=FoodCrossSectionSet002", "CC0"],
   ["Lime slices.jpg", "Wikimedia Commons", "https://commons.wikimedia.org/wiki/File:Lime_slices.jpg", "CC0"],
+  ["Florence Steak", "Alejandro Soriano", "https://sketchfab.com/3d-models/ba324110e80b4ada8da103497040a9b0", "CC BY 4.0"],
+  ["Florence Steak - Fiorentina bistecca", "Shahriar Shahrabi", "https://sketchfab.com/3d-models/969285ae788c41cd914387cecf088708", "CC BY 4.0"],
 ];

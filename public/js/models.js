@@ -203,6 +203,8 @@ export function poolOf(id, vessel) {
   const splash = id === 'sauce_mix' && (vessel === 'wok' || vessel === 'pan'), [r, h, y] = POOL[splash && vessel === 'wok' ? 'splash' : vessel] ?? POOL.bowl, thick = id === 'batter'; // a few spoons of sauce, not a soup
   return [poolGeo(vessel === 'pot'), new THREE.MeshStandardMaterial({ color: beaten ? '#f8b52e' : splash ? '#2a1208' : ITEMS[id][2], roughness: thick ? 0.5 : vessel === 'fryer' ? 0.4 : 0.1, transparent: true, opacity: thick || vessel === 'fryer' ? 1 : splash ? 0.8 : 0.93, side: THREE.DoubleSide, ...(vessel === 'pot' && surfaceOf(id)) }), thick ? 0.95 : r, thick ? 0.13 : h, y];
 }
+/** A sauce being made in the pan: smooth, opaque, and ground pepper shows once it is in. */
+export const panSauce = (color) => { const p = crust('panSauce', '#ffffff', [['#17100b', 260, 1, 3.4, 0.9], ['#3a2a1c', 160, 1, 2.4, 0.8]], {}).map, m = new THREE.MeshStandardMaterial({ color, roughness: 0.14, bumpMap: ripple(), bumpScale: 2.2, envMapIntensity: 1.3, transparent: true, opacity: 0.5 }); m.userData.speckled = () => { if (!m.map) { m.map = p; m.needsUpdate = true; } }; return [geo('panSauce', () => topUV(poolGeo(false).clone(), 2.6)), m]; };
 // A soft curd of scrambled egg: folded and rounded, never faceted.
 const curd = () => geo('curd', () => { const g = topUV(new THREE.SphereGeometry(1, 22, 16)), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.2 * Math.sin(x * 4 + z * 3 + 1) * Math.cos(z * 4 - y * 2) + 0.1 * Math.sin(x * 9 - z * 6) * Math.cos(y * 7 + z * 5); p.setXYZ(i, x * k, y * k + 0.35 * Math.sin(x * 2.6 + 0.6) * Math.cos(z * 2.2), z * k); } g.computeVertexNormals(); return g; });
 function shapeOf(id) {

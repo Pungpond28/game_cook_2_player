@@ -1,5 +1,5 @@
 // The rules, with no browser or server code, so both sides run exactly the same thing.
-import { ITEMS, SAUCES, SPOONS, HEATS, DONENESS, donenessOf, VERBS, VESSELS, cookTitle, dishById } from './dishes.js';
+import { ITEMS, SAUCES, SPOONS, HEATS, SAFE, donenessOf, VERBS, VESSELS, cookTitle, dishById } from './dishes.js';
 
 export const LEVELS = [
   { name: 'ง่าย', note: 'คลาดได้นิดหน่อย', options: 3, decoys: 1, sweep: 6.5 },
@@ -62,6 +62,7 @@ export function shuffle(list, rng) {
 }
 const between = (rng, a, b) => a + Math.floor(rng() * (b - a + 1));
 
+const tierFor = (meat, rng) => { const all = SAFE[meat] ?? [10]; return all[Math.floor(rng() * all.length)]; };
 /** Build one round. `task` is safe to show the cook; `answer` holds the full recipe and stays on the server. */
 export function makeRound(dishId, level, rng = Math.random) {
   const dish = dishById(dishId), lv = LEVELS[level];
@@ -104,7 +105,7 @@ export function makeRound(dishId, level, rng = Math.random) {
         const mixed = shuffle(swap, rng);
         s.order = `${p}order`; answer[s.order] = add.map((x) => (swap.includes(x) ? mixed.pop() : x)); fact(s.order, add.length - 1);
       }
-      answer[s.count] = VERBS[verb].doneness ? DONENESS[Math.floor(rng() * DONENESS.length)].sec : between(rng, lo, hi); fact(s.count);
+      answer[s.count] = VERBS[verb].doneness ? tierFor(answer['slot:meat'], rng) : between(rng, lo, hi); fact(s.count);
       if (heat) { s.heat = `${p}heat`; answer[s.heat] = between(rng, ...heat); fact(s.heat); }
       s.sauces = sauces.map(({ title, ids, ref, late }) => ({ title, ...(ref && { ref }), ...(late && { late }), bottles: shelf(ids) }));
       steps.push(s);

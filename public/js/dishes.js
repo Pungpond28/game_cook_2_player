@@ -60,6 +60,8 @@ export const DONENESS = [
   { name: 'Medium Well', th: 'มีเดียมเวล', sec: 8, inside: '#c98e82' },
   { name: 'Well Done', th: 'เวลล์ดัน', sec: 10, inside: '#9f7662' },
 ];
+/** How far each meat may be taken, as a cook would serve it: seconds from DONENESS. Whatever is not named goes all the way through. */
+export const SAFE = { beef: [2, 4, 6, 8, 10], tuna: [2, 4], salmon: [4, 6, 8], pork: [6, 8, 10], chicken: [10] };
 export const donenessOf = (sec) => DONENESS.reduce((a, b) => (Math.abs(b.sec - sec) < Math.abs(a.sec - sec) ? b : a));
 export const VERBS = {
   toss: { do: 'สะบัดกระทะ', name: 'ผัด', unit: 'ที' }, stir: { do: 'คน', unit: 'ที' }, flip: { do: 'พลิก', unit: 'ที' }, pound: { do: 'ตำ', unit: 'ที' }, mix: { do: 'คลุก', unit: 'ที' }, roll: { do: 'ม้วน', unit: 'ที' },

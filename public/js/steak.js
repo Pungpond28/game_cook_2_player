@@ -21,7 +21,7 @@ const SHAPE = {
 const LOOK = {
   beef: { raw: '#a02a2c', out: '#54290f', deep: ['#9a1226', '#d14a52', '#e08a82', '#c0907a', '#87624a'], fat: 1, face: 'm_beef_face' },
   pork: { raw: '#dd908a', out: '#a0602a', deep: ['#df8084', '#e99a92', '#eeb5a0', '#ecc6a4', '#dcb58c'], fat: 0.9, face: 'm_pork_face' },
-  chicken: { raw: '#efc3b0', out: '#b87434', deep: ['#eeaa9a', '#f3c2ac', '#f8d6ba', '#fce5c4', '#fae0b6'], fat: 0, face: 'm_chicken_face' },
+  chicken: { raw: '#efc3b0', out: '#a9764a', deep: ['#eeaa9a', '#f3c2ac', '#f8d6ba', '#fce5c4', '#fae0b6'], fat: 0, face: 'm_chicken_face' },
   salmon: { raw: '#ea7440', out: '#b96230', deep: ['#e2602f', '#ea7747', '#ef9068', '#f0a585', '#ecb096'], fat: 0 },
   tuna: { raw: '#a02636', out: '#6b3d28', deep: ['#a01e35', '#b8404c', '#c56f68', '#c39384', '#b3917d'], fat: 0 },
 };
@@ -83,7 +83,7 @@ float mH, mGloss;
     c = mix(c, fatty, smoothstep(0.1, 0.75, vFat + (mid - 0.5) * 0.7) * uFatty * 0.85);
     float line = abs(fract((vOn.x * 0.86 + vOn.z * 0.5) * 3.6 + (big - 0.5) * 0.12) - 0.5), bar = (1.0 - smoothstep(0.1, 0.19, line + (g - 0.46) * 0.22 + (mid - 0.5) * 0.09)) * smoothstep(0.35, 0.75, vUp.y) * uMarks;
     c = mix(c, vec3(0.022, 0.012, 0.008) * (0.6 + g), bar * 0.88);
-    float pep = max(grains(vOn.xz * 17.0, 0.2), grains(vOn.xz * 29.0 + 4.0, 0.16)) * smoothstep(0.3, 0.7, vUp.y); c = mix(c, vec3(0.018, 0.013, 0.01), pep * 0.85);
+    float pep = max(grains(vOn.xz * 17.0, 0.2), grains(vOn.xz * 29.0 + 4.0, 0.16)) * smoothstep(0.3, 0.7, vUp.y) * smoothstep(0.15, 0.45, uBrown); c = mix(c, vec3(0.018, 0.013, 0.01), pep * 0.85);
     diffuseColor.rgb = mix(c, vec3(0.012, 0.01, 0.009) * (0.5 + g), uBurn * smoothstep(0.1, 0.6, uBurn + big * 0.5));
     mH = g + pep * 0.5 - bar * 0.35; mGloss = mix(0.4, 0.3 + 0.35 * (1.0 - g), got) + bar * 0.2;
   } else {
