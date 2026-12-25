@@ -1,6 +1,6 @@
 // The game on one device: what the room says, what the player taps, and what is on screen.
 import { DISHES, MODES, HEATS, VERBS, cookTitle, VESSELS, dishById, dishesFor, HIDDEN, READY, readyFor } from './dishes.js';
-import { LEVELS, COOK_MS, PEEKS, PEEK_MS, MEMO_MS, prepOf, nextPrep, placeCut, placeCross, WIDE, chops, isShrimpStep, chopScale, apply, finished, ready, resolve, unseasoned, itemName, sauceName, refName, describe, fired, missing, inTray, shelfNow, charring, burnOf, prepared, counted, mayMore, unitOf } from './rules.js';
+import { LEVELS, COOK_MS, PEEKS, PEEK_MS, MEMO_MS, prepOf, nextPrep, cutSpot, SAWN, chops, isShrimpStep, chopScale, apply, finished, ready, resolve, unseasoned, itemName, sauceName, refName, describe, fired, missing, inTray, shelfNow, charring, burnOf, prepared, counted, mayMore, unitOf } from './rules.js';
 import { Kitchen, CAM_VIEWS } from './kitchen.js';
 import { Net, createRoom } from './net.js';
 import { Solo } from './solo.js';
@@ -106,7 +106,7 @@ function shown(a) {
   else {
     if (a.k === 'pick' && s.kind === 'pick' && S.slot !== a.slot) { S.slot = a.slot; station(); }
     kitchen.play(a.k === 'more' || a.k === 'cut' ? { ...a, w: mine() } : a);
-    ({ more: sfx.add, pick: sfx.pick, cut: sfx.cut, prep: () => (a.step === 'vein' ? sfx.vein : a.step === 'break' ? sfx.crack : a.step !== 'peel' ? sfx.cut : isShrimpStep(S.task, S.work.picks, s) ? sfx.peel : sfx.skin)(), egg: sfx.egg, heat: sfx.fire, add: sfx.add, time: sfx.done, spoon: sfx.pour, oil: sfx.pour, count: () => (s.verb === 'pound' ? sfx.pound() : a.mode === 'stir' ? sfx.scrape() : sfx.toss(mine()?.heat === 2)) })[a.k]?.();
+    ({ more: sfx.add, pick: sfx.pick, cut: () => (!kitchen.saws ? sfx.cut : kitchen.knifeDown >= 1 ? sfx.through : sfx.slice)(), prep: () => (a.step === 'vein' ? sfx.vein : a.step === 'break' ? sfx.crack : a.step !== 'peel' ? sfx.cut : isShrimpStep(S.task, S.work.picks, s) ? sfx.peel : sfx.skin)(), egg: sfx.egg, heat: sfx.fire, add: sfx.add, time: sfx.done, spoon: sfx.pour, oil: sfx.pour, count: () => (s.verb === 'pound' ? sfx.pound() : a.mode === 'stir' ? sfx.scrape() : sfx.toss(mine()?.heat === 2)) })[a.k]?.();
     if (s.kind === 'cook' && (a.k === 'count' || a.k === 'time')) kitchen.restock(stationDesc()[1]().spots); // some sauces only go in at the end
     if (a.k === 'pick' && s.kind === 'pick') {
       const next = s.slots.find((x) => !S.work.picks[x.key]), at = S.work.at;
@@ -132,10 +132,10 @@ function tapSpot(id) {
 function work(mode) { // the big button of a cooking or chopping step; mode is 'stir' | 'toss' on wok steps
   if (!canCook()) return; const s = step();
   if (s.kind === 'chop') {
-    const w = mine(), next = nextPrep(S.task, S.work.picks, s, w), at = kitchen.knifeAt();
+    const w = mine(), next = nextPrep(S.task, S.work.picks, s, w), id = resolve(S.task, S.work.picks, s.item), at = kitchen.knifeAt();
     if (next) return act({ k: 'prep', step: next });
     if (isShrimpStep(S.task, S.work.picks, s)) return;
-    return act(kitchen.quarter() ? { k: 'cut', x: 1, at: placeCross(w.cross, at) ?? Math.min(1 - WIDE, Math.max(WIDE, at)) } : { k: 'cut', at: placeCut(w.cuts, at) ?? at }); // the way the camera looks is the way it is cut
+    return act(kitchen.facing() ? { k: 'cut', x: 1, at: cutSpot(id, w, at, 1) ?? at } : { k: 'cut', at: cutSpot(id, w, at) ?? at }); // the way the camera looks is the way it is cut
   }
   if (s.kind !== 'cook') return;
   const m = mode === true ? 'toss' : (mode === 'stir' || mode === 'toss' ? mode : undefined);
@@ -194,7 +194,7 @@ function stationDesc() {
   const past = []; if (['toss', 'pound'].includes(s.verb)) for (let i = S.work.at - 1; i >= 0; i--) { const x = S.task.steps[i]; if (x.kind !== 'cook' || x.vessel !== s.vessel || x.verb !== s.verb) break; past.unshift(i); }
   const stays = past.flatMap((i) => S.task.steps[i].items).filter((r) => ref(r) && !r.startsWith('sauce')).map((r) => ['old:' + r, ref(r)]), before = past.flatMap((i) => Object.entries(S.work.st[i].spoons));
   return [k, () => ({
-    chop: () => ({ kind: 'chop', item: ref(s.item), cuts: w.cuts, prep: w.prep, past: w.past, cross: w.cross }),
+    chop: () => ({ kind: 'chop', item: ref(s.item), cuts: w.cuts, prep: w.prep, past: w.past, cross: w.cross, fine: w.fine }),
     cook: () => ({ kind: 'cook', given: w.count ? [] : (dishById(v.dish).steps[S.work.at][6]?.sauces ?? []).filter((g) => !g.late).flatMap((g) => g.ids).map((id) => [id, S.task.given[`sauce:${id}`]]).filter((x) => x[1]), vessel: s.vessel, verb: s.verb, cracks: !!s.eggs, spots: [...s.items.filter((r) => inTray(s, r) || (s.eggs && r === 'egg')).map((r) => ({ id: r, item: ref(r), label: itemName(ref(r)) })), ...shelfNow(s, w).flatMap((g) => g.bottles).map((id) => ({ id, sauce: id, label: sauceName(id) }))],
       items: Object.fromEntries([...s.items.map((r) => [r, ref(r)]), ...stays]), cutScales, added: w.added, stays, before, done: [...done, ...(s.verb === 'toss' ? stays.map((x) => x[0]) : [])], heat: w.heat, burn: S.v.settings.burn ? Math.max(w.burn ?? 0, ...past.map((i) => S.work.st[i].burn ?? 0)) : 0, count: w.count, needsOil: !!s.oil, oil: w.oil, eggs: w.eggs, spoons: w.spoons }),
     season: () => ({ kind: 'season', spots: s.bottles.map((id) => ({ id, sauce: id, label: sauceName(id) })), spoons: w.spoons }),
@@ -284,7 +284,8 @@ function card() {
   const rows = task.steps.map((s, i) => `<li><i>${i + 1}</i><div><h3>${head(s)}</h3><p>${facts(s, i)}</p></div></li>`).join('');
   return `<div class="card"><div class="cardtop"><h2>${dishById(task.dish).name}</h2><small>${peek ? 'แอบดูได้แป๊บเดียว' : `จำให้ครบ คนทำต้องทำเองทุกอย่างในนี้`}</small></div>${v.free && !peek ? '' : '<div class="bar"><i id="bar"></i></div>'}<ul>${rows}</ul>${peek ? '' : btn('ready', 'จำได้แล้ว เริ่มเลย', 'big')}</div>`;
 }
-const cutWord = (s) => (['papaya', 'garlic'].includes(s.item) ? 'สับ' : 'หั่น');
+const sawing = () => { const s = step(); return s?.kind === 'chop' && SAWN.has(resolve(S.task, S.work.picks, s.item)) && !nextPrep(S.task, S.work.picks, s, mine()); };
+const cutWord = (s) => (['papaya', 'garlic'].includes(s.item) ? 'สับ' : SAWN.has(S.task && S.work ? resolve(S.task, S.work.picks, s.item) : s.item) ? 'เฉือน' : 'หั่น');
 const ASK = { pieces: 'หั่นกี่ชิ้น', eggs: 'กี่ฟอง', heat: 'ใช้ไฟแค่ไหน', order: 'ใส่อะไรก่อนหลัง' };
 const PREP_BTN = { shrimp: { head: 'ปาดหัวกุ้ง', peel: 'แกะเปลือกกุ้ง', vein: 'ผ่าหลังดึงเส้นดำ' }, garlic: { break: 'แกะกลีบกระเทียม', peel: 'ปอกเปลือกกระเทียม' }, onion: { trim: 'ตัดหัวตัดท้าย', peel: 'ปอกเปลือกหอม' } };
 const PREP_HINT = { shrimp: 'ปาดหัว → แกะเปลือก → ดึงเส้นดำ', garlic: 'แกะกลีบ → ปอกเปลือก → สับ', onion: 'ตัดหัวท้าย → ปอกเปลือก → หั่น' };
@@ -295,7 +296,7 @@ function hints() {
   const { task, work: { at } } = S, s = task.steps[at], raw = dishById(task.dish).steps[at], out = [];
   const fact = (key, ask, free) => out.push(task.ask.includes(key) ? chip(`ถาม: ${ask}`, 'ask') : chip(free));
   if (s.kind === 'pick') { out.push(chip('ถาม: ใช้อะไร', 'ask')); if (s.slots.length < raw.length - 1) out.push(chip('อย่างอื่นเตรียมให้แล้ว')); }
-  if (s.kind === 'chop') { const id = resolve(task, S.work.picks, s.item); if (counted(task, s)) out.push(chip(`ถาม: ใช้กี่${unitOf(id)}`, 'ask')); out.push(chip(id === 'shrimp' || nextPrep(task, S.work.picks, s, mine()) ? PREP_HINT[id] : `${cutWord(s)}กี่ทีก็ได้ ยิ่งละเอียดชิ้นยิ่งเล็ก · หมุนกล้องแล้วหั่นอีกทางได้`)); }
+  if (s.kind === 'chop') { const id = resolve(task, S.work.picks, s.item); if (counted(task, s)) out.push(chip(`ถาม: ใช้กี่${unitOf(id)}`, 'ask')); out.push(chip(id === 'shrimp' || nextPrep(task, S.work.picks, s, mine()) ? PREP_HINT[id] : SAWN.has(id) ? 'ลากมีดไปมาเพื่อเฉือน · แตะครั้งเดียวก็ได้ · หมุนกล้องแล้วเฉือนอีกทางได้' : `${cutWord(s)}กี่ทีก็ได้ สับซ้ำให้ละเอียดได้เรื่อยๆ · หมุนกล้องแล้วหั่นอีกทางได้`)); }
   if (s.kind === 'cook') {
     const t = VERBS[s.verb], unit = t.timed ? 'วินาที' : 'ที';
     if (s.order) fact(s.order, ASK.order, 'ใส่อะไรก่อนก็ได้');
@@ -533,12 +534,20 @@ document.addEventListener('submit', (e) => {
   saveName(); $('code').blur(); enter(code);
 });
 document.addEventListener('pointerdown', (e) => {
-  cutBy = 0; if (((e.target.id === 'stage' && !(canTurn() && !kitchen.onBoard(e.clientX, e.clientY))) || e.target.closest('[data-do=work]:not([disabled])')) && !e.button && canCook() && step()?.kind === 'chop') { cutBy = 1; work(); return; } // the knife falls as the finger lands
+  cutBy = 0; if (e.target.id === 'stage' && !e.button && canCook() && sawing() && kitchen.onBoard(e.clientX, e.clientY)) { blade = { id: e.pointerId, lx: e.clientX, ly: e.clientY, path: 0, way: 0 }; swipe = null; kitchen.bite(); return; } // the blade is set on the meat
+  if (((e.target.id === 'stage' && !(canTurn() && !kitchen.onBoard(e.clientX, e.clientY))) || e.target.closest('[data-do=work]:not([disabled])')) && !e.button && canCook() && step()?.kind === 'chop') { cutBy = 1; work(); return; } // the knife falls as the finger lands
   if (e.target.id === 'stage') swipe = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, at: performance.now(), path: 0, sweep: 0, id: e.pointerId, turn: 0, went: 0, last: null, scrapeAt: 0 };
 });
-let swipe = null;
+let swipe = null, blade = null; // blade: the finger that saws
+const sawTo = (e) => {
+  if (!canCook() || !sawing()) { blade = null; return; }
+  const dx = e.clientX - blade.lx, dy = e.clientY - blade.ly, way = Math.sign(dx + dy); blade.lx = e.clientX; blade.ly = e.clientY; blade.path += Math.hypot(dx, dy); if (blade.path < 8) return;
+  if (way && way !== blade.way && performance.now() - (blade.at ?? 0) > 110) { blade.way = way; blade.at = performance.now(); sfx.saw(way < 0); }
+  if (kitchen.saw(dx, dy, Math.min(230, innerWidth * 0.55))) work();
+};
 // Stirring: the spatula goes wherever the finger goes in the wok; full turns count in a bowl or pot (or drag horizontally on a plated dish to spin it 360°).
 document.addEventListener('pointermove', (e) => {
+  if (blade?.id === e.pointerId) return sawTo(e);
   if (!swipe || e.pointerId !== swipe.id) return;
   const screen = document.body.dataset.screen;
   if (['result', 'dish', 'lobby', 'home'].includes(screen) || (screen === 'cook' && step()?.kind === 'plate')) {
@@ -565,6 +574,7 @@ document.addEventListener('pointermove', (e) => {
   swipe.last = a;
 });
 document.addEventListener('pointerup', (e) => {
+  if (blade?.id === e.pointerId) { const tap = blade.path < 8; blade = null; if (tap && canCook() && sawing()) work(); return; } // a tap saws it through by itself; let go halfway and the blade stays in
   if (swipe) echo.up(); kitchen.gripped = false;
   if (swipe && canTurn()) { if (swipe.went) kitchen.squareUp(); else if (canCook()) work(); swipe = null; return; }
   if (swipe && swipe.went < 0.8 && canCook()) {
@@ -573,7 +583,7 @@ document.addEventListener('pointerup', (e) => {
   }
   swipe = null;
 });
-document.addEventListener('pointercancel', () => { echo.up(); kitchen.gripped = false; swipe = null; });
+document.addEventListener('pointercancel', () => { echo.up(); kitchen.gripped = false; swipe = blade = null; });
 document.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || document.querySelector('dialog[open]')) return;
   if (e.key >= '1' && e.key <= '5' && step()?.kind === 'cook' && !$('views')?.hidden) { kitchen.setView(Number(e.key) - 1); const el = $('cam-name'); if (el) el.textContent = CAM_VIEWS[kitchen.camView].name; }

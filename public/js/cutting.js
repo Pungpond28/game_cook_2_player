@@ -39,7 +39,7 @@ export function layParts(g, parts, prep, old, knifeAt, top) {
 export const snap = (old) => old?.children.filter((p) => p.userData.w).map((p) => ({ ...p.userData, x: p.position.x, a: p.rotation.z }));
 /** `lean` false: the pieces never fall over (bunches, leaves). `old`: snap() of the food before this cut, whose slices keep the side they fell to. */
 export function layCuts(g, L, edges, lean, old) {
-  const list = g.children.map((piece, i) => { const w = (edges[i + 1] - edges[i]) * L, u = Object.assign(piece.userData, piece.userData.low ? null : measure(piece), { w, e0: edges[i], e1: edges[i + 1], own: true }); u.thin = lean && edges.length > 2 && w < 0.55 * u.H; return u; }), n = list.length;
+  const pieces = [...g.children], list = pieces.map((piece, i) => { const w = (edges[i + 1] - edges[i]) * L, u = Object.assign(piece.userData, piece.userData.low ? null : measure(piece), { w, e0: edges[i], e1: edges[i + 1], own: true }); u.thin = lean && edges.length > 2 && w < 0.55 * u.H; return u; }), n = list.length;
   let m = n - 1; for (let i = n - 2; i >= 0; i--) if (list[i].w > list[m].w * 1.02) m = i;
   const was = new Map((old ?? []).map((p) => [p.e0 + '-' + p.e1, p.side])); let right = false;
   list.forEach((u, i) => { if (!u.thin) { u.side = 0; right = false; return; } u.side = was.get(u.e0 + '-' + u.e1) || (i <= m ? -1 : 1); if (u.side > 0) right = true; else if (right) u.side = 1; });
@@ -63,6 +63,6 @@ export function layCuts(g, L, edges, lean, old) {
   g.userData.place = (t) => { const u = list.find((q) => t <= q.e1) ?? list[n - 1], k = (t - u.e0) / (u.e1 - u.e0); return u.side ? u.foot + (u.side < 0 ? k : k - 1) * u.w * Math.abs(Math.cos(u.a)) : u.x + (k - 0.5) * u.w; };
   // Every new slice starts where it was in the piece it was cut from.
   for (const u of list) { const p = old?.find((q) => q.e0 <= u.e0 + 1e-6 && q.e1 >= u.e1 - 1e-6), d = p ? ((u.e0 + u.e1 - p.e0 - p.e1) / 2) * L : 0; u.from = p ? { x: p.x + d * Math.cos(p.a), a: p.a } : { x: u.x, a: u.a }; }
-  g.userData.settle = (t) => { const out = 1 - (1 - t) ** 3, fall = Math.min(1, t * 1.15) ** 1.7; g.children.forEach((p) => { const u = p.userData; setPose(p, mix(u.from.x, u.x, out), mix(u.from.a, u.a, fall)); }); };
+  g.userData.settle = (t) => { const out = 1 - (1 - t) ** 3, fall = Math.min(1, t * 1.15) ** 1.7; list.forEach((u, i) => { const p = pieces[i]; setPose(p, mix(u.from.x, u.x, out), mix(u.from.a, u.a, fall)); }); };
   g.userData.settle(1); return g;
 }

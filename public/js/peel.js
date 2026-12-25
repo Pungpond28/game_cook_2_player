@@ -121,13 +121,13 @@ function garlicBits(scan, peeled) {
 }
 
 /** Garlic or onion on the board after the steps in `prep`, cut at `cuts`; null while its scan is not here. `old`: what lay there before. */
-export function peelBody(id, cuts, old, prep = [], cross) {
+export function peelBody(id, cuts, old, prep = [], cross, fine) {
   const bunch = bunchOf(id); if (!bunch?.[3]) return null;
   const scan = bunch[0][0], onion = id === 'onion', g = new THREE.Group(), D = g.userData, chopped = cuts.length > 0 || cross?.length > 0;
   if (chopped && !prep.length) prep = old?.userData.steps ?? (onion ? ['trim', 'peel'] : ['break', 'peel']); // cut in a round from before the peeling
   const was = old?.userData.steps, now = (s) => prep.includes(s) && was && !was.includes(s), bare = prep.includes('peel'), L = onion ? ONION.L : LONG * BIG * 1.03; D.steps = [...prep]; D.hand = !chopped && (onion ? prep.length === 1 : prep.length < 2); if (!chopped) D.prep = [...prep];
   if (!prep.length) { ready(id, scan); const whole = D.whole = cutBunch(id, [], bunch, null); g.add(whole); D.top = whole.userData.top; D.place = () => (onion ? ENDS[0] : 0); D.settle = () => {}; return g; }
-  let lay = () => {}, at = [0, 0, 1]; const parts = onion ? once('onionParts', () => [onionBody(scan)]) : cloves(), flesh = D.flesh = bare || onion ? cutBunch(id, cuts, [parts, FLESH[id](), true], old?.userData.flesh, { L, ends: onion, rind: onion ? '#e6eac0' : '#f3dfae', cross }) : null;
+  let lay = () => {}, at = [0, 0, 1]; const parts = onion ? once('onionParts', () => [onionBody(scan)]) : cloves(), flesh = D.flesh = bare || onion ? cutBunch(id, cuts, [parts, FLESH[id](), true], old?.userData.flesh, { L, ends: onion, rind: onion ? '#e6eac0' : '#f3dfae', cross, fine }) : null;
   if (flesh) { g.add(flesh); flesh.position.x = onion ? ONION.x : 0; made.rings = onion ? flesh.userData.face : made.rings; }
   const same = was && was.join() === prep.join() && old.userData.bits, bits = D.bits = same || (onion ? onionBits(scan) : garlicBits(scan, bare)); g.add(bits);
   const top = onion ? ENDS[1] : 0, drop = onion && now('trim'), low = onion ? parts[0].userData.low : 0;

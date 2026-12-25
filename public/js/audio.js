@@ -159,6 +159,11 @@ export const sfx = {
     tone(185 * j, 0.014, 0.075, { type: 'sine', vol: 0.46, to: 82 * j, attack: 0.003 }); // warm wood thock
     tone(390 * j, 0.014, 0.032, { type: 'triangle', vol: 0.12, to: 180 * j, attack: 0.002 });
   },
+  // One draw of the blade through meat: soft and wet, `up` is the way back
+  saw: (up = false, at = 0) => { const j = jit(0.12) * (up ? 1.14 : 1); tex(at, 0.1, 0.2, 1250 * j, 'bandpass', { q: 1.5, to: 820 * j, attack: 0.02 }); tex(at + 0.01, 0.08, 0.07, 3300 * j, 'bandpass', { q: 2.2, attack: 0.02 }); },
+  // The blade reaches the board
+  through: (at = 0) => { const j = jit(0.12); tone(150 * j, at, 0.07, { type: 'sine', vol: 0.32, to: 74 * j, attack: 0.004 }); tex(at, 0.05, 0.2, 520 * j, 'bandpass', { q: 3.4, attack: 0.004 }); },
+  slice: () => { sfx.saw(false); sfx.saw(true, 0.12); sfx.saw(false, 0.24); sfx.through(0.34); },
   // ASMR delicate rim tap -> triple micro-shell crack -> soft yolk plop -> lacy oil hiss
   egg: () => {
     const j = jit(0.1);

@@ -11,6 +11,7 @@ import { layCuts, snap, layParts, inBin } from './cutting.js';
 import { shrimpFlesh, SLIT, X0, LONG } from './prawn.js';
 import { real, tileOf, pieceOf, scanOf, bareOf, loadModels, partsOf, loadShapes } from './assets.js';
 import { peelBody } from './peel.js';
+import { mince } from './mince.js';
 import { noodleGeo, nestGeo, noodleMat, leafGeo as greenGeo, leafMat, vegMat, wedgeGeo, petalGeo, sliceGeo, shredGeo, cutGeo, crumbGeo, crossMat, flat, made } from './food.js';
 export { mat };
 
@@ -335,7 +336,7 @@ function strewn(list, seed, w) {
 /** The piece between two cuts that lay there before this one: the knife did not touch it, so it is used again as it is. */
 function kept(old, key, e0, e1, w) { return old?.userData.key === key ? old.children.find((p) => p.userData.e0 === e0 && p.userData.e1 === e1 && p.userData.w === w) : null; }
 /** `L`: how long it is when that is not the usual length; `ends`: its two ends are cut flat too; `rind`: colour round the cut faces. */
-export function cutBunch(id, cuts, [parts, m, capped], old, { L = cutLength(id), ends, rind, cross } = {}) {
+export function cutBunch(id, cuts, [parts, m, capped], old, { L = cutLength(id), ends, rind, cross, fine } = {}) {
   const g = new THREE.Group(), key = g.userData.key = parts, was = snap(old), again = (i, w) => cuts.length > 1 && kept(old, key, edges[i], edges[i + 1], w), edges = [0, ...cuts, 1], [, , skinColour, inner = '#e6efc6'] = ITEMS[id], flesh = g.userData.face = crossMat(id, rind ?? skinColour, inner, new THREE.Color(inner).lerp(new THREE.Color('#fffbe0'), 0.5).getStyle());
   for (let i = 0; i < edges.length - 1; i++) {
     const piece = new THREE.Group(), x0 = i || ends ? (edges[i] - 0.5) * L : -9, x1 = i < edges.length - 2 || ends ? (edges[i + 1] - 0.5) * L : 9, w = (edges[i + 1] - edges[i]) * L, same = again(i, w); if (same) { g.add(same); continue; }
@@ -343,7 +344,7 @@ export function cutBunch(id, cuts, [parts, m, capped], old, { L = cutLength(id),
     const mid = ((edges[i] + edges[i + 1]) / 2 - 0.5) * L; if (body) mesh(body, m, -mid, 0, 0, piece); if (cap) mesh(cap, flesh, -mid, 0, 0, piece); g.add(piece);
   }
   parts.wide ??= parts.reduce((w, p) => { p.computeBoundingBox(); return [Math.min(w[0], p.boundingBox.min.z), Math.max(w[1], p.boundingBox.max.z)]; }, [9, -9]);
-  return dice(layCuts(g, L, edges, capped && parts.length === 1, was), cross, flesh, parts.wide, !capped ? 'open' : parts.length === 1 ? 'whole' : 'many');
+  return mince(dice(layCuts(g, L, edges, capped && parts.length === 1, was), cross, flesh, parts.wide, !capped ? 'open' : parts.length === 1 ? 'whole' : 'many'), fine, id, cross, old);
 }
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 /** A raw prawn, from a scan by ffish.asia (see credits.js): whole, then without head, shell and vein, which stay on the board beside it. */
@@ -412,10 +413,10 @@ function builtShrimp(prep = [], old) {
   return layParts(g, [[head, 'head', [-1.6, 0, -2.6, 0, -0.6, 0], 0.9, [0, 1], {}], [skin, 'peel', [0.4, 0, -2.6, 0.2, -0.75, 0], 0.9, [0, 1], {}], [vein, 'vein', [-0.1, 0, -0.5, Math.PI / 2, 0, 0.2]]], prep, old, -0.55 * 1.6, 0.8);
 }
 /** The food on the board, cut at `cuts`. `old` is what lay there before, so new slices start from it (see cutting.js). */
-export function cutBody(id, cuts, old, prep, cross) {
+export function cutBody(id, cuts, old, prep, cross, fine) {
   if (id === 'shrimp') return shrimpBody(prep, old);
-  const peeled = (id === 'garlic' || id === 'onion') && peelBody(id, cuts, old, prep, cross); if (peeled) return peeled;
-  const bunch = bunchOf(id); if (bunch) return cutBunch(id, cuts, bunch, old, { cross });
+  const peeled = (id === 'garlic' || id === 'onion') && peelBody(id, cuts, old, prep, cross, fine); if (peeled) return peeled;
+  const bunch = bunchOf(id); if (bunch) return cutBunch(id, cuts, bunch, old, { cross, fine });
   const [, shape, a, b = new THREE.Color(a).lerp(new THREE.Color('#fff'), 0.45).getStyle()] = ITEMS[id], d = bodyOf(id), g = new THREE.Group();
   const green = shape === 'leaf', tint = green ? { vertexColors: true, roughness: 0.75 } : { roughness: shape === 'slab' ? 0.62 : 0.5, tex: shape === 'slab' ? 'meat' : 'skin' };
   const photo = !green && surface(id, 'skin', { roughness: shape === 'slab' ? 0.5 : 0.42, ...(id === 'shallot' && { color: new THREE.Color().setRGB(0.42, 1.5, 1.7) }) });
@@ -438,7 +439,7 @@ export function cutBody(id, cuts, old, prep, cross) {
     body.position.set((0.5 - (t0 + t1) / 2) * d.L, up, 0); body.scale.y = sy; piece.add(body); g.add(piece);
   }
   const wide = d.box ? 0.95 * Math.SQRT1_2 : d.many ? 0.4 : Math.max(...[...Array(20)].map((_, i) => d.r(i / 19)));
-  return dice(layCuts(g, d.L, edges, !d.many && !green, was), cross, inside, [-wide, wide], green ? 'open' : d.many ? 'many' : d.box || shape === 'slab' ? 'flat' : 'whole');
+  return mince(dice(layCuts(g, d.L, edges, !d.many && !green, was), cross, inside, [-wide, wide], green ? 'open' : d.many ? 'many' : d.box || shape === 'slab' ? 'flat' : 'whole'), fine, id, cross, old);
 }
 
 // ---- Tools and tableware ----

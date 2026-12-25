@@ -30,6 +30,16 @@ export function placeCut(cuts, at, most = DRAWN, thin = THIN) {
   for (let i = 0; i < e.length - 1; i++) { const a = e[i] + thin, b = e[i + 1] - thin; if (b < a) continue; const p = Math.min(b, Math.max(a, at)), d = Math.abs(p - at); if (d < far) { far = d; best = p; } }
   return best;
 }
+/** Where a chop on `id` leaves a new cut, or null: then what lies there is chopped again. `x`: the other way, across the slices. */
+export function cutSpot(id, w, at, x) {
+  const list = (x ? w.cross : w.cuts) ?? []; if (x) return placeCross(list, at); if (SAWN.has(id)) return placeCut(list, at); // across, cubes come first: only when they are all there is it minced
+  const i = list.filter((c) => c <= at).length, a = (i ? list[i - 1] : 0) + BIT, b = (i < list.length ? list[i] : 1) - BIT;
+  return list.length >= DRAWN || b < a ? null : Math.min(b, Math.max(a, at));
+}
+/** Food that is sliced with a pulling blade. Everything else is chopped, and chopped again over what is cut already. */
+export const SAWN = new Set(['pork', 'chicken', 'beef', 'ham', 'chinese_sausage', 'sausage', 'bacon', 'chashu', 'duck', 'squid']);
+/** A vegetable's slices get no thinner than BIT; a chop on one that thin minces that stretch of it (one of ZONES) instead, up to FINEST times to be seen. */
+export const BIT = 0.04, ZONES = 8, FINEST = 8;
 /** The same for a chop the other way, with the camera turned a quarter round: `cross` are the cuts across the first ones, which make cubes of the slices. */
 export const CROSS = 5, WIDE = 0.08;
 export const placeCross = (cross, at) => placeCut(cross ?? [], Math.min(1 - WIDE, Math.max(WIDE, at)), CROSS, WIDE);
@@ -171,7 +181,11 @@ export function apply(task, work, act) {
     }
     case 'cut':
       if (s.kind !== 'chop' || isShrimpStep(task, work.picks, s) || nextPrep(task, work.picks, s, w) || !num(act.at, 0.01, 0.99)) return false;
-      { const list = act.x ? (w.cross ??= []) : w.cuts, at = act.x ? placeCross(list, act.at) : placeCut(list, act.at); w.n = chops(w) + 1; if (at !== null) { list.push(at); list.sort((a, b) => a - b); } } return true;
+      {
+        const id = resolve(task, work.picks, s.item), at = cutSpot(id, w, act.at, act.x), list = act.x ? (w.cross ??= []) : w.cuts; w.n = chops(w) + 1;
+        if (at !== null) { list.push(at); list.sort((a, b) => a - b); }
+        else if (!SAWN.has(id)) { const f = w.fine ??= Array(ZONES).fill(0); if (!act.x) f[Math.min(ZONES - 1, Math.floor(act.at * ZONES))]++; else for (let k = 0; k < 3; k++) f[f.indexOf(Math.min(...f))]++; } // across, the blade goes through all of them
+      } return true;
     case 'prep': {
       const next = nextPrep(task, work.picks, s, w);
       if (!next || act.step !== next) return false;
@@ -179,8 +193,8 @@ export function apply(task, work, act) {
     }
     case 'more': // the next one onto the board
       if (act.n !== (w.past?.length ?? 0) || !mayMore(task, work.picks, s, w)) return false; // `n` makes a double tap harmless
-      (w.past ??= []).push({ n: chops(w), cuts: w.cuts, prep: w.prep, ...(w.cross?.length && { cross: w.cross }) });
-      w.n = 0; w.cuts = []; delete w.cross; w.prep = resolve(task, work.picks, s.item) === 'garlic' ? ['break'] : []; return true; // the head of garlic is broken only once
+      (w.past ??= []).push({ n: chops(w), cuts: w.cuts, prep: w.prep, ...(w.cross?.length && { cross: w.cross }), ...(w.fine && { fine: w.fine }) });
+      w.n = 0; w.cuts = []; delete w.cross; delete w.fine; w.prep = resolve(task, work.picks, s.item) === 'garlic' ? ['break'] : []; return true; // the head of garlic is broken only once
     case 'egg':
       if (s.kind !== 'cook' || !s.eggs || (s.oil && !w.oil) || !num(act.q, 0, 1) || w.eggs.length >= 6) return false;
       w.eggs.push(act.q); if (!w.added.includes('egg')) w.added.push('egg'); return true;

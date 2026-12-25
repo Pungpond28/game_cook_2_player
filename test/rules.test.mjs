@@ -2,7 +2,7 @@ import { perfect } from './perfect.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DISHES, HIDDEN, ITEMS, SAUCES, SPOONS, VERBS } from '../public/js/dishes.js';
-import { LEVELS, COOK_MS, MOST, cookTime, missing, inTray, makeRound, newWork, apply, ready, finished, score, describe, resolve, evenness, placeCut, placeCross, PREP, CROSS, WIDE, chops, chopScale, DRAWN, THIN, charring, burnOf } from '../public/js/rules.js';
+import { LEVELS, COOK_MS, MOST, cookTime, missing, inTray, makeRound, newWork, apply, ready, finished, score, describe, resolve, evenness, placeCut, cutSpot, SAWN, PREP, CROSS, WIDE, chops, chopScale, DRAWN, THIN, charring, burnOf } from '../public/js/rules.js';
 
 export function rng(seed) { return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -238,8 +238,8 @@ test('garlic and onion are peeled first, and can then be chopped for ever', () =
     for (const step of order) { assert.ok(!ready(task, w)); assert.ok(apply(task, w, { k: 'prep', step })); }
     assert.equal(apply(task, w, { k: 'prep', step: 'peel' }), false); assert.ok(!ready(task, w), 'peeled is not chopped');
     const twin = structuredClone(st); // the cook's own screen says where the knife went; the server works out the same place
-    for (let i = 0; i < 200; i++) { const at = 0.02 + ((i * 7) % 11) / 11 * 0.9, own = placeCut(twin.cuts, at) ?? at; assert.ok(apply(task, w, { k: 'cut', at: own }), `chop ${i}`); const p = placeCut(twin.cuts, own); if (p !== null) { twin.cuts.push(p); twin.cuts.sort((a, b) => a - b); } }
-    assert.deepEqual(st.cuts, twin.cuts); assert.equal(st.n, 200); assert.ok(st.cuts.length <= DRAWN && st.cuts.length > 20); assert.ok(ready(task, w));
+    for (let i = 0; i < 200; i++) { const at = 0.02 + ((i * 7) % 11) / 11 * 0.9, own = cutSpot(id, twin, at) ?? at; assert.ok(apply(task, w, { k: 'cut', at: own }), `chop ${i}`); const p = cutSpot(id, twin, own); if (p !== null) { twin.cuts.push(p); twin.cuts.sort((a, b) => a - b); } }
+    assert.deepEqual(st.cuts, twin.cuts); assert.equal(st.n, 200); assert.ok(st.cuts.length <= DRAWN && st.cuts.length > 8); assert.equal(st.fine.reduce((a, b) => a + b), 200 - st.cuts.length, 'the rest chop it finer'); assert.ok(ready(task, w));
     const e = [0, ...st.cuts, 1]; for (let i = 1; i < e.length; i++) assert.ok(e[i] - e[i - 1] > THIN - 1e-6);
   }
 });
@@ -330,7 +330,7 @@ test('cutting across: counts as chopping, never runs out, and stays with the pie
   const { task } = makeRound('khao_pad', 2, rng(3)), w = newWork(task); w.at = 1; task.steps[1].item = 'onion'; const st = w.st[1];
   assert.ok(!apply(task, w, { k: 'cut', x: 1, at: 0.5 }), 'not with its skin on'); for (const step of PREP.onion) assert.ok(apply(task, w, { k: 'prep', step }));
   let own = []; // the cook's own screen works out the same places as the server
-  for (let i = 0; i < 30; i++) { const at = 0.02 + ((i * 7) % 11) / 11 * 0.95, p = placeCross(own, at); assert.ok(apply(task, w, { k: 'cut', x: 1, at: p ?? at }), `chop ${i}`); if (p !== null) own = [...own, p].sort((a, b) => a - b); }
+  for (let i = 0; i < 30; i++) { const at = 0.02 + ((i * 7) % 11) / 11 * 0.95, p = cutSpot('onion', { cross: own }, at, 1); assert.ok(apply(task, w, { k: 'cut', x: 1, at: p ?? at }), `chop ${i}`); if (p !== null) own = [...own, p].sort((a, b) => a - b); }
   assert.deepEqual(st.cross, own); assert.ok(own.length > 1 && own.length <= CROSS); assert.equal(chops(st), 30); assert.equal(st.cuts.length, 0); assert.ok(ready(task, w));
   const e = [0, ...own, 1]; for (let i = 1; i < e.length; i++) assert.ok(e[i] - e[i - 1] >= WIDE - 1e-6);
   assert.ok(apply(task, w, { k: 'more', n: 0 })); assert.equal(st.cross, undefined); assert.deepEqual(st.past[0].cross, own); assert.equal(chops(st), 0);

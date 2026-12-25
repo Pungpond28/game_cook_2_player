@@ -15,9 +15,10 @@ for (const id of list.split(',')) {
   await p.waitForTimeout(1500); await shot(row);
   for (const step of steps) { await p.evaluate((step) => { const K = cook.kitchen; K.desc.prep = [...K.desc.prep, step]; K.play({ k: 'prep', step }); }, step); await p.waitForTimeout(200); await shot(row); await p.waitForTimeout(1900); await shot(row); }
   if (id === 'shrimp') continue;
-  for (let n = 1; n <= 40; n++) {
-    await p.evaluate(async (n) => { const K = cook.kitchen, d = K.desc, { placeCut } = await import('/js/rules.js'), want = (n * 0.381966 + 0.24) % 1, at = placeCut(d.cuts, want); if (at !== null) d.cuts = [...d.cuts, at].sort((a, b) => a - b); K.play({ k: 'cut', at: at ?? want }); }, n);
-    if (n === 1) { await p.waitForTimeout(170); await shot(row); } await p.waitForTimeout([1, 3, 7, 20, 40].includes(n) ? 900 : 80); if ([3, 7, 20, 40].includes(n)) await shot(row);
+  if (process.env.CROSS) await p.evaluate(() => { cook.kitchen.desc.cross = [0.25, 0.5, 0.75]; });
+  for (let n = 1; n <= 90; n++) {
+    await p.evaluate(async (n) => { const K = cook.kitchen, d = K.desc, { cutSpot, SAWN } = await import('/js/rules.js'), want = (n * 0.381966 + 0.24) % 1, at = cutSpot(d.item, d, want); if (at !== null) d.cuts = [...d.cuts, at].sort((a, b) => a - b); else if (!SAWN.has(d.item)) { d.fine = [...(d.fine ?? Array(8).fill(0))]; d.fine[Math.floor(want * 8)]++; } K.play({ k: 'cut', at: at ?? want }); }, n);
+    if (n === 1) { await p.waitForTimeout(170); await shot(row); } await p.waitForTimeout([1, 3, 7, 20, 40, 90].includes(n) ? 900 : 80); if ([3, 7, 20, 40, 90].includes(n)) await shot(row);
   }
 }
 const most = Math.max(...rows.map((r) => r.length)), q = await browser.newPage({ viewport: { width: Math.round(width * 0.8) * most, height: Math.round(height * 0.56 * 0.8) * rows.length } });
