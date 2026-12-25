@@ -33,7 +33,7 @@ const FRAG = `
 uniform float seed, dense; uniform vec3 tint; varying float vU, vT, vP, vD;
 float strand(float at, float w) { float d = (vU - at) / w; return exp(-d * d); }
 void main() {
-  float side = 1.0 - smoothstep(0.26, 0.5, abs(vU)), up = smoothstep(0.0, 0.2, vT) * pow(1.0 - vT, 1.1);
+  float side = 1.0 - smoothstep(0.26, 0.5, abs(vU)), up = smoothstep(0.0, 0.2, vT) * pow(max(0.0, 1.0 - vT), 1.1);
   float w = 0.05 + 0.07 * vT; // a few strands inside the veil, each wandering and coming and going by itself
   float s = strand(-0.27 + 0.09 * sin(vP * 1.3 + seed), w) * (0.55 + 0.45 * sin(vP * 1.9 + seed * 3.0))
           + strand(0.02 + 0.13 * sin(vP * 1.1 + seed * 2.0), w * 1.5) * (0.6 + 0.4 * sin(vP * 1.5 + seed * 5.0))

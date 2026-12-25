@@ -45,7 +45,7 @@ export function chinaPlate(id) {
     const edge = new THREE.CatmullRomCurve3(Array.from({ length: 180 }, (_, i) => { const a = (i / 180) * TAU, r = f(R, a); return new THREE.Vector3(Math.cos(a) * r, 0.3, Math.sin(a) * r); }), true);
     return { well: turned(WELL, f), rim: turned(RIM, f), under: turned([[R, 0.29], [1.95, 0.17], [1.6, 0.07], [1.45, 0.05], [1.4, 0], [1.32, 0], [1.28, 0.04], [0.001, 0.04]], f), edge: new THREE.TubeGeometry(edge, 360, 0.026, 8, true) };
   });
-  const m = once('m' + id, () => { const o = { roughness: rough, side: THREE.DoubleSide, envMapIntensity: 0.9 }; return { well: new THREE.MeshStandardMaterial({ ...o, color: s.well }), rim: new THREE.MeshStandardMaterial({ ...o, map: rimMap(id) }), edge: s.edge ? new THREE.MeshStandardMaterial({ color: s.edge, roughness: 0.5 }) : new THREE.MeshStandardMaterial({ color: '#d9a64e', metalness: 0.9, roughness: 0.28 }) }; });
+  const m = once('m' + id, () => { const rustic = !!s.rough, o = { roughness: rough, clearcoat: rustic ? 0.16 : 0.72, clearcoatRoughness: rustic ? 0.44 : 0.14, side: THREE.DoubleSide, envMapIntensity: rustic ? 0.85 : 1.05 }; return { well: new THREE.MeshPhysicalMaterial({ ...o, color: s.well }), rim: new THREE.MeshPhysicalMaterial({ ...o, map: rimMap(id) }), edge: s.edge ? new THREE.MeshStandardMaterial({ color: s.edge, roughness: 0.5 }) : new THREE.MeshStandardMaterial({ color: '#d9a64e', metalness: 0.9, roughness: 0.26 }) }; });
   add(g, e.well, m.well); add(g, e.rim, m.rim); add(g, e.under, m.well); add(g, e.edge, m.edge); for (const o of g.children) o.scale.set(FIT, 1, FIT); return g;
 }
 // A square of banana leaf laid in the middle.
