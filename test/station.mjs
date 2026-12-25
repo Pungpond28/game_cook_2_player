@@ -1,3 +1,4 @@
+// ANY=1 counts every kind of step in NTH, not only the cooking ones.
 // The one-screen pan, action by action. Usage: [NTH=0] [LEVEL=1] node test/station.mjs <out dir> <dish,ids> [WxH] — one contact sheet per dish
 import { chromium } from 'playwright-core';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -13,7 +14,7 @@ for (const id of ids.split(',')) {
   const holder = view(r, 0, 4000).holder, v = view(r, holder, 4000), ck = 1 - holder; tick(r, 60000); let seq = 0, nth = +(process.env.NTH ?? 0), on = false, at = -1; const shots = [], snap = async (t) => shots.push([t, (await p.screenshot({ type: 'jpeg', quality: 80 })).toString('base64')]);
   for (const a of perfect(v.recipe.task, v.recipe.answer)) {
     const w = r.round.work.at, step = v.recipe.task.steps[w];
-    if (!on && step?.kind === 'cook' && at !== w) { at = w; if (nth-- === 0) { on = true; await p.evaluate((x) => { cook.S.status = 'open'; cook.net.on.message({ t: 'view', v: x }); }, view(r, ck, 60000)); await p.waitForTimeout(1200); await snap('start'); } }
+    if (!on && (process.env.ANY || step?.kind === 'cook') && at !== w) { at = w; if (nth-- === 0) { on = true; await p.evaluate((x) => { cook.S.status = 'open'; cook.net.on.message({ t: 'view', v: x }); }, view(r, ck, 60000)); await p.waitForTimeout(1200); await snap('start'); } }
     if (on && w !== at) break;
     handle(r, ck, { t: 'act', n: r.n, seq: ++seq, a }, 60000);
     if (on) { if (a.k === 'done') break; await p.evaluate((x) => cook.act(x), a); const n = JSON.stringify(a).slice(5, 40); if (['egg', 'spoon', 'oil'].includes(a.k)) { await p.waitForTimeout(a.k === 'egg' ? 380 : 600); await snap(n + ' a'); await p.waitForTimeout(500); await snap(n + ' b'); await p.waitForTimeout(700); } else if (a.k === 'count') { await p.waitForTimeout(150); await snap(n + ' a'); await p.waitForTimeout(700); } else { await p.waitForTimeout(700); } if (a.k !== 'egg') await snap(n); }

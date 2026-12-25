@@ -48,9 +48,12 @@ for (const act of acts) {
   if (act.k === 'done') { if (await S(C, `S.work.at===${act.at}`)) await C.tap('[data-do=done]'); }
   else if (act.k === 'heat') await C.tap(`[data-do=heat][data-v="${act.v}"]`);
   else if (act.k === 'prep') { await C.tap('[data-do=work]'); await C.waitForTimeout(350); await shot(C, `${at}-${act.step}`); } // a shrimp: head, shell, vein
+  else if (act.k === 'dry') { await C.tap('[data-do=work]'); await C.waitForTimeout(500); await shot(C, 'dry'); }
+  else if (act.k === 'flip') { await C.waitForFunction((s) => cook.S.side >= s - 0.05, act.s, { polling: 'raf', timeout: 15000 }); await C.tap('[data-do=work]'); await C.waitForTimeout(300); await shot(C, 'flip'); }
   else if (act.k === 'count') await C.tap('[data-do=work]');
   else if (['pick', 'add', 'egg', 'spoon'].includes(act.k)) {
     if (act.k === 'pick' && kind === 'pick') { const s = await S(C, 'S.slot'); if (s !== act.slot) await C.tap(`[data-do=slot][data-v="${act.slot}"]`); await C.waitForTimeout(250); }
+    if (act.k === 'add' && await S(C, 'S.task.steps[S.work.at].hot')) { await C.waitForFunction(() => cook.S.warmth > 0.95, null, { timeout: 9000 }); await shot(C, 'hot-pan'); }
     const id = act.k === 'egg' ? 'egg' : act.id ?? act.ref, desc = await C.evaluate((x) => { const i = cook.kitchen.spots.findIndex((s) => s.id === x); return i; }, id);
     if (desc < 0) throw new Error(`no spot for ${id}`);
     const box = await C.evaluate((i) => { const r = cook.kitchen.spots[i].el.getBoundingClientRect(); const x = r.x + r.width / 2, y = r.y + r.height / 2; return { x, y, w: r.width, h: r.height, hit: document.elementFromPoint(x, y)?.closest('.spot') === cook.kitchen.spots[i].el }; }, desc);

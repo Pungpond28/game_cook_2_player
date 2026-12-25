@@ -135,7 +135,8 @@ export const newWork = (task) => ({ at: 0, picks: {}, st: task.steps.map(blank) 
 export const resolve = (task, picks, ref) => (ref[0] === '@' ? picks[`slot:${ref.slice(1)}`] ?? task.given[`slot:${ref.slice(1)}`] : ref);
 export const isShrimpStep = (task, picks, s) => s?.kind === 'chop' && resolve(task, picks, s.item) === 'shrimp';
 /** Made ready with the hands or the side of the knife only: nothing is cut. */
-const byHand = (task, picks, s) => !!s?.crush || isShrimpStep(task, picks, s);
+/** Prepared with the knife in set stages, never chopped freely. */
+export const byHand = (task, picks, s) => !!s?.crush || isShrimpStep(task, picks, s);
 export const prepOf = (task, picks, s) => (s?.crush ? CRUSH : s?.kind === 'chop' && !s.cooked && PREP[resolve(task, picks, s.item)]) || [];
 /** The next thing to do before the knife may chop. What is cut already was peeled, or comes from a room older than the peeling. */
 export const nextPrep = (task, picks, s, w) => (w.cuts?.length || w.cross?.length ? undefined : prepOf(task, picks, s)[w.prep?.length ?? 0]);
