@@ -285,14 +285,100 @@ export function makeSlate() {
   if (!p) return g; // it is drawn again when the scan is here
   const o = new THREE.Mesh(stoneGeo(p[0]), stone(p[1])), k = 4.55, b = p[0].boundingBox ?? (p[0].computeBoundingBox(), p[0].boundingBox); o.scale.setScalar(k); o.rotation.y = Math.PI / 2; o.position.y = SLATE - b.max.y * k; o.castShadow = o.receiveShadow = true; g.add(o); return g;
 }
+/** Thick velvety black-pepper demi-glace surface texture + viscous bump map with suspended cracked pepper flecks. */
+const pepperSauceMaps = () => kept('peppersaucemaps', () => {
+  const S = 512, H = S / 2, col = document.createElement('canvas'), bmp = document.createElement('canvas');
+  col.width = col.height = bmp.width = bmp.height = S;
+  const cx = col.getContext('2d'), bx = bmp.getContext('2d');
+  // Deep velvety reduced demi-glace gradient: warm glossy center, deeper pool near ceramic rim
+  const g = cx.createRadialGradient(H * 0.92, H * 0.9, 12, H, H, H);
+  g.addColorStop(0, '#5a361b'); g.addColorStop(0.45, '#462813'); g.addColorStop(0.8, '#331c0d'); g.addColorStop(1, '#221107');
+  cx.fillStyle = g; cx.fillRect(0, 0, S, S);
+  bx.fillStyle = '#808080'; bx.fillRect(0, 0, S, S);
+  // Subtle thick butter-cream reduction swirls + viscous relief
+  for (let i = 0; i < 22; i++) {
+    const a = hash(i, 1.3, 4.7) * TAU, r = (0.12 + hash(i, 2.9, 1.1) * 0.68) * H, span = 0.6 + hash(i, 5.1, 3.2) * 1.4;
+    cx.strokeStyle = i % 3 ? 'rgba(116,74,40,0.16)' : 'rgba(34,17,7,0.22)'; cx.lineWidth = 10 + hash(i, 7.3, 2.4) * 20; cx.lineCap = 'round';
+    cx.beginPath(); cx.arc(H + (hash(i, 8.2, 0.5) - 0.5) * 32, H + (hash(i, 0.9, 6.4) - 0.5) * 32, r, a, a + span); cx.stroke();
+    bx.strokeStyle = i % 2 ? 'rgba(215,215,215,0.16)' : 'rgba(55,55,55,0.16)'; bx.lineWidth = 14 + hash(i, 4.4, 9.1) * 22; bx.lineCap = 'round';
+    bx.beginPath(); bx.arc(H, H, r, a, a + span); bx.stroke();
+  }
+  // Finely & coarsely cracked black pepper flecks suspended at different depths in the thick gravy
+  for (let i = 0; i < 240; i++) {
+    const ang = hash(i, 3.1, 7.7) * TAU, rad = Math.sqrt(hash(i, 9.2, 2.3)) * H * 0.92;
+    const px = H + Math.cos(ang) * rad, py = H + Math.sin(ang) * rad, deep = hash(i, 4.8, 6.1) > 0.45;
+    const sz = (deep ? 2.2 : 1.5) + hash(i, 6.5, 1.9) * (deep ? 3.8 : 4.2), rot = hash(i, 2.2, 8.8) * TAU;
+    cx.save(); cx.translate(px, py); cx.rotate(rot);
+    cx.fillStyle = deep ? 'rgba(26,14,7,0.42)' : (hash(i, 1.7, 5.3) > 0.72 ? 'rgba(104,76,48,0.82)' : 'rgba(20,13,9,0.88)');
+    cx.beginPath(); cx.ellipse(0, 0, sz, sz * (0.45 + hash(i, 8.4, 3.7) * 0.45), 0, 0, TAU); cx.fill(); cx.restore();
+    if (!deep) { bx.fillStyle = 'rgba(240,240,240,0.45)'; bx.beginPath(); bx.arc(px, py, sz * 1.15, 0, TAU); bx.fill(); }
+  }
+  const map = new THREE.CanvasTexture(col), bump = new THREE.CanvasTexture(bmp);
+  map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = bump.anisotropy = 8;
+  return [map, bump];
+});
+/** Thick undulating gravy surface with a gentle meniscus clinging up the inside of the ramekin. */
+const saucePoolGeo = () => kept('saucepool', () => {
+  const R = 0.408, rings = 12, segs = 48, pos = [0, 0.006, 0], uv = [0.5, 0.5], idx = [];
+  for (let r = 1; r <= rings; r++) {
+    const rho = r / rings, rad = rho * R, men = 0.022 * rho ** 4;
+    for (let s = 0; s < segs; s++) {
+      const a = (s / segs) * TAU, x = Math.cos(a) * rad, z = Math.sin(a) * rad;
+      const swell = (1 - rho * rho) * (0.007 + 0.005 * Math.sin(a * 2 + rho * 5.2) + 0.004 * noise(x * 7.5 + 2, 0.5, z * 7.5 + 4));
+      pos.push(x, men + swell, z); uv.push(0.5 + x / (R * 2), 0.5 + z / (R * 2));
+    }
+  }
+  for (let s = 0; s < segs; s++) idx.push(0, 1 + (s + 1) % segs, 1 + s);
+  for (let r = 0; r < rings - 1; r++) for (let s = 0; s < segs; s++) {
+    const a = 1 + r * segs + s, b = 1 + r * segs + (s + 1) % segs, c = a + segs, d = b + segs;
+    idx.push(a, b, c, b, d, c);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals(); return g;
+});
+/** Smaller, irregularly-shaped crushed and whole black peppercorns scattered unevenly, partially submerged in the thick gravy. */
+const pepperCornsGeo = () => kept('peppercorns', () => {
+  const base = new THREE.IcosahedronGeometry(1, 1), bp = base.attributes.position, bi = base.index, pos = [], col = [], idx = [];
+  const dark = C('#1b120d'), husk = C('#302016'), core = C('#624730'), c = new THREE.Color(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3();
+  // Hand-tuned uneven organic clusters (some close pairs, some solo, varied sizes 0.013..0.026 — never a uniform grid)
+  const spots = [
+    [-0.17, -0.09, 0.023, 0.42], [-0.12, -0.14, 0.015, 0.35], [-0.24, 0.07, 0.018, 0.38],
+    [-0.04, -0.22, 0.021, 0.4], [0.06, -0.16, 0.014, 0.32], [0.16, -0.18, 0.024, 0.44],
+    [-0.06, 0.02, 0.025, 0.45], [0.01, 0.07, 0.016, 0.36], [0.09, -0.02, 0.019, 0.38],
+    [0.23, -0.03, 0.017, 0.36], [0.19, 0.08, 0.022, 0.42], [0.27, 0.12, 0.014, 0.32],
+    [-0.15, 0.16, 0.022, 0.41], [-0.08, 0.23, 0.016, 0.34], [0.05, 0.21, 0.021, 0.4],
+    [0.13, 0.19, 0.013, 0.3], [-0.26, -0.04, 0.015, 0.34], [0.02, -0.09, 0.014, 0.33],
+  ];
+  spots.forEach(([sx, sz, rad, peek], k) => {
+    const start = pos.length / 3, rx = 0.78 + hash(k, 1.7, 3.3) * 0.52, ry = 0.65 + hash(k, 4.1, 2.9) * 0.42, rz = 0.78 + hash(k, 6.8, 5.2) * 0.5;
+    q.setFromEuler(e.set(hash(k, 2.1, 9.4) * TAU, hash(k, 7.3, 1.8) * TAU, hash(k, 5.5, 8.2) * TAU));
+    const cracked = hash(k, 3.9, 6.7) > 0.58, y0 = (peek - 0.55) * rad * 1.4;
+    for (let i = 0; i < bp.count; i++) {
+      v.fromBufferAttribute(bp, i);
+      const lump = 1 + 0.22 * noise(v.x * 2.4 + k * 3.1, v.y * 2.4 + k, v.z * 2.4 - k * 1.7);
+      v.set(v.x * rx * lump, v.y * ry * lump, v.z * rz * lump).applyQuaternion(q);
+      pos.push(sx + v.x * rad, y0 + v.y * rad, sz + v.z * rad);
+      c.copy(dark).lerp(husk, clamp(0.45 + 0.55 * noise(v.x * 4 + k, v.y * 4, v.z * 4), 0, 1));
+      if (cracked && v.y > 0.15) c.lerp(core, 0.55);
+      col.push(c.r, c.g, c.b);
+    }
+    if (bi) for (let i = 0; i < bi.count; i++) idx.push(start + bi.getX(i));
+    else for (let i = 0; i < bp.count; i++) idx.push(start + i);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx); g.computeVertexNormals(); return g;
+});
 /** The small black bowl of pepper sauce, `w` wide. */
 export function sauceCup(w) {
-  const g = new THREE.Group(), bowl = pieceOf('ramekin'), top = pieceOf('pepper_sauce'), add = (geo, m, y, k) => { const o = new THREE.Mesh(geo, m); o.scale.setScalar(k); o.position.y = y; o.castShadow = o.receiveShadow = true; g.add(o); return o; }; if (!bowl || !top) return g;
-  const h = bowl[0].boundingBox ?? (bowl[0].computeBoundingBox(), bowl[0].boundingBox), at = w * 0.33; add(bowl[0], bowl[1], -h.min.y * w, w);
-  const topMat = kept('saucegloss', () => { const m = new THREE.MeshPhysicalMaterial({ map: top[1].map ?? null, normalMap: top[1].normalMap ?? null, color: '#5a5752', roughness: 0.2, clearcoat: 0.85, clearcoatRoughness: 0.14, envMapIntensity: 1.25 }); return m; });
-  add(top[0], topMat, at, w * 0.78).castShadow = false;
-  const pool = add(kept('pool', () => new THREE.CircleGeometry(0.403, 64).rotateX(-Math.PI / 2)), kept('poolmat', () => new THREE.MeshPhysicalMaterial({ color: '#40301f', roughness: 0.14, clearcoat: 0.92, clearcoatRoughness: 0.1, bumpMap: ripple(), bumpScale: 0.9, envMapIntensity: 1.3 })), w * 0.285, w);
-  pool.castShadow = false; return g;
+  const g = new THREE.Group(), bowl = pieceOf('ramekin'), add = (geo, m, y, k) => { const o = new THREE.Mesh(geo, m); o.scale.setScalar(k); o.position.y = y; o.castShadow = o.receiveShadow = true; g.add(o); return o; }; if (!bowl) return g;
+  const h = bowl[0].boundingBox ?? (bowl[0].computeBoundingBox(), bowl[0].boundingBox); add(bowl[0], bowl[1], -h.min.y * w, w);
+  const [map, bumpMap] = pepperSauceMaps();
+  const pool = add(saucePoolGeo(), kept('poolmat2', () => new THREE.MeshPhysicalMaterial({ map, bumpMap, bumpScale: 0.95, roughness: 0.13, clearcoat: 0.96, clearcoatRoughness: 0.07, envMapIntensity: 1.4 })), w * 0.305, w);
+  pool.castShadow = false;
+  const corns = add(pepperCornsGeo(), kept('cornmat', () => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.24, clearcoat: 0.9, clearcoatRoughness: 0.1, envMapIntensity: 1.3 })), w * 0.312, w);
+  corns.castShadow = false; return g;
 }
 /** The vegetables and the pepper sauce, always the same ones and always there together, so they never say which garnish is right. */
 export function beside(g) {

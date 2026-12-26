@@ -73,11 +73,11 @@ const carrotMat = () => kept('carrot', () => { const m = scan('carrot_cut', true
 
 // [what, which half (2: whole), x, z, longest side, turn, tip, roll]: tip near PI lays the cut face down.
 const LAID = [
-  ['broccoli3', 0, 1.0, 1.09, 0.45, 2.35, Math.PI], ['broccoli3', 1, 1.82, 0.67, 0.46, -1.15, Math.PI, 0.08], ['mushroom', 0, 1.6, 0.02, 0.36, 0.45, 0.12], ['mushroom', 1, 1.24, 0.6, 0.36, -0.55, 0.1],
-  ['cherry', 0, 0.5, 1.08, 0.38, 0.5, Math.PI, 0.06], ['cherry', 1, 1.95, -0.02, 0.38, 2.1, Math.PI, -0.06], ['cherry', 0, 1.92, 1.1, 0.38, -1.1, Math.PI, 0.08],
-  ['spears', 2, 0.96, 0.25, 0.62, 1.62],
+  ['broccoli3', 0, 1.23, 0.12, 0.53, 0.55, Math.PI], ['broccoli3', 1, 1.8, -0.06, 0.5, -2.4, Math.PI - 0.25, 0.22], ['mushroom', 0, 0.99, 0.4, 0.39, 0.55, 0.14], ['mushroom', 1, 1.12, 0.78, 0.38, -0.65, 0.24, 0.14],
+  ['cherry', 0, 0.46, 1.1, 0.49, 0.4, 0.18, 0.15], ['cherry', 1, 0.88, 1.13, 0.5, 2.1, 0.34, -0.2], ['cherry', 0, 0.72, 0.87, 0.46, -1.2, 0.28, 0.24],
+  ['spears', 2, 1.46, 1.09, 0.74, 1.88],
 ];
-const STICKS = [[0.95, 0.78, -0.45, 0.43], [1.47, 0.96, -0.5, 0.56], [1.78, 0.31, -0.06, 0.52]];
+const STICKS = [[1.68, 0.42, -0.07, 0.56], [1.62, 0.57, 0.09, 0.58], [1.68, 0.71, -0.03, 0.55], [1.66, 0.57, 0.62, 0.58]];
 /** A fork and a knife side by side along the edge of the slate, handles facing the diner at the served angle. */
 function cutlery(g) {
   const p = partsOf('cutlery'); if (!p) return; // it is drawn again when they are here
@@ -91,6 +91,6 @@ function cutlery(g) {
 export function vegetables(g) {
   const lay = (geo, m, k, turn, tip, roll, x, z, most, name) => { const o = new THREE.Mesh(geo, m); o.scale.setScalar(k); o.rotation.set(tip, turn, roll, 'YXZ'); o.castShadow = o.receiveShadow = true; o.name = 'side'; o.userData.piece = name; settle(g, o, x, z, most); };
   for (const [id, way, x, z, k, turn = 0, tip = 0, roll = 0] of LAID) { const p = way === 2 ? pieceOf(id, true) : halfOf(id, way); if (p) lay(p[0], p[1], k, turn, tip, roll, x, z, id === 'mushroom' ? 0.4 : 0.5, id); }
-  STICKS.forEach(([x, z, turn, k = 0.62], i) => lay(stick(i), carrotMat(), k, turn, 0, 0, x, z, 0.25, 'carrot'));
+  STICKS.forEach(([x, z, turn, k = 0.62], i) => lay(stick(i), carrotMat(), k, turn, 0, 0, x, z, i === 3 ? 0.15 : 0.28, 'carrot'));
   cutlery(g);
 }
