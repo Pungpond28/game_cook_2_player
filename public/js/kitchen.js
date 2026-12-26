@@ -19,7 +19,7 @@ import { counterMaps } from './textures.js';
 import { flameMap, makeSteam } from './air.js';
 import { Oil } from './oil.js';
 import { tipOut, sprinkle as dropOn } from './serve.js';
-import { dress } from './dress.js';
+import { dress, place } from './dress.js';
 import { marketTexture, coverFit, lampRoom, bladeRoom } from './backdrop.js';
 import { ITEMS, SAUCES } from './dishes.js';
 import { wholeCut, half, halfMat } from './steak.js';
@@ -201,7 +201,7 @@ export class Kitchen {
       this.sauce.material.color.copy(this.sauceColor);
       this.pourGear();
     }
-    if (k === 'plate' || k === 'dish') { this.plate = makePlate(desc.look, desc.foods, desc.garnish, desc.extra); this.hero.add(this.plate); this.plateShadow = this.contact(this.plate.children[0], this.plate); this.plate.rotation.y = viewOf(desc.look).turn ?? (desc.look[0] === 'steak' ? 0.15 : 0); { const top = new THREE.Box3().setFromObject(this.plate).max.y; const w = desc.look[0] === 'soup' ? 1.85 : PLATE_R + 0.04; this.box = [w, Math.min(1.7, Math.max(0.7, top)), desc.look[0] === 'steak' ? 2.5 : w]; } if (k === 'dish') this.hero.add(makeSetting(desc.sticks, desc.leaf)); this.spinning = k === 'dish' && !desc.still; if (desc.steam) this.steamAt = [0, 0.45, 0.1]; }
+    if (k === 'plate' || k === 'dish') { this.plate = makePlate(desc.look, desc.foods, desc.garnish, desc.extra); this.hero.add(this.plate); this.plateShadow = this.contact(this.plate.children[0], this.plate); this.plate.rotation.y = viewOf(desc.look).turn ?? (desc.look[0] === 'steak' ? 0.15 : 0); { const top = new THREE.Box3().setFromObject(this.plate).max.y; const w = desc.look[0] === 'soup' ? 1.85 : PLATE_R + 0.04; this.box = [w, Math.min(1.7, Math.max(0.7, top)), desc.look[0] === 'steak' ? 2.5 : w]; } if (k === 'dish') { this.hero.add(makeSetting(desc.sticks, desc.leaf)); place(this.hero, this.dish); } this.spinning = k === 'dish' && !desc.still; if (desc.steam) this.steamAt = [0, 0.45, 0.1]; }
     this.resetView(true);
 
     for (const d of desc.spots ?? []) this.addSpot(d);

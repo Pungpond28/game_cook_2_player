@@ -4,6 +4,7 @@ import { LOOKS } from './looks.js';
 import { marketTexture } from './backdrop.js';
 import { onArrival } from './assets.js';
 import { modelOf } from './extras.js';
+import { PLATE_R } from './china.js';
 
 export const LIGHT = { sun: 1, tint: '#ffe3bd', side: 0, high: 1, fill: 1, rim: 1, shade: 1, expo: 1, contrast: 1, sat: 1 };
 export const BACK = { sky: null, lamp: null, dark: 1, glow: 1, many: 1, big: 1, x: 0, y: 0, zoom: 1 };
@@ -20,6 +21,13 @@ function things(k) {
     o.position.set(e.x ?? 0, -new THREE.Box3().setFromObject(o, true).min.y, e.z ?? 0); o.castShadow = o.receiveShadow = true; o.userData.put = `thing${i}`; o.userData.tone = 'item:' + e.model; k.decor.add(o);
   });
 }
+/** Moves what always stands on the table to where the owner put it. */
+export function place(root, dish) {
+  const own = LOOKS[dish]?.props;
+  root?.traverse((o) => { const n = o.userData.prop; if (!n) return; const p = own?.[n] ?? {}, [x, z] = o.userData.home, s = p.size ?? 1; o.position.set(p.x ?? x, 0, p.z ?? z); o.rotation.y = p.turn ?? 0; o.scale.setScalar(s); o.visible = !p.off; o.userData.put = 'prop_' + n; if (o.userData.rim) o.position.y = lift(o, s) - o.userData.rim * s; });
+}
+/** Chopsticks lie across the rim of the plate; beside it, on the table. */
+function lift(o, s) { const a = o.rotation.y + 1.42, c = Math.cos(a), n = -Math.sin(a), { x, z } = o.position, t = Math.max(-1.4 * s, Math.min(1.4 * s, -(x * c + z * n))); return Math.hypot(x + c * t, z + n * t) < PLATE_R ? o.userData.rim : 0.05 * s; }
 /** Puts the settings of the dish on show into the kitchen; without any it is the kitchen as built. */
 export function dress(k) {
   const own = LOOKS[k.dish] ?? {}, l = { ...LIGHT, ...own.light }, b = { ...BACK, ...own.back };
@@ -29,7 +37,7 @@ export function dress(k) {
   const paint = PAINT.every((n) => b[n] === BACK[n]) ? '' : JSON.stringify(PAINT.map((n) => b[n]));
   if ((k.painted ?? '') !== paint) { const old = k.market; k.plain ??= old; k.market = k.scene.background = paint ? marketTexture(b) : k.plain; k.painted = paint; if (old !== k.plain) old.dispose(); }
   k.market.userData.at = [b.x, b.y, b.zoom];
-  k.props.traverse((o) => { const n = o.userData.prop; if (!n) return; const p = own.props?.[n] ?? {}, [x, z] = o.userData.home; o.position.x = p.x ?? x; o.position.z = p.z ?? z; o.rotation.y = p.turn ?? 0; o.scale.setScalar(p.size ?? 1); o.visible = !p.off; o.userData.put = 'prop_' + n; });
+  place(k.props, k.dish); place(k.hero, k.dish);
   if (!k.decor) { k.scene.add(k.decor = new THREE.Group()); onArrival(() => { if (LOOKS[k.dish]?.things?.length) { things(k); k.stale = true; } }); }
   things(k);
 }

@@ -1,0 +1,6 @@
+// What can be set about colours, light, background and the table: [label, lowest, highest, step, as built]. Used by the page (sliders) and the server (what it lets through).
+export const TONE = { light: ['สว่าง–มืด', 0.3, 2, 0.01, 1], sat: ['ความสดของสี', 0, 2, 0.01, 1], hue: ['เฉดสี °', -180, 180, 1, 0], contrast: ['ความคมชัด', 0.5, 2, 0.01, 1], gloss: ['ด้าน–เงา', -1, 1, 0.01, 0] };
+export const PICK = { mix: ['เข้มของสีที่เลือก', 0, 1, 0.01, 1] };
+export const LIGHT = { expo: ['สว่างทั้งภาพ', 0.3, 2, 0.01, 1], contrast: ['ความคมชัด', 0.6, 1.6, 0.01, 1], sat: ['ความสดของสี', 0, 2, 0.01, 1], sun: ['แสงหลัก', 0, 3, 0.01, 1], side: ['ทิศของแสง °', -180, 180, 1, 0], high: ['แสงสูง–ต่ำ', 0.3, 2, 0.01, 1], shade: ['เงาเข้ม–จาง', 0, 1, 0.01, 1], fill: ['แสงรอบ ๆ', 0, 3, 0.01, 1], rim: ['แสงขอบ', 0, 4, 0.01, 1] };
+export const BACK = { dark: ['สว่าง–มืด', 0, 3, 0.01, 1], glow: ['แสงของดวงไฟ', 0, 2, 0.01, 1], many: ['จำนวนดวงไฟ', 0, 2, 0.01, 1], big: ['ขนาดดวงไฟ', 0.3, 3, 0.01, 1], x: ['เลื่อนข้าง', -0.5, 0.5, 0.01, 0], y: ['เลื่อนขึ้นลง', -0.5, 0.5, 0.01, 0], zoom: ['ซูมฉาก', 1, 4, 0.01, 1] };
+export const COLOURS = { light: { tint: ['สีของแสง', '#ffe3bd'] }, back: { sky: ['สีฉากหลัง', '#4a2718'], lamp: ['สีดวงไฟ', '#ff963e'] } };
