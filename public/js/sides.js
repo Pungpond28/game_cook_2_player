@@ -73,11 +73,11 @@ const carrotMat = () => kept('carrot', () => { const m = scan('carrot_cut', true
 
 // [what, which half (2: whole), x, z, longest side, turn, tip, roll]: tip near PI lays the cut face down.
 const LAID = [
-  ['broccoli3', 0, 1.12, 0.12, 0.56, 2.5, Math.PI], ['broccoli3', 1, 1.68, 0.1, 0.54, 0.7, 0.3], ['mushroom', 0, 1.0, 0.58, 0.42, 0.5, 0.1], ['mushroom', 1, 1.15, 0.96, 0.4, -0.4, 0.1],
-  ['cherry', 0, 0.58, 1.06, 0.36, 0.3, 0.35], ['cherry', 1, 0.9, 1.2, 0.36, 2, 0.3, 0.2], ['cherry', 0, 0.38, 1.2, 0.34, 1.2, -0.2, 0.3], ['cherry', 1, 0.74, 0.74, 0.32, 4, 0.25],
-  ['spears', 2, 1.72, 1.08, 0.85, 1.75],
+  ['broccoli3', 0, 1.22, 0.14, 0.54, 0.6, Math.PI], ['broccoli3', 1, 1.79, -0.14, 0.52, -2.55, Math.PI, 0.12], ['mushroom', 0, 0.98, 0.54, 0.4, 0.65, 0.1], ['mushroom', 1, 1.09, 0.94, 0.39, -0.55, 0.1],
+  ['cherry', 0, 0.3, 1.06, 0.35, 0.45, 0.28, 0.12], ['cherry', 1, 0.53, 1.15, 0.35, 2.25, 0.3, -0.14], ['cherry', 0, 0.66, 0.9, 0.33, -0.9, 0.22, 0.22], ['cherry', 1, 0.79, 1.14, 0.34, 3.85, 0.25, -0.1],
+  ['spears', 2, 1.45, 1.03, 0.78, 1.88],
 ];
-const STICKS = [[1.6, 0.42, 0.1], [1.59, 0.56, 0.16], [1.62, 0.7, 0.04], [1.6, 0.56, 0.36]];
+const STICKS = [[1.58, 0.36, 0.3], [1.64, 0.5, 0.36], [1.7, 0.65, 0.31], [1.64, 0.5, 0.56]];
 /** A fork and a knife side by side along the left edge of the slate. */
 function cutlery(g) {
   const p = partsOf('cutlery'); if (!p) return; // it is drawn again when they are here
