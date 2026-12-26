@@ -105,6 +105,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/studio/ping') { seen = Date.now(); return json(200, { studio: 'cook-duo', version: VERSION, try: !!TRY }); }
     if (p === '/studio/api/files') return json(200, { files: files(), imported: (await current()).imported });
+    if (p === '/studio/perfect.js') return send(200, TYPES.js, fs.readFileSync(path.join(ROOT, 'test/perfect.mjs'), 'utf8').replaceAll('../public/js/', '/js/')); // the cook who does everything right, to get to every station
     if (p === '/studio') { res.writeHead(302, { location: '/studio/' }); return res.end(); }
     const base = p.startsWith('/studio/') ? HERE : TRY && fs.existsSync(path.join(TRY, p)) && /^\/(js\/(layout|looks)\.js|dish\/\w+\.webp)$/.test(p) ? TRY : PUB, rel = p.startsWith('/studio/') ? p.slice(8) : p.slice(1), f = path.resolve(base, rel || 'index.html');
     if (!f.startsWith(base + path.sep) || !fs.existsSync(f) || !fs.statSync(f).isFile()) return send(404, 'text/plain', 'not found');

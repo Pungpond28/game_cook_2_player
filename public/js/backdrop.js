@@ -42,9 +42,10 @@ export function marketTexture({ sky: top = null, lamp = null, dark = 1, glow: sh
 
 // Fill the view without stretching, keeping the lights at the top.
 export function coverFit(t, aspect) {
-  const a = t.userData.aspect, [x = 0, y = 0, zoom = 1] = t.userData.at ?? [];
+  const a = t.userData.aspect, [x = 0, y = 0, near = 1] = t.userData.at ?? [];
   if (aspect > a) { t.repeat.set(1, a / aspect); t.offset.set(0, 1 - a / aspect); }
   else { t.repeat.set(aspect / a, 1); t.offset.set((1 - aspect / a) / 2, 0); }
+  const zoom = Math.max(near, x && t.repeat.x / (1 - Math.abs(x)), y && t.repeat.y / (1 - Math.abs(y))); // a picture that just fits has to come nearer before it can be moved
   if (x || y || zoom !== 1) { const w = t.repeat.x / zoom, h = t.repeat.y / zoom, in1 = (v, room) => Math.min(room, Math.max(0, v)); t.offset.set(in1(t.offset.x + (t.repeat.x - w) / 2 - x, 1 - w), in1(t.offset.y + t.repeat.y - h + y, 1 - h)); t.repeat.set(w, h); } // never past the picture's edge
 }
 

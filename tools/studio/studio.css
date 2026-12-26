@@ -3,9 +3,9 @@ body{margin:0;height:100vh;display:flex;flex-direction:column;background:#1b1714
 button,select,input{font:inherit;color:inherit;background:#332b25;border:1px solid #54483d;border-radius:8px;padding:6px 12px;min-height:36px}button{cursor:pointer}button:hover:not(:disabled){background:#43382f}button:disabled{opacity:.4;cursor:default}
 :focus-visible{outline:2px solid #ffc46b;outline-offset:1px}.go{background:#c9541e;border-color:#c9541e;font-weight:600}.go:hover:not(:disabled){background:#dd6429}
 header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 14px;background:#26201b;border-bottom:1px solid #3d342c}header>i{flex:1}header b span{color:#ffb35c}nav{display:flex;gap:4px}.on{background:#6a4522;border-color:#a8702f}#state{color:#ffc46b;font-size:14px}
-main{flex:1;min-height:0}#plate{display:grid;grid-template-columns:240px 1fr 290px}
+main{flex:1;min-height:0}#plate{display:grid;grid-template-columns:240px 1fr 310px}
 aside{overflow:auto;padding:12px 14px;background:#221c18}h2{font-size:15px;margin:14px 0 8px;color:#ffcf94}h2:first-child{margin-top:0}
-#list{display:grid;gap:4px;margin-bottom:8px}#list button{text-align:left;padding:4px 10px;min-height:32px}#list .off{opacity:.45;text-decoration:line-through}.check{display:flex;gap:8px;align-items:center;margin:10px 0;font-size:14px}input[type=checkbox]{min-height:0;width:18px;height:18px;accent-color:#e2722f}
+.pieces{display:grid;gap:4px;margin-bottom:8px}.pieces button{text-align:left;padding:4px 10px;min-height:32px}.pieces .off{opacity:.45;text-decoration:line-through}.check{display:flex;gap:8px;align-items:center;margin:10px 0;font-size:14px}input[type=checkbox]{min-height:0;width:18px;height:18px;accent-color:#e2722f}
 #slots label{display:block;margin-bottom:8px;font-size:14px}#slots select{width:100%}
 #stage{display:flex;flex-direction:column;min-width:0;padding:10px}#sizes{display:flex;gap:6px;justify-content:center;margin-bottom:8px}#room{flex:1;min-height:0;position:relative;overflow:hidden}#screen{position:absolute;left:50%;top:50%;transform-origin:0 0;border-radius:10px;overflow:hidden;background:#000}#game{border:0;width:100%;height:100%;display:block}#glass{position:absolute;inset:0;touch-action:none;cursor:grab}#box{position:absolute;border:2px solid #ffc46b;border-radius:6px;pointer-events:none}#hint{margin:8px 0 0;text-align:center;font-size:13px;color:#c9b9a6}
 .row{display:grid;grid-template-columns:72px 1fr 68px;gap:8px;align-items:center;margin-bottom:6px;font-size:14px}.row input[type=range]{min-height:0;padding:0;width:100%;accent-color:#e2722f}.row input[type=number]{padding:2px 4px;min-height:30px;width:100%}.acts{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
@@ -16,3 +16,7 @@ dialog{background:#26201b;color:inherit;border:1px solid #54483d;border-radius:1
 main#plate[hidden] { display: grid !important; visibility: hidden; position: fixed; inset: 54px 0 0; z-index: -1; pointer-events: none; }
 #look{max-height:150px;object-fit:contain}
 #bringform > :has(#dobring) { position: sticky; bottom: -18px; padding: 12px 0 18px; margin-bottom: -18px; background: #26201b; }
+#stops,#sizes{flex-wrap:wrap}#stops{display:flex;gap:6px;justify-content:center;margin-bottom:6px}#stops button,#sizes button{padding:2px 10px;min-height:32px;font-size:14px}
+#side{position:sticky;top:-12px;margin:-12px -14px 12px;padding:10px 14px;background:#221c18;z-index:1}#side button{flex:1;padding:4px 2px;font-size:14px;white-space:nowrap}
+.scope{display:grid;gap:4px;margin:4px 0 10px}.scope button{text-align:left;padding:4px 10px;min-height:32px;font-size:14px}.row.pick{grid-template-columns:72px 1fr auto}.row input[type=color]{width:100%;padding:2px;min-height:32px;cursor:pointer}.row.pick button{padding:2px 8px;min-height:32px;font-size:13px}
+.pieces{grid-template-columns:1fr 1fr;font-size:14px}.pieces button{font-size:14px;padding:4px 8px;overflow-wrap:anywhere;line-height:1.35}

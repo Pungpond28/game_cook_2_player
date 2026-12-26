@@ -12,13 +12,19 @@
 </header>
 <main id="plate">
   <aside id="left">
-    <h2>ของบนจาน</h2><div id="list"></div>
+    <div id="onplate"><h2>ของบนจาน</h2><div id="list" class="pieces"></div>
     <button id="add">＋ เพิ่มของจากคลัง</button>
     <label class="check"><input type="checkbox" id="bare"> เริ่มจากจานเปล่า (ใช้แต่ของที่เพิ่มเอง)</label>
-    <h2>วัตถุดิบที่ให้ดู</h2><div id="slots"></div>
+    <h2>วัตถุดิบที่ให้ดู</h2><div id="slots"></div></div>
+    <h2>ของบนโต๊ะ</h2><div id="tabled" class="pieces"></div><button id="addthing">＋ วางของบนโต๊ะ</button>
+    <h2>สีของแต่ละอย่างในภาพ</h2><div id="tags" class="pieces"></div>
   </aside>
-  <section id="stage"><div id="sizes"></div><div id="room"><div id="screen"><iframe id="game" title="จานจริงจากเกม"></iframe><div id="glass"><div id="box" hidden></div></div></div></div><p id="hint">ลากของเพื่อย้าย · ลากที่ว่างเพื่อหมุนจาน/ก้มเงยกล้อง · ล้อเมาส์เพื่อซูม · คลิกขวาลากเพื่อเลื่อนภาพ</p></section>
-  <aside id="right"><h2 id="who">ยังไม่ได้เลือกชิ้น</h2><div id="piece"></div><h2>มุมกล้อง</h2><div id="camera"></div><button id="camreset">คืนมุมเดิม</button></aside>
+  <section id="stage"><div id="stops"></div><div id="sizes"></div><div id="room"><div id="screen"><iframe id="game" title="จานจริงจากเกม"></iframe><div id="glass"><div id="box" hidden></div></div></div></div><p id="hint">ลากของเพื่อย้าย · คลิกอะไรก็ได้ในภาพเพื่อปรับสี · ลากที่ว่างเพื่อหมุน/ก้มเงย · ล้อเมาส์ซูม · คลิกขวาลากเพื่อเลื่อนภาพ</p></section>
+  <aside id="right"><nav id="side"><button data-panel="p-piece" class="on">ชิ้น/สี</button><button data-panel="p-light">แสง</button><button data-panel="p-back">ฉากหลัง</button><button data-panel="p-cam">มุมกล้อง</button></nav>
+    <div id="p-piece"><h2 id="who">ยังไม่ได้เลือกชิ้น</h2><div id="piece"></div></div>
+    <div id="p-light" hidden><h2>แสงและเงาของเมนูนี้</h2><div id="light"></div><button id="lightreset">คืนแสงเดิม</button></div>
+    <div id="p-back" hidden><h2>ฉากด้านหลังของเมนูนี้</h2><div id="back"></div><button id="backreset">คืนฉากเดิม</button></div>
+    <div id="p-cam" hidden><h2>มุมกล้องของจานเสร็จ</h2><div id="camera"></div><button id="camreset">คืนมุมเดิม</button><p class="note" id="camnote" hidden>ตอนทำอาหารเกมจัดมุมให้เอง ปรับได้เฉพาะจานเสร็จ</p></div></aside>
 </main>
 <main id="models" hidden><div id="parts"></div></main>
 <dialog id="library"><form method="dialog"><h2>คลังโมเดล</h2><input id="find" placeholder="ค้นหา เช่น tomato หรือ มะเขือเทศ"><button>ปิด</button></form><div id="shelf"></div></dialog>
