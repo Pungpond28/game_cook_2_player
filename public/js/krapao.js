@@ -17,20 +17,20 @@ const crispyEggMaps = () => kept('thai_egg_maps', () => {
   const cx = col.getContext('2d'), bx = bmp.getContext('2d'), rx = rgh.getContext('2d');
 
   // Base creamy ivory egg white transitioning to caramelized golden-brown crispy ruffled edge
-  const g = cx.createRadialGradient(H, H, H * 0.16, H, H, H * 0.99);
+  const g = cx.createRadialGradient(H, H, H * 0.14, H, H, H * 0.99);
   g.addColorStop(0.0, '#fffef9');
-  g.addColorStop(0.56, '#fbf6e9');
-  g.addColorStop(0.73, '#f0d8a8');
-  g.addColorStop(0.84, '#d18e3b');
-  g.addColorStop(0.93, '#9a4e16');
-  g.addColorStop(1.0, '#6a2e0a');
+  g.addColorStop(0.48, '#fbf4e4');
+  g.addColorStop(0.64, '#f0d49a');
+  g.addColorStop(0.76, '#d48a2c');
+  g.addColorStop(0.88, '#9c4c12');
+  g.addColorStop(1.0, '#5e2406');
   cx.fillStyle = g; cx.fillRect(0, 0, S, S);
 
   // Roughness: tender glossy white inside, crisper drier lacy edge outside
-  const rg = rx.createRadialGradient(H, H, H * 0.2, H, H, H);
-  rg.addColorStop(0.0, '#3a3a3a');
-  rg.addColorStop(0.66, '#484848');
-  rg.addColorStop(0.85, '#8c8c8c');
+  const rg = rx.createRadialGradient(H, H, H * 0.18, H, H, H);
+  rg.addColorStop(0.0, '#323232');
+  rg.addColorStop(0.58, '#464646');
+  rg.addColorStop(0.8, '#888888');
   rg.addColorStop(1.0, '#a8a8a8');
   rx.fillStyle = rg; rx.fillRect(0, 0, S, S);
 
@@ -38,41 +38,41 @@ const crispyEggMaps = () => kept('thai_egg_maps', () => {
   bx.fillStyle = '#808080'; bx.fillRect(0, 0, S, S);
 
   // Oil-fried puffy blisters and crispy golden bubbles along the outer ring
-  for (let i = 0; i < 190; i++) {
+  for (let i = 0; i < 240; i++) {
     const a = hash(i, 1.3, 4.1) * TAU;
-    const rho = 0.34 + Math.pow(hash(i, 2.7, 8.9), 0.62) * 0.63;
+    const rho = 0.3 + Math.pow(hash(i, 2.7, 8.9), 0.58) * 0.68;
     const x = H + Math.cos(a) * rho * H, y = H + Math.sin(a) * rho * H;
-    const rad = (rho > 0.74 ? 5 + hash(i, 5.1, 2.2) * 14 : 4 + hash(i, 6.4, 3.3) * 11);
-    const crisp = clamp((rho - 0.66) / 0.3, 0, 1);
+    const rad = (rho > 0.66 ? 6 + hash(i, 5.1, 2.2) * 16 : 4 + hash(i, 6.4, 3.3) * 12);
+    const crisp = clamp((rho - 0.56) / 0.34, 0, 1);
 
     // Puffy blister highlight + browned ring
-    const bg = cx.createRadialGradient(x - rad * 0.2, y - rad * 0.2, rad * 0.1, x, y, rad);
-    if (crisp > 0.25) {
-      bg.addColorStop(0, `rgba(248, 212, 138, ${0.42 * crisp})`);
-      bg.addColorStop(0.65, `rgba(176, 98, 28, ${0.55 * crisp})`);
-      bg.addColorStop(1, `rgba(104, 46, 10, ${0.5 * crisp})`);
+    const bg = cx.createRadialGradient(x - rad * 0.2, y - rad * 0.2, rad * 0.08, x, y, rad);
+    if (crisp > 0.2) {
+      bg.addColorStop(0, `rgba(250, 214, 134, ${0.52 * crisp})`);
+      bg.addColorStop(0.58, `rgba(182, 98, 22, ${0.68 * crisp})`);
+      bg.addColorStop(1, `rgba(92, 38, 8, ${0.62 * crisp})`);
     } else {
-      bg.addColorStop(0, 'rgba(255, 255, 252, 0.55)');
-      bg.addColorStop(0.7, 'rgba(232, 220, 194, 0.28)');
+      bg.addColorStop(0, 'rgba(255, 255, 252, 0.6)');
+      bg.addColorStop(0.7, 'rgba(232, 218, 190, 0.32)');
       bg.addColorStop(1, 'rgba(210, 190, 155, 0)');
     }
     cx.fillStyle = bg; cx.beginPath(); cx.arc(x, y, rad, 0, TAU); cx.fill();
 
     // Bump dome for oil blister
     const hb = bx.createRadialGradient(x, y, 0, x, y, rad);
-    hb.addColorStop(0, `rgba(245, 245, 245, ${0.48 + 0.32 * crisp})`);
-    hb.addColorStop(0.7, `rgba(160, 160, 160, ${0.24 + 0.2 * crisp})`);
-    hb.addColorStop(1, 'rgba(85, 85, 85, 0)');
+    hb.addColorStop(0, `rgba(250, 250, 250, ${0.55 + 0.38 * crisp})`);
+    hb.addColorStop(0.68, `rgba(165, 165, 165, ${0.28 + 0.22 * crisp})`);
+    hb.addColorStop(1, 'rgba(75, 75, 75, 0)');
     bx.fillStyle = hb; bx.beginPath(); bx.arc(x, y, rad, 0, TAU); bx.fill();
   }
 
   // Fine lacy brown fried edge speckles
-  for (let i = 0; i < 140; i++) {
-    const a = hash(i, 9.1, 3.7) * TAU, rho = 0.78 + hash(i, 4.4, 7.2) * 0.2;
+  for (let i = 0; i < 180; i++) {
+    const a = hash(i, 9.1, 3.7) * TAU, rho = 0.7 + hash(i, 4.4, 7.2) * 0.28;
     const x = H + Math.cos(a) * rho * H, y = H + Math.sin(a) * rho * H;
-    const sz = 2 + hash(i, 3.2, 6.8) * 6;
-    cx.fillStyle = i % 3 ? 'rgba(130, 58, 12, 0.52)' : 'rgba(84, 34, 8, 0.45)';
-    cx.beginPath(); cx.ellipse(x, y, sz * 1.4, sz * 0.75, a, 0, TAU); cx.fill();
+    const sz = 2.5 + hash(i, 3.2, 6.8) * 7;
+    cx.fillStyle = i % 3 ? 'rgba(136, 56, 10, 0.62)' : 'rgba(78, 30, 6, 0.56)';
+    cx.beginPath(); cx.ellipse(x, y, sz * 1.45, sz * 0.72, a, 0, TAU); cx.fill();
   }
 
   const map = new THREE.CanvasTexture(col), bump = new THREE.CanvasTexture(bmp), rough = new THREE.CanvasTexture(rgh);
@@ -97,23 +97,24 @@ const yolkTex = () => kept('thai_yolk_tex', () => {
 /** Sculpted crispy-edged Thai street-food fried egg (ไข่ดาวขอบกรอบ ไข่แดงเยิ้ม), sized for draping onto the rice dome. */
 export function thaiFriedEgg() {
   const g = new THREE.Group();
-  const whiteGeo = kept('thai_egg_white_geo', () => {
-    const rings = 22, segs = 72, pos = [0, 0.088, 0], uv = [0.5, 0.5], idx = [];
+  const whiteGeo = kept('thai_egg_white_geo2', () => {
+    const rings = 24, segs = 76, pos = [0, 0.095, 0], uv = [0.5, 0.5], idx = [];
     for (let r = 1; r <= rings; r++) {
       const rho = r / rings;
       for (let s = 0; s < segs; s++) {
         const a = (s / segs) * TAU;
-        // Organic scalloped fried-egg silhouette with lively crispy lobes
-        const lobe = 1 + 0.13 * Math.sin(a * 3 + 0.7) + 0.085 * Math.sin(a * 5 - 1.1) + 0.055 * Math.cos(a * 8 + 2.3) + 0.03 * Math.sin(a * 13 + 0.4);
-        const R = 0.78 * rho * lobe;
+        // Organic scalloped fried-egg silhouette with lively crispy ruffled edge that hugs the rice dome cleanly
+        const lobe = 1 + 0.072 * Math.sin(a * 3 + 0.7) + 0.052 * Math.sin(a * 5 - 1.1) + 0.038 * Math.cos(a * 8 + 2.3) + 0.026 * Math.sin(a * 13 + 0.4);
+        const R = 0.7 * rho * lobe;
         const x = Math.cos(a) * R, z = Math.sin(a) * R;
-        // Subtle thicker pillow near the yolk, rippling puffy oil blisters toward the crispy upturned outer rim
-        const pillow = 0.085 * Math.exp(-rho * rho * 3.1);
-        const blister = Math.sin(rho * 14 + a * 3) * Math.cos(a * 7 - rho * 9) * 0.014 * Math.sin(rho * Math.PI);
-        const crispCurl = rho > 0.76 ? ((rho - 0.76) / 0.24) ** 2 * (0.042 + 0.022 * Math.sin(a * 9 + 1.2)) : 0;
-        const y = 0.026 + pillow + blister + crispCurl;
+        // Thick pillow near yolk, puffed oil-fried blisters, and crisply upturned golden ruffled edge
+        const pillow = 0.088 * Math.exp(-rho * rho * 2.9);
+        const blister = Math.sin(rho * 16 + a * 3) * Math.cos(a * 7 - rho * 11) * 0.019 * Math.sin(rho * Math.PI);
+        const crispCurl = rho > 0.72 ? ((rho - 0.72) / 0.28) ** 2 * (0.06 + 0.028 * Math.sin(a * 11 + 1.2)) : 0;
+        const y = 0.038 + pillow + blister + crispCurl;
         pos.push(x, y, z);
-        uv.push(0.5 + (x / (0.78 * 1.28)) * 0.49, 0.5 + (z / (0.78 * 1.28)) * 0.49);
+        // Map UVs tightly by normalized radial rho so the crispy golden-brown edge hugs every lobe evenly!
+        uv.push(0.5 + Math.cos(a) * rho * 0.495, 0.5 + Math.sin(a) * rho * 0.495);
       }
     }
     for (let s = 0; s < segs; s++) idx.push(0, 1 + (s + 1) % segs, 1 + s);
@@ -128,9 +129,9 @@ export function thaiFriedEgg() {
   });
 
   const [map, bumpMap, roughnessMap] = crispyEggMaps();
-  const whiteMat = kept('thai_egg_white_mat', () => new THREE.MeshPhysicalMaterial({
-    map, bumpMap, bumpScale: 0.032, roughnessMap, roughness: 0.72,
-    clearcoat: 0.62, clearcoatRoughness: 0.16, envMapIntensity: 1.15, side: THREE.DoubleSide,
+  const whiteMat = kept('thai_egg_white_mat2', () => new THREE.MeshPhysicalMaterial({
+    map, bumpMap, bumpScale: 0.065, roughnessMap, roughness: 0.76,
+    clearcoat: 0.58, clearcoatRoughness: 0.18, envMapIntensity: 1.15, side: THREE.DoubleSide,
   }));
   const w = new THREE.Mesh(whiteGeo, whiteMat); w.castShadow = w.receiveShadow = true; g.add(w);
 
@@ -148,7 +149,7 @@ export function thaiFriedEgg() {
   const yolkMat = kept('thai_egg_yolk_mat', () => new THREE.MeshPhysicalMaterial({
     map: yolkTex(), roughness: 0.07, clearcoat: 1.0, clearcoatRoughness: 0.04, envMapIntensity: 1.45,
   }));
-  const yk = new THREE.Mesh(yolkGeo, yolkMat); yk.position.set(-0.04, 0.078, -0.02); yk.castShadow = yk.receiveShadow = true; g.add(yk);
+  const yk = new THREE.Mesh(yolkGeo, yolkMat); yk.position.set(-0.04, 0.092, -0.02); yk.castShadow = yk.receiveShadow = true; g.add(yk);
 
   return tagged(g, 'item:fried_egg');
 }
@@ -233,7 +234,7 @@ export function prikNamPla(w = 0.82) {
   }
   const poolGeo = kept('pnp_pool_geo', () => new THREE.CircleGeometry(0.41, 36).rotateX(-Math.PI / 2));
   const poolMat = kept('pnp_pool_mat', () => new THREE.MeshPhysicalMaterial({
-    map: prikNamPlaMap(), roughness: 0.07, clearcoat: 1.0, clearcoatRoughness: 0.05, envMapIntensity: 1.4,
+    map: prikNamPlaMap(), roughness: 0.14, clearcoat: 0.72, clearcoatRoughness: 0.09, envMapIntensity: 0.65,
   }));
   const pool = new THREE.Mesh(poolGeo, poolMat); pool.scale.setScalar(w); pool.position.y = w * 0.31; pool.receiveShadow = true; g.add(pool);
 
@@ -244,16 +245,16 @@ export function prikNamPla(w = 0.82) {
   return tagged(g, 'item:chili');
 }
 
-/** A crisp bright-green fresh holy basil sprig perched on top of the krapao mound. */
+/** A delicate bright-green fresh holy basil sprig perched on top of the krapao mound. */
 export function freshBasilSprig() {
   const g = new THREE.Group();
   const leafGeo = kept('krapao_leaf_geo', () => {
     const sh = new THREE.Shape();
     sh.moveTo(0, 0);
-    sh.bezierCurveTo(0.26, 0.12, 0.38, 0.42, 0.24, 0.72);
-    sh.bezierCurveTo(0.14, 0.88, 0.05, 0.96, 0, 1.0);
-    sh.bezierCurveTo(-0.05, 0.96, -0.14, 0.88, -0.24, 0.72);
-    sh.bezierCurveTo(-0.38, 0.42, -0.26, 0.12, 0, 0);
+    sh.bezierCurveTo(0.24, 0.12, 0.34, 0.42, 0.22, 0.72);
+    sh.bezierCurveTo(0.13, 0.88, 0.05, 0.96, 0, 1.0);
+    sh.bezierCurveTo(-0.05, 0.96, -0.13, 0.88, -0.22, 0.72);
+    sh.bezierCurveTo(-0.34, 0.42, -0.24, 0.12, 0, 0);
     const e = new THREE.ShapeGeometry(sh, 10), p = e.attributes.position;
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = p.getY(i);
@@ -263,9 +264,9 @@ export function freshBasilSprig() {
     e.computeVertexNormals(); return e;
   });
   const m = kept('krapao_fresh_basil_mat', () => new THREE.MeshPhysicalMaterial({
-    color: '#3c9428', roughness: 0.32, clearcoat: 0.38, clearcoatRoughness: 0.24, side: THREE.DoubleSide,
+    color: '#348822', roughness: 0.34, clearcoat: 0.36, clearcoatRoughness: 0.26, side: THREE.DoubleSide,
   }));
-  for (const [ry, rx, s, dy] of [[0.2, 0.18, 0.34, 0], [2.3, 0.22, 0.32, 0.01], [-1.9, 0.2, 0.3, 0.015], [1.1, -0.1, 0.22, 0.035], [-0.9, -0.12, 0.2, 0.04]]) {
+  for (const [ry, rx, s, dy] of [[0.2, 0.22, 0.24, 0], [2.3, 0.25, 0.22, 0.008], [-1.9, 0.22, 0.21, 0.012], [1.1, -0.08, 0.16, 0.024], [-0.9, -0.1, 0.15, 0.028]]) {
     const o = new THREE.Mesh(leafGeo, m); o.scale.setScalar(s); o.rotation.set(rx, ry, 0, 'YXZ'); o.position.y = dy; o.castShadow = o.receiveShadow = true; g.add(o);
   }
   return tagged(g, 'item:basil');
@@ -274,7 +275,7 @@ export function freshBasilSprig() {
 /** Places the prik nam pla dipping cup and Thai stainless fork & spoon cleanly beside the Pad Krapao plate. */
 export function krapaoSides(g) {
   // 1. Prik nam pla dipping cup (top-right beside the plate, matching reference photo 1)
-  const pnp = place('prik_nam_pla', { x: 2.26, z: -1.16, size: 0.8 });
+  const pnp = place('prik_nam_pla', { x: 2.26, z: -1.16, size: 0.84 });
   if (!pnp.off) {
     const cup = prikNamPla(pnp.size);
     cup.position.set(pnp.x, 0, pnp.z);

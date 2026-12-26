@@ -137,7 +137,7 @@ export const DISHES = [
       cook('wok', ['garlic', '@meat', 'egg', 'rice', 'sauce_mix', '@veg'], 'toss', { as: 'ผัดข้าว', n: [2, 5], oil: true, eggs: [1, 3], sauces: [sauce('ปรุงรสในกระทะ', ['soy', 'sugar', 'pepper'], { ref: 'sauce_mix' })] }), plate('lime', 'coriander', 'tomato', 'fried_egg', 'chili')] },
   { id: 'krapao', mode: 'th', name: 'ผัดกะเพรา', look: ['krapao', '#7a3b22', ['cucumber']], avoid: ['soy', 'msg', 'pepper', 'palm'], decoys: ['pla_ra', 'tamarind', 'coconut', 'curry_green', 'curry_powder', 'chili_paste', 'lime_juice', 'vinegar'],
     slots: { meat: ['เนื้อสัตว์', 'pork_mince', 'chicken_mince', 'beef_mince', 'shrimp', 'squid'] },
-    steps: [pick('meat'), cook('mortar', ['garlic', 'chili'], 'pound', { as: 'โขลกพริกกระเทียม', n: [5, 9], swap: ['garlic', 'chili'] }),
+    steps: [pick('meat'), chop('@meat'), cook('mortar', ['garlic', 'chili'], 'pound', { as: 'โขลกพริกกระเทียม', n: [5, 9], swap: ['garlic', 'chili'] }),
       cook('wok', ['pounded', '@meat', 'sauce_mix', 'basil'], 'toss', { as: 'ผัดกะเพรา', n: [3, 6], heat: [1, 2], oil: true, sauces: [sauce('ซอสผัด', ['fish', 'oyster', 'sugar', 'dark_soy'], { ref: 'sauce_mix' })] }),
       plate('fried_egg', 'boiled_egg', 'fried_chili', 'lime', 'chili')] },
   { id: 'tomyum', mode: 'th', name: 'ต้มยำ', look: ['soup', '#e2622c'], spoons: { milk: [1, 3], fish: [2, 3] },

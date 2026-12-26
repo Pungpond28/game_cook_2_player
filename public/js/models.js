@@ -465,11 +465,12 @@ export function cutBody(id, cuts, old, prep, cross, fine, cooked) {
   if (cooked) { const c = cookedCut(cuts, cooked.sear ?? 4, cooked.burnt ?? 0), was = snap(old); c.g.userData.key = 'cooked'; return dice(layCuts(c.g, c.L, c.edges, true, was), cross, c.skin, [-0.8, 0.8], c.look ?? 'flat'); }
   if (id === 'shrimp') return shrimpBody(prep, old);
   const peeled = (id === 'garlic' || id === 'onion') && peelBody(id, cuts, old, prep, cross, fine); if (peeled) return peeled;
-  const bunch = bunchOf(id); if (bunch) return cutBunch(id, cuts, bunch, old, { cross, fine });
-  const [, shape, a, b = new THREE.Color(a).lerp(new THREE.Color('#fff'), 0.45).getStyle()] = ITEMS[id], d = bodyOf(id), g = new THREE.Group();
+  const rawId = { pork_mince: 'pork', chicken_mince: 'chicken', beef_mince: 'beef' }[id] ?? id;
+  const bunch = bunchOf(rawId); if (bunch) return cutBunch(rawId, cuts, bunch, old, { cross, fine });
+  const [, shape, a, b = new THREE.Color(a).lerp(new THREE.Color('#fff'), 0.45).getStyle()] = ITEMS[rawId], d = bodyOf(rawId), g = new THREE.Group();
   const green = shape === 'leaf', tint = green ? { vertexColors: true, roughness: 0.75 } : { roughness: shape === 'slab' ? 0.62 : 0.5, tex: shape === 'slab' ? 'meat' : 'skin' };
-  const own = meatMat(id, 'skin'), photo = own || !green && surface(id, 'skin', { roughness: shape === 'slab' ? 0.5 : 0.42, ...(id === 'shallot' && { color: new THREE.Color().setRGB(0.42, 1.5, 1.7) }) });
-  const skin = photo || mat(a, { ...tint, side: THREE.DoubleSide }), inside = green || d.box ? mat(b, { ...tint, roughness: 0.65, side: THREE.DoubleSide }) : own ? meatMat(id, 'face') : shape === 'slab' ? photo || mat(b, { ...tint, side: THREE.DoubleSide }) : crossMat(id, a, b, new THREE.Color(b).lerp(new THREE.Color('#fffbe0'), 0.5).getStyle()), edges = [0, ...cuts, 1], sy = d.y ?? 1, up = (d.box ? 0.95 * Math.SQRT1_2 : d.many ? 0.13 : Math.max(...[...Array(20)].map((_, i) => d.r(i / 19)))) * sy, seg = d.box ? 4 : green ? 110 : 30;
+  const own = meatMat(rawId, 'skin'), photo = own || !green && surface(rawId, 'skin', { roughness: shape === 'slab' ? 0.5 : 0.42, ...(rawId === 'shallot' && { color: new THREE.Color().setRGB(0.42, 1.5, 1.7) }) });
+  const skin = photo || mat(a, { ...tint, side: THREE.DoubleSide }), inside = green || d.box ? mat(b, { ...tint, roughness: 0.65, side: THREE.DoubleSide }) : own ? meatMat(rawId, 'face') : shape === 'slab' ? photo || mat(b, { ...tint, side: THREE.DoubleSide }) : crossMat(rawId, a, b, new THREE.Color(b).lerp(new THREE.Color('#fffbe0'), 0.5).getStyle()), edges = [0, ...cuts, 1], sy = d.y ?? 1, up = (d.box ? 0.95 * Math.SQRT1_2 : d.many ? 0.13 : Math.max(...[...Array(20)].map((_, i) => d.r(i / 19)))) * sy, seg = d.box ? 4 : green ? 110 : 30;
   // A bunch of leaves: deep folds that open towards the tip, pale stems at the root. Cut faces use the same folds, so slices fit together.
   const key = g.userData.key = id + !!photo, was = snap(old), ruffle = (ge, at) => { if (!green) return ge; const P = ge.attributes.position, C = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { const [t, ph] = at(P.getX(i), P.getY(i), P.getZ(i)), open = Math.max(0, Math.min(1, (t - 0.22) / 0.4)), f = Math.sin(ph * 11 + Math.sin(t * 13) * 1.6) * 0.6 + Math.sin(ph * 23 + t * 31) * 0.4, k = 1 + f * (0.1 + 0.24 * open); P.setXYZ(i, P.getX(i) * k, P.getY(i), P.getZ(i) * k); if (ge.type === 'CircleGeometry') { P.setY(i, P.getY(i) * k); P.setZ(i, 0); } const v = 0.62 + 0.38 * f * 0.9, s = 1 - open; C.set([v * (1 + s * 1.5), v * (1 + s * 0.75), v * (1 + s * 1.2)], i * 3); } ge.setAttribute('color', new THREE.BufferAttribute(C, 3)); ge.computeVertexNormals(); return ge; };
   for (let i = 0; i < edges.length - 1; i++) {
@@ -878,28 +879,36 @@ function plateOf(look, foods, garnish, extra, layout) {
     const mAt = place('krapao', KRAPAO_MEAT), mFrom = g.children.length;
     if (!mAt.off) {
       const soy = extra.soy ?? 2.5, darkK = Math.min(1, soy / 4.5);
-      const glaze = new THREE.Color('#6a3414').lerp(new THREE.Color('#3b1808'), darkK * 0.6).getStyle();
-      puddle(g, glaze, 0.78 * mAt.size, mAt.x, mAt.z).scale.y = 0.55;
+      const glaze = new THREE.Color('#421a07').lerp(new THREE.Color('#240c03'), darkK * 0.6).getStyle();
+      puddle(g, glaze, 0.62 * mAt.size, mAt.x, mAt.z).scale.y = 0.48;
       const meat = main.find((id) => !['basil', 'chili', 'garlic'].includes(id)) ?? 'pork_mince';
-      const minced = ITEMS[meat]?.[1] === 'mince';
-      const coat = new THREE.Color('#ffffff').lerp(new THREE.Color('#6e3616'), minced ? 0.5 + darkK * 0.18 : 0.32 + darkK * 0.14);
-      const im = heap(g, meat, (minced ? 2.15 : 1.15) * mAt.size, 0.68 * mAt.size, 0.12, 0.46 * mAt.size, 'km', 0.9 * mAt.size, { at: [mAt.x, mAt.z], over: !minced, tuck: 0.4 });
-      im.material = [im.material].flat().map((mt) => tinted(mt, coat)); if (im.material.length === 1) im.material = im.material[0];
-      // Wilted dark-green holy basil leaves, vivid cooked red chili pieces, and golden garlic bits mixed generously across the stir-fry
-      const basilCoat = new THREE.Color('#5a863a');
-      const bm = heap(g, 'basil', 1.35 * mAt.size, 0.64 * mAt.size, 0.16, 0.48 * mAt.size, 'kb', 0.88 * mAt.size, { at: [mAt.x, mAt.z], over: true, tuck: 0.24 });
-      bm.material = [bm.material].flat().map((mt) => tinted(mt, basilCoat)); if (bm.material.length === 1) bm.material = bm.material[0];
-      heap(g, 'chili', 0.85 * mAt.size, 0.62 * mAt.size, 0.18, 0.48 * mAt.size, 'kc', 0.92 * mAt.size, { at: [mAt.x, mAt.z], over: true, tuck: 0.22 });
-      const gm = heap(g, 'garlic', 0.6 * mAt.size, 0.58 * mAt.size, 0.18, 0.46 * mAt.size, 'kg', 0.85 * mAt.size, { at: [mAt.x, mAt.z], over: true, tuck: 0.24 });
-      gm.material = [gm.material].flat().map((mt) => tinted(mt, new THREE.Color('#f4d896'))); if (gm.material.length === 1) gm.material = gm.material[0];
-      // Fresh bright-green holy basil sprig crowning the top of the krapao mound
-      const sp = freshBasilSprig(); sp.position.set(mAt.x + 0.06, restOn(groundOf(g), sp, mAt.x + 0.06, mAt.z - 0.04) - 0.02, mAt.z - 0.04); sp.rotation.y = 0.4; g.add(sp);
+      const minced = ITEMS[meat]?.[1] === 'mince', cutS = extra.cuts?.[meat] ?? 1;
+      const coat = new THREE.Color('#ffffff').lerp(new THREE.Color('#3b1806'), minced ? 0.7 + darkK * 0.14 : 0.46 + darkK * 0.14);
+      const glossMat = (mt) => { const c = tinted(mt, coat).clone(); c.roughness = Math.min(c.roughness ?? 0.45, 0.22); c.envMapIntensity = 1.3; return c; };
+      const im = heap(g, meat, (minced ? 2.6 : 1.25) * manyOf(cutS) * mAt.size, 0.66 * mAt.size, 0.12, 0.56 * mAt.size, 'km', 0.98 * cutS * mAt.size, { at: [mAt.x, mAt.z], over: !minced, tuck: 0.34 });
+      im.material = [im.material].flat().map(glossMat); if (im.material.length === 1) im.material = im.material[0];
+      // Wilted dark-green glossy holy basil leaves visibly nestled across the stir-fry
+      const basilMat = (mt) => { const c = tinted(mt, new THREE.Color('#3a6b22')).clone(); c.roughness = 0.24; return c; };
+      const bm = heap(g, 'basil', 1.65 * mAt.size, 0.62 * mAt.size, 0.22, 0.54 * mAt.size, 'kb', 0.94 * mAt.size, { at: [mAt.x, mAt.z], over: true, tuck: 0.12 });
+      bm.material = [bm.material].flat().map(basilMat); if (bm.material.length === 1) bm.material = bm.material[0];
+      // Glossy torn/crushed red chilies (matching real pounded Pad Krapao chilies, never uniform discs) + golden garlic
+      const chiliGeo = crushedGeo('chili', 1), chiliM = mat('#ffffff', { vertexColors: true, side: THREE.DoubleSide, roughness: 0.2 });
+      const r = seeded('kpc'), G = groundOf(g), ci = new THREE.InstancedMesh(chiliGeo, chiliM, 22), o = new THREE.Object3D();
+      for (let i = 0; i < 22; i++) {
+        const p = drop(G, chiliGeo, [0.115 * mAt.size, 0.095 * mAt.size, 0.115 * mAt.size], { rx: 0, j: 1.2, tuck: 0.16 }, { x: mAt.x, z: mAt.z, r: 0.58 * mAt.size, tries: 3, even: true, inside: (x, z) => Math.hypot(x - mAt.x, z - mAt.z) < 0.68 * mAt.size, lid: () => 0.72 }, r);
+        o.position.set(p.x, p.y, p.z); o.quaternion.copy(p.q); o.scale.set(0.115 * mAt.size, 0.095 * mAt.size, 0.115 * mAt.size).multiplyScalar(p.big); o.updateMatrix(); ci.setMatrixAt(i, o.matrix);
+      }
+      ci.castShadow = ci.receiveShadow = true; g.add(tagged(ci, 'item:chili'));
+      const gm = heap(g, 'garlic', 0.55 * mAt.size, 0.56 * mAt.size, 0.2, 0.52 * mAt.size, 'kg', 0.76 * mAt.size, { at: [mAt.x, mAt.z], over: true, tuck: 0.16 });
+      gm.material = [gm.material].flat().map((mt) => tinted(mt, new THREE.Color('#f4d68c'))); if (gm.material.length === 1) gm.material = gm.material[0];
+      // Delicate fresh bright-green holy basil sprig crowning the top of the krapao mound
+      const sp = freshBasilSprig(); sp.position.set(mAt.x + 0.04, restOn(groundOf(g), sp, mAt.x + 0.04, mAt.z - 0.04) - 0.015, mAt.z - 0.04); sp.rotation.y = 0.4; g.add(sp);
     }
     mark(g, mFrom, 'krapao');
     if (garnish) {
       // 3 crisp fresh cucumber slices tucked neatly along the top-left rim behind the rice & egg
-      const cBase = { x: Math.cos(-2.02) * 1.12, z: Math.sin(-2.02) * 1.12, size: 1.05 }, cAt = place('side_cucumber', cBase), cFrom = g.children.length;
-      if (!cAt.off) row(g, 'cucumber', Math.atan2(cAt.z, cAt.x), 3, Math.hypot(cAt.x, cAt.z), cAt.size);
+      const cBase = { x: Math.cos(-2.16) * 1.12, z: Math.sin(-2.16) * 1.12, size: 1.22 }, cAt = place('side_cucumber', cBase), cFrom = g.children.length;
+      if (!cAt.off) row(g, 'cucumber', Math.atan2(cAt.z, cAt.x), 3, Math.hypot(cAt.x, cAt.z) || 0.01, cAt.size);
       mark(g, cFrom, 'side_cucumber');
       krapaoSides(g);
     }
@@ -946,7 +955,7 @@ function plateOf(look, foods, garnish, extra, layout) {
   // What a cook puts beside this dish; only once the garnish is chosen, so it never hints at the answer.
   if (garnish && !['steak', 'krapao'].includes(kind)) sides.filter((id) => id !== garnish).forEach((id, i) => {
     const key = 'side_' + id, from = g.children.length;
-    if (ITEMS[id][1] === 'root') { const base = { x: Math.cos(2.15) * 1.17, z: Math.sin(2.15) * 1.17, size: 1 }, at = place(key, base); if (!at.off) at.x === base.x && at.z === base.z ? row(g, id, 2.15, 5, 1.17, at.size) : row(g, id, Math.atan2(at.z, at.x), 5, Math.hypot(at.x, at.z), at.size); }
+    if (ITEMS[id][1] === 'root') { const base = { x: Math.cos(2.15) * 1.17, z: Math.sin(2.15) * 1.17, size: 1 }, at = place(key, base); if (!at.off) at.x === base.x && at.z === base.z ? row(g, id, 2.15, 5, 1.17, at.size) : row(g, id, Math.atan2(at.z, at.x), 5, Math.hypot(at.x, at.z) || 0.01, at.size); }
     else { const [x, z] = kind === 'rice' ? [0.35, 1.3] : [[-1.2, 0.75], [-0.75, 1.15]][i], at = place(key, { x, z, size: 0.8 }); if (!at.off) heap(g, id, 0.45, kind === 'rice' ? 0.36 : 0.24, 0.14, 0.2, 'e', at.size, { at: [at.x, at.z], over: true }).name = 'side'; }
     mark(g, from, key);
   });
@@ -954,8 +963,8 @@ function plateOf(look, foods, garnish, extra, layout) {
   const SPRINKLE = { sesame: 0.8, toasted_rice: 0.8, fried_garlic: 0.6, fried_shallot: 0.8 };
   if (brothy || (kind === 'steak' && garnish === 'rosemary')); else if (SPRINKLE[garnish]) { const [x, z, R] = { side: [0.62, 0.2, 0.6], krapao: [0.56, 0.14, 0.6], dessert: [-0.55, -0.2, 0.5], steak: [-0.35, 0.05, 0.6], burger: [0, 0, 0.5], skewer: [0, -0.2, 0.9] }[kind] ?? [0, 0, 0.85]; heap(g, garnish, SPRINKLE[garnish], R, 0.2, 1.7, 'g', 1, { at: [x, z], over: true }).name = 'garnish'; }
   else if (garnish === 'fried_egg' && kind === 'krapao') {
-    const rAt = place('rice', KRAPAO_RICE), eAt = place('garnish_fried_egg', { x: rAt.x, z: rAt.z, size: 0.86 });
-    if (!eAt.off) { const t = thaiFriedEgg(); t.scale.setScalar(eAt.size); const w = drape(t, 0.8 * rAt.size, 0.62 * rAt.size, eAt.x, eAt.z, 0.09); w.userData.put = 'garnish_fried_egg'; w.name = 'garnish'; g.add(w); }
+    const rAt = place('rice', KRAPAO_RICE), eAt = place('garnish_fried_egg', { x: rAt.x, z: rAt.z, size: 0.84 });
+    if (!eAt.off) { const t = thaiFriedEgg(); t.scale.setScalar(eAt.size); const w = drape(t, 0.82 * rAt.size, 0.63 * rAt.size, eAt.x, eAt.z, 0.128); w.userData.put = 'garnish_fried_egg'; w.name = 'garnish'; g.add(w); }
   }
   else if (garnish && kind !== 'taco' && garnish !== 'lime' && !isStaple(garnish) && ITEMS[garnish][1] !== 'fried') { const [x, z] = kind === 'skewer' ? [1.22, 0.72] : ['burger', 'steak', 'sushi'].includes(kind) ? [gx - 0.05, gz] : kind === 'omelette' ? [0.95, 0.95] : [1.02, 0.78]; const at = place('garnish_' + garnish, { x, z, size: 0.9 }), h = heap(g, garnish, 0.45, 0.3, 0.14, 0.24, 'g', at.size, { at: [at.x, at.z], over: true }); h.name = 'garnish'; h.userData.put = 'garnish_' + garnish; } // cut, and laid beside the food
   else if (garnish === 'fried_egg' && kind === 'rice' && color !== '#fbf8ef') { const t = makeItem(garnish); t.scale.setScalar(0.66); const at = place('rice', RICE_AT), w = drape(t, 0.86 * at.size, 0.64 * at.size, at.x, at.z, 0.09); w.userData.put = 'rice'; w.name = 'garnish'; g.add(w); }

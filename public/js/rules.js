@@ -38,7 +38,8 @@ export const SLICE = 1 / 15;
 export function cutSpot(id, w, at, x, cooked) {
   if (cooked && !x) { const next = Math.min(1, ...(w.cuts ?? [])) - SLICE; return next < SLICE - 1e-6 ? null : next; }
   const list = (x ? w.cross : w.cuts) ?? []; if (x) return placeCross(list, at); if (SAWN.has(id)) return placeCut(list, at); // across, cubes come first: only when they are all there is it minced
-  const i = list.filter((c) => c <= at).length, a = (i ? list[i - 1] : 0) + BIT, b = (i < list.length ? list[i] : 1) - BIT;
+  const bit = ITEMS[id]?.[1] === 'mince' ? 0.06 : BIT;
+  const i = list.filter((c) => c <= at).length, a = (i ? list[i - 1] : 0) + bit, b = (i < list.length ? list[i] : 1) - bit;
   return list.length >= DRAWN || b < a ? null : Math.min(b, Math.max(a, at));
 }
 /** Food that is sliced with a pulling blade. Everything else is chopped, and chopped again over what is cut already. */
@@ -58,7 +59,7 @@ export const counted = (task, s) => s?.kind === 'chop' && !!s.qty && task.ask.in
 /** The one on the board is finished, so the next may be taken. */
 export const mayMore = (task, picks, s, w) => counted(task, s) && (w.past?.length ?? 0) + 1 < MOST && touched(byHand(task, picks, s), w) && !nextPrep(task, picks, s, w);
 /** Time to cook. Counting takes longer, by the same amount whatever the count is. */
-export const cookTime = (task) => COOK_MS + 20000 * task.ask.filter((k) => k.endsWith(':qty')).length + (task.steps.some((s) => s.verb === 'sear') ? 60000 : 0); // a steak takes the time it takes
+export const cookTime = (task) => COOK_MS + 20000 * task.ask.filter((k) => k.endsWith(':qty')).length + (task.steps.some((s) => s.verb === 'sear') ? 60000 : task.dish === 'krapao' ? 45000 : 0); // a steak or hand-minced krapao takes extra time
 
 export function shuffle(list, rng) {
   const a = [...list];
@@ -318,6 +319,7 @@ export function score(task, answer, work, { left = 0, peeks = 0, burn = false } 
         if (no('peel')) prepNotes.push('ลืมแกะเปลือกกุ้ง!');
         if (no('vein')) prepNotes.push('ลืมเอาขี้กุ้งออก!');
       } else if (s.crush) mean((x) => (x.prep?.length ?? 0) / CRUSH.length);
+      else if (ITEMS[resolve(task, work.picks, s.item)]?.[1] === 'mince') mean((x) => Math.min(1, chops(x) / 4)); // coarse or fine mince are both authentic
       else mean((x) => { const n = chops(x); return Math.min(1, n / 4) * (0.45 + 0.55 * Math.max(s.cooked && !x.cross?.length ? 1 : neat(x), Math.min(1, (n - 14) / 16))); }); // minced is even enough
     }
     if (s.hot) { q.push(w.warm ?? 0); if (w.warm < 0.6) prepNotes.push('วางเนื้อตอนกระทะยังไม่ร้อนจัด'); }

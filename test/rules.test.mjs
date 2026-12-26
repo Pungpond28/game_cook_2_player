@@ -206,13 +206,41 @@ test('krapao follows authentic no-veg order and scores 100 across all meats and 
   const seen = new Set();
   for (const level of [0, 1, 2]) for (let seed = 1; seed <= 30; seed++) {
     const { task, answer } = makeRound('krapao', level, rng(seed)), w = newWork(task);
-    assert.deepEqual(task.steps.map((s) => s.verb ?? s.kind), ['pick', 'pound', 'toss', 'plate']);
+    assert.deepEqual(task.steps.map((s) => s.verb ?? s.kind), ['pick', 'chop', 'pound', 'toss', 'plate']);
+    assert.equal(cookTime(task), COOK_MS + 45000);
     for (const a of perfect(task, answer)) apply(task, w, a);
     const r = score(task, answer, w, { left: COOK_MS, burn: true });
     assert.equal(r.total, 100, JSON.stringify(r));
     seen.add(answer['slot:meat']);
   }
   assert.deepEqual([...seen].sort(), ['beef_mince', 'chicken_mince', 'pork_mince', 'shrimp', 'squid']);
+});
+
+test('krapao minced meat supports both coarse and fine hand-mincing with full score', () => {
+  let found = null;
+  for (let seed = 1; seed <= 60 && !found; seed++) {
+    const round = makeRound('krapao', 2, rng(seed));
+    if (round.answer['slot:meat'] === 'pork_mince') found = round;
+  }
+  assert.ok(found, 'expected a pork_mince krapao round');
+  const runWith = (cuts) => {
+    const w = newWork(found.task);
+    for (const a of perfect(found.task, found.answer)) {
+      if (a.k === 'cut') continue;
+      if (a.k === 'done' && a.at === 1) for (const c of cuts) assert.ok(apply(found.task, w, c));
+      assert.ok(apply(found.task, w, a));
+    }
+    return { w, r: score(found.task, found.answer, w, { left: COOK_MS, burn: true }) };
+  };
+  const coarse = runWith([0.15, 0.3, 0.45, 0.6, 0.75, 0.88].map((at) => ({ k: 'cut', at })));
+  const fine = runWith([
+    ...Array.from({ length: 18 }, (_, i) => ({ k: 'cut', at: 0.08 + (i % 9) * 0.1 })),
+    ...Array.from({ length: 10 }, (_, i) => ({ k: 'cut', at: 0.15 + (i % 5) * 0.16, x: 1 })),
+  ]);
+  assert.equal(coarse.r.total, 100, JSON.stringify(coarse.r));
+  assert.equal(fine.r.total, 100, JSON.stringify(fine.r));
+  assert.ok((fine.w.st[1].fine ?? []).some((n) => n > 0), 'repeated chops should mince into fine zones');
+  assert.ok(chopScale(chops(fine.w.st[1])) < chopScale(chops(coarse.w.st[1])), 'fine mince should be smaller than coarse mince');
 });
 
 // The owner's recipe: all 5 steakhouse doneness levels (Rare through Well Done) + 4 steak pan sauces, then butter baste and 5 minutes of rest.

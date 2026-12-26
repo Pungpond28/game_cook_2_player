@@ -4,7 +4,7 @@ import { ITEMS } from './dishes.js';
 import { ZONES, FINEST } from './rules.js';
 
 /** How much of the outside shows among the bits, and a stalk's green leaves: from which part of its length on, and their colour. */
-const RIND = { carrot: 0.45, kale: 0.3 }, GREEN = { spring_onion: [0.38, '#3f8a2c'], lemongrass: [0.75, '#93a858'] }, DEEP = { carrot: ['#e8691a', '#f58a2c'] };
+const RIND = { carrot: 0.45, kale: 0.3, pork_mince: 0.26, chicken_mince: 0.22, beef_mince: 0.24 }, GREEN = { spring_onion: [0.38, '#3f8a2c'], lemongrass: [0.75, '#93a858'] }, DEEP = { carrot: ['#e8691a', '#f58a2c'], pork_mince: ['#f5ddd6', '#d8887c'], chicken_mince: ['#fbe6d8', '#eab8a4'], beef_mince: ['#dfb5ad', '#962e2a'] };
 
 const MOST = 1500, CELL = 0.06, mix = (a, b, t) => a + (b - a) * t, box = new THREE.Box3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
 const seeded = (n) => () => { n = (n + 0x6d2b79f5) | 0; let t = Math.imul(n ^ (n >>> 15), 1 | n); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
