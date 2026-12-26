@@ -18,7 +18,7 @@ const open = async (size, name) => {
   return p;
 };
 let n = 0; const shot = async (p, t) => { await p.waitForTimeout(700); await p.screenshot({ path: `${out}/${String(++n).padStart(2, '0')}-${p.nick}-${t}.png` }); };
-const screen = (p, s) => p.waitForFunction((x) => document.body.dataset.screen === x, s, { timeout: Math.max(12000, +(process.env.WAIT ?? 0)) });
+const screen = async (p, s) => { const t = Date.now(); await p.waitForFunction((x) => document.body.dataset.screen === x, s, { timeout: Math.max(12000, +(process.env.WAIT ?? 0)) }); const ms = Date.now() - t; if (ms > 3000) console.log('slow screen', s, ms, 'ms'); };
 const S = (p, f) => p.evaluate(`(()=>{const S=cook.S;return ${f}})()`);
 const H = await open(b, 'hold'), C = await open(a, 'cook');
 await H.goto(URL_ + '#debug'); await H.waitForTimeout(2500); await shot(H, 'home');
