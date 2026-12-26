@@ -28,7 +28,7 @@ export const SCANS = {
   peanut: { at: [[-0.32, -0.1, 0.52, 0.4, LIE], [0.1, -0.3, 0.52, 1.5, LIE], [0.36, 0.08, 0.5, -0.4, LIE], [-0.02, 0.24, 0.52, 2.2, LIE]] }, cheese: { tint: '#ffe28a', at: [[0, 0, 0.85, 0.5]] }, pineapple: { at: [[0, 0, 1.05, 0]] }, choco: { tint: '#8a6050', at: [[0, 0, 1, 0.35]] },
   ...clump('rice_mound', { rice: '#ffffff', sticky_rice: '#fffaf0', brown_rice: '#d9b48c', black_rice: '#5a4152', pandan_rice: '#c4dc96', pea_rice: '#f0ecd0' }, 1.6, 'rice'),
   ...clump('thin_mound', { thin_noodle: '#fffaf0', egg_noodle: '#ffd678', glass_noodle: '#eef0ea', spaghetti: '#ffdc8c' }, 1.65, 'noodle_thin'), ...clump('flat_mound', { wide_noodle: '#ffffff' }, 1.65, 'noodle_flat'), ...clump('udon_mound', { fettuccine: '#ffdf98' }, 1.3, 'noodle_flat'),
-  ...clump('mince', { pork_mince: '#ffd2c8', chicken_mince: '#ffe6d2', beef_mince: '#e08a78' }, 1.4), ...clump('paste', { pounded: '#d9d690', satay_paste: '#e8a050', sour_paste: '#e06a38' }, 1.3),
+  ...clump('mince', { pork_mince: '#ffd2c8', chicken_mince: '#ffe6d2', beef_mince: '#e08a78' }, 1.4), ...clump('paste', { satay_paste: '#e8a050', sour_paste: '#e06a38' }, 1.3),
   slate: { tint: '#8b95a6', at: one }, ramekin: { at: one }, pepper_sauce: { at: one }, broccoli3: { at: one }, cherry: { at: one }, spears: { at: one },
   sweet_potato: { at: one }, pumpkin: { at: [[0, 0, 0.9, 0]] }, roll: { at: [[-0.35, -0.2, 0.46, 0], [0.36, -0.12, 0.46, 1], [0, 0.4, 0.46, 2]] }, board: { at: one },
   // Modelled and baked in Blender, grain by grain or leaf by leaf (E: library, scripts/pieces.py and leaves.py), and a few more scans.

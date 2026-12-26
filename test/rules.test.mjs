@@ -189,6 +189,7 @@ test('som tam is made in the real order', () => {
 /** The order in the pan, the bottles, the choices: written out once more, so that a slip in dishes.js is noticed. */
 const REAL = {
   khao_pad: { order: [['garlic', '@meat', 'egg', 'rice', 'sauce_mix', '@veg']], bottles: ['soy', 'sugar', 'pepper'], never: ['palm', 'pla_ra', 'coconut', 'ketchup', 'chili_sauce', 'sesame_oil'], meat: ['shrimp', 'pork', 'chicken', 'ham', 'chinese_sausage'] },
+  krapao: { order: [['garlic', 'chili'], ['pounded', '@meat', 'sauce_mix', 'basil']], bottles: ['fish', 'oyster', 'sugar', 'dark_soy'], never: ['soy', 'msg', 'pepper', 'palm', 'ketchup', 'mayo'], meat: ['pork_mince', 'chicken_mince', 'beef_mince', 'shrimp', 'squid'] },
   steak: { order: [['beef'], ['garlic', 'rosemary', 'butter'], [], ['stock', 'sauce_mix']], bottles: ['salt', 'olive_oil', 'pepper', 'cream', 'mustard', 'soy', 'red_wine', 'oregano', 'parmesan', 'ketchup', 'honey', 'vinegar'], never: ['pla_ra', 'fish', 'tamarind', 'coconut', 'palm', 'gochujang', 'miso', 'butter_melt', 'milk'] },
 };
 for (const [id, real] of Object.entries(REAL)) test(`${id} is made in the real order`, () => {
@@ -199,6 +200,19 @@ for (const [id, real] of Object.entries(REAL)) test(`${id} is made in the real o
   assert.deepEqual(d.slots.meat?.slice(1), real.meat);
   for (const x of real.never) assert.ok(!d.decoys.includes(x), x);
   for (const x of d.look[2] ?? []) assert.ok(!d.steps.at(-1).includes(x), `${x} is on the plate anyway`);
+});
+
+test('krapao follows authentic no-veg order and scores 100 across all meats and levels', () => {
+  const seen = new Set();
+  for (const level of [0, 1, 2]) for (let seed = 1; seed <= 30; seed++) {
+    const { task, answer } = makeRound('krapao', level, rng(seed)), w = newWork(task);
+    assert.deepEqual(task.steps.map((s) => s.verb ?? s.kind), ['pick', 'pound', 'toss', 'plate']);
+    for (const a of perfect(task, answer)) apply(task, w, a);
+    const r = score(task, answer, w, { left: COOK_MS, burn: true });
+    assert.equal(r.total, 100, JSON.stringify(r));
+    seen.add(answer['slot:meat']);
+  }
+  assert.deepEqual([...seen].sort(), ['beef_mince', 'chicken_mince', 'pork_mince', 'shrimp', 'squid']);
 });
 
 // The owner's recipe: all 5 steakhouse doneness levels (Rare through Well Done) + 4 steak pan sauces, then butter baste and 5 minutes of rest.

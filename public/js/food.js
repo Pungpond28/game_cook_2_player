@@ -248,7 +248,25 @@ function tube(pts, r, wall, out, inn, ridges = 0, slant = 0) {
 }
 const MADE = {
   mince: (id) => { const r = rng('mn' + id), a = ITEMS[id][2]; return join(Array.from({ length: 6 }, (_, k) => { const fat = k === 5, L = 0.55 + r() * 0.5, p = r() * 9, tone = r() * 0.4; return sweep(Array.from({ length: 11 }, (_, i) => { const t = i / 10 - 0.5; return new THREE.Vector3(t * L, Math.sin(t * 5 + p) * 0.13, Math.cos(t * 4 + p) * 0.08); }), 0.13, 0.12, 7, (v) => (fat ? mixed(a, '#fff1e6', 0.75) : mixed(a, '#fff1e6', tone * (0.5 + 0.5 * Math.sin(v * 21 + p)))), (v) => (0.35 + 0.65 * Math.sqrt(Math.max(0, 1 - (2 * v - 1) ** 6))) * (1 + 0.16 * Math.sin(v * 26 + p))).rotateZ(r() * 6).rotateX((r() - 0.5) * 1.4).translate((r() - 0.5) * 0.4, (r() - 0.5) * 0.4, (r() - 0.5) * 0.24); })); },
-  paste: (id) => { const r = rng('ps' + id), C = { pounded: ['#cf2f1c', '#f3e2bd', '#b3261a', '#e2694a'], satay_paste: ['#d8a63a', '#efd489', '#b98426'], sour_paste: ['#c93f1c', '#e2703a', '#a52c14'] }[id]; return join(Array.from({ length: 9 }, (_, k) => { const g = gritGeo().clone(), c = col(C[k % C.length]); g.deleteAttribute('color'); g.computeVertexNormals(); tint(g, () => c); return g.scale(0.2 + r() * 0.12, 0.16, 0.2).rotateX(r() * 6).rotateY(r() * 6).translate((r() - 0.5) * 0.7, (r() - 0.5) * 0.35, (r() - 0.5) * 0.7); })); },
+  paste: (id) => {
+    const r = rng('ps' + id);
+    if (id === 'pounded') {
+      const parts = [];
+      for (let k = 0; k < 10; k++) {
+        const seed = k >= 8, garlic = !seed && k % 3 === 1, chili = !seed && !garlic;
+        const g = gritGeo().clone(); g.deleteAttribute('color'); g.computeVertexNormals();
+        const c = col(seed ? '#f6e2a2' : garlic ? (k % 2 ? '#f5e6c2' : '#e8cf96') : (k % 2 ? '#d42116' : '#b21710'));
+        tint(g, () => c);
+        if (seed) g.scale(0.085, 0.032, 0.065);
+        else if (chili) g.scale(0.24 + r() * 0.14, 0.075 + r() * 0.04, 0.16 + r() * 0.1);
+        else g.scale(0.18 + r() * 0.1, 0.09 + r() * 0.05, 0.16 + r() * 0.09);
+        parts.push(g.rotateX(r() * 6).rotateY(r() * 6).translate((r() - 0.5) * 0.66, (r() - 0.5) * 0.2, (r() - 0.5) * 0.66));
+      }
+      return join(parts);
+    }
+    const C = { satay_paste: ['#d8a63a', '#efd489', '#b98426'], sour_paste: ['#c93f1c', '#e2703a', '#a52c14'] }[id] ?? ['#cf2f1c', '#f3e2bd', '#b3261a'];
+    return join(Array.from({ length: 9 }, (_, k) => { const g = gritGeo().clone(), c = col(C[k % C.length]); g.deleteAttribute('color'); g.computeVertexNormals(); tint(g, () => c); return g.scale(0.2 + r() * 0.12, 0.16, 0.2).rotateX(r() * 6).rotateY(r() * 6).translate((r() - 0.5) * 0.7, (r() - 0.5) * 0.35, (r() - 0.5) * 0.7); }));
+  },
   cashew: () => sweep(arc(14, -0.4, 2.9, 0.33), 0.17, 0.15, 10, (v, u) => mixed('#e8cf9f', '#f6e8c8', 0.5 + 0.5 * Math.sin(u * TAU + v * 3)), (v) => Math.sqrt(Math.max(0.0004, 1 - (2 * v - 1) ** 4)) * (0.78 + 0.35 * v)),
   sesame: () => sweep(line(8, 1), 0.3, 0.17, 8, (v) => mixed('#f7ecd0', '#dcc08a', v > 0.85 ? 0.8 : 0.15), (v) => Math.sqrt(Math.max(0.0004, 1 - (2 * v - 1) ** 2)) * (1.15 - 0.6 * v)),
   grain: () => sweep(line(8, 1, 0.05), 0.16, 0.13, 8, (v) => mixed('#d9a45a', '#a86c2c', Math.abs(v - 0.5) * 1.4), (v) => Math.max(0.02, 1 - (2 * v - 1) ** 4) ** 0.5),
@@ -275,6 +293,42 @@ const MADE = {
 const KIND = { pork_mince: 'mince', chicken_mince: 'mince', beef_mince: 'mince', pounded: 'paste', satay_paste: 'paste', sour_paste: 'paste', cashew: 'cashew', sesame: 'sesame', toasted_rice: 'grain', macaroni: 'macaroni', penne: 'penne', pork_rind: 'rind', fried_shallot: 'shallot', fried_garlic: 'garlic', olive: 'olive', squid: 'squid', chili: 'chili', green_chili: 'chili', fried_chili: 'chili', long_bean: 'bean', asparagus: 'asparagus', corn: 'corn', baby_corn: 'baby', corn_kernel: 'kernel' };
 /** The shape of one piece, about 1 long, coloured by vertex; undefined for everything else. */
 export const made = (id) => (KIND[id] ? once('q' + id, () => centred(MADE[KIND[id]](id))) : undefined);
+
+/** A single plump peeled whole garlic clove for dropping into the mortar before pounding. */
+export const cloveGeo = () => once('clove', () => {
+  const pts = Array.from({ length: 18 }, (_, i) => { const t = i / 17; return new THREE.Vector3((t - 0.5) * 0.92, 0.14 * Math.sin(t * Math.PI), 0.08 * Math.sin(t * Math.PI)); });
+  const g = sweep(pts, 0.24, 0.18, 16, (v, u) => mixed(v < 0.12 ? '#d8c292' : '#f7eed4', '#fbf6e4', 0.4 + 0.35 * Math.sin(u * TAU * 3) + 0.25 * v), (v) => Math.max(0.06, Math.sin(Math.min(1, v * 1.15) * Math.PI * 0.85) ** 0.72 * (1 - 0.28 * v)));
+  return centred(g);
+});
+
+const CRUSH_TONES = {
+  chili: { skin: ['#c9140e', '#df2617', '#9e110c'], inner: '#e8512c', seed: '#f7e4a6' },
+  green_chili: { skin: ['#2c8a28', '#4ca638', '#226c1f'], inner: '#7dc254', seed: '#f5e4a8' },
+  garlic: { skin: ['#f6ebd0', '#ead39c', '#fbf5e2'], inner: '#e3c482' },
+  shallot: { skin: ['#9c385a', '#c96f8e', '#ecd4df'], inner: '#f3e3ea' },
+  lemongrass: { skin: ['#b6c674', '#d8e0a4', '#8ea352'], inner: '#eff2d4' },
+  galangal: { skin: ['#d6b482', '#ebd4ae', '#b9925c'], inner: '#f5ead2' },
+  peanut: { skin: ['#c98d4b', '#e6c690', '#9f6830'], inner: '#f3dfb8' },
+  dried_shrimp: { skin: ['#e47644', '#f2a472', '#c85a2d'], inner: '#f7c29c' },
+  long_bean: { skin: ['#448a30', '#69ab4c', '#336c23'], inner: '#b9d88e' },
+  tomato: { skin: ['#d92b1a', '#ed553a', '#b61e12'], inner: '#f48664', seed: '#f5d484' },
+};
+/** Crushed mortar pieces: stage 1 = coarse irregular chunks & torn skins, stage 2 = fine mashed moist paste flecks with scattered seeds. */
+export const crushedGeo = (id, stage = 1) => once(`crush_${id}_${stage}`, () => {
+  const pal = CRUSH_TONES[id] ?? { skin: [ITEMS[id]?.[2] ?? '#c97a4a', ITEMS[id]?.[3] ?? '#e6b88a'], inner: ITEMS[id]?.[3] ?? '#e6b88a' };
+  const r = rng(`cr_${id}_${stage}`), fine = stage >= 2, parts = [], count = fine ? 7 : 4;
+  for (let k = 0; k < count; k++) {
+    const isSeed = !!pal.seed && (fine ? k >= count - 2 : k === count - 1);
+    const g = gritGeo().clone(); g.deleteAttribute('color'); g.computeVertexNormals();
+    const c = col(isSeed ? pal.seed : k === 0 ? pal.inner : pal.skin[k % pal.skin.length]);
+    tint(g, () => c);
+    if (isSeed) g.scale(0.14, 0.045, 0.11);
+    else if (fine) g.scale(0.26 + r() * 0.16, 0.08 + r() * 0.05, 0.2 + r() * 0.14);
+    else g.scale(0.42 + r() * 0.24, 0.13 + r() * 0.08, 0.26 + r() * 0.18);
+    parts.push(g.rotateX((r() - 0.5) * 1.4).rotateY(r() * TAU).rotateZ((r() - 0.5) * 0.9).translate((r() - 0.5) * (fine ? 0.62 : 0.45), (r() - 0.5) * (fine ? 0.14 : 0.16), (r() - 0.5) * (fine ? 0.62 : 0.45)));
+  }
+  return centred(join(parts));
+});
 
 // ---------- a helping of noodles
 // One mesh of long strands wound over a low dome, layer on layer, right down to the plate. w, t: a strand's width and thickness; n: how many; turn: how tightly they curl.

@@ -23,6 +23,7 @@ const STYLES = {
   stone: { well: '#4a555c', rim: '#434e56', wave: 0, line: 0, rough: 0.42, paint(x, r) { grain(x, 9000, ['#1f272c', '#7d8a90', '#8f7f66'], r); } },
   celadon: { well: '#b4c0a4', rim: '#a6b596', wave: 0.02, n: 4, line: 6, paint(x, r) { for (let i = 0; i < 22; i++) { const a = ((i + r() * 0.5) / 22) * W, y = H * (0.35 + r() * 0.35), t = r() * TAU; for (const [d, L] of [[0, 92], [0.8, 66], [-0.8, 66]]) leaf(x, a, y, t + d, L, 17, i % 2 ? '#4f6b45' : '#6b855a', '#8fa27c'); } } },
   cream: { well: '#e9e2d2', rim: '#e4dccb', wave: 0, line: 6, paint(x) { x.fillStyle = '#2f4668'; for (let i = 0; i < 64; i++) { const a = ((i + 0.5) / 64) * W; leaf(x, a - 22, H / 2, 0, 44, 13, '#2f4668'); x.fillStyle = GOLD; x.beginPath(); x.arc(a + 32, H / 2, 5, 0, TAU); x.fill(); } x.fillRect(0, H / 2 - 40, W, 3); x.fillRect(0, H / 2 + 38, W, 3); } },
+  ivory: { well: '#f4f0e6', rim: '#efeae0', wave: 0, line: 0, edge: '#dfd8ca', paint(x) { for (let i = 0; i < 60; i++) { const a = (i / 60) * W, w = W / 60, g = x.createLinearGradient(a, 0, a + w, 0); g.addColorStop(0, 'rgba(168,158,140,0.16)'); g.addColorStop(0.5, 'rgba(255,255,255,0.22)'); g.addColorStop(1, 'rgba(168,158,140,0.16)'); x.fillStyle = g; x.fillRect(a, 14, w, H - 28); } } },
 };
 const rimMap = (id) => {
   const s = STYLES[id], c = document.createElement('canvas'), x = c.getContext('2d'); c.width = W; c.height = H; x.fillStyle = s.rim; x.fillRect(0, 0, W, H); s.paint(x, rng('china' + id));
