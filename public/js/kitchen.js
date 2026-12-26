@@ -197,7 +197,7 @@ export class Kitchen {
       this.sauce.material.color.copy(this.sauceColor);
       this.pourGear();
     }
-    if (k === 'plate' || k === 'dish') { this.plate = makePlate(desc.look, desc.foods, desc.garnish, desc.extra); this.hero.add(this.plate); this.plateShadow = this.contact(this.plate.children[0]); { const top = new THREE.Box3().setFromObject(this.plate).max.y; const w = desc.look[0] === 'soup' ? 1.85 : PLATE_R + 0.04; this.box = [w, Math.min(1.7, Math.max(0.7, top)), w]; } if (k === 'dish') this.hero.add(makeSetting(desc.sticks, desc.leaf)); this.spinning = k === 'dish' && !desc.still; if (desc.steam) this.steamAt = [0, 0.45, 0.1]; }
+    if (k === 'plate' || k === 'dish') { this.plate = makePlate(desc.look, desc.foods, desc.garnish, desc.extra); this.hero.add(this.plate); this.plateShadow = this.contact(this.plate.children[0], this.plate); if (desc.look[0] === 'steak') this.plate.rotation.y = Math.PI + 0.34; { const top = new THREE.Box3().setFromObject(this.plate).max.y; const w = desc.look[0] === 'soup' ? 1.85 : PLATE_R + 0.04; this.box = [w, Math.min(1.7, Math.max(0.7, top)), w]; } if (k === 'dish') this.hero.add(makeSetting(desc.sticks, desc.leaf)); this.spinning = k === 'dish' && !desc.still; if (desc.steam) this.steamAt = [0, 0.45, 0.1]; }
     this.resetView(true);
 
     for (const d of desc.spots ?? []) this.addSpot(d);
@@ -301,9 +301,9 @@ export class Kitchen {
       const rows = Math.ceil(n / c), pos = [], pts = []; if (this.desc.kind === 'season' && rows > 3) continue;
       const gridW = (c - 1) * gapX, gridD = (rows - 1) * gapZ, ox = side ? b[0] + 0.45 + SPOT + gridW / 2 : 0, oz = side ? -gridD / 2 + 0.2 : b ? b[2] + 0.35 + SPOT : 0;
       for (let i = 0; i < n; i++) { const row = Math.floor(i / c), inRow = row === rows - 1 ? n - row * c : c; pos.push([ox + ((i % c) - (inRow - 1) / 2) * gapX, oz + row * gapZ]); }
-      if (b && !n && this.desc.kind === 'dish') { // round, so it can fill the view; the slate is longer than it is deep, and its asparagus reaches past the edge
+      if (b && !n && this.desc.kind === 'dish') { // round, so it can fill the view; the slate is longer than it is deep
         const long = this.desc.look[0] === 'steak', r = !long ? b[0] : 2.62;
-        if (long && !this.spinning) for (const x of [-2.32, 2.42]) for (const z of [-1.52, 1.52]) pts.push([x, 0, z], [x, 0.31, z]);
+        if (long && !this.spinning) { const a = this.plate?.rotation.y ?? 0, co = Math.cos(a), si = Math.sin(a); for (const x of [-2.32, 2.32]) for (const z of [-1.52, 1.52]) { const wx = x * co + z * si, wz = -x * si + z * co; pts.push([wx, 0, wz], [wx, 0.31, wz]); } }
         for (let i = 0; i < 28; i++) { const a = i / 28 * TAU, x = Math.cos(a), z = Math.sin(a); if (!long || this.spinning) pts.push([x * r, 0.31, z * r]); pts.push([x * 0.62, b[1], z * 0.62]); }
       }
       else if (b) for (const x of [-b[0], b[0]]) for (const y of [0, b[1]]) for (const z of [-b[2], b[2]]) pts.push([x, y, z]);
@@ -372,7 +372,7 @@ export class Kitchen {
   play(a) {
     const d = this.desc; if (!d) return;
     if (a.k === 'burn') { this.burnTo = Math.max(this.burnTo, a.v); return; }
-    if (a.k === 'pick') { if (d.kind === 'plate') { d.garnish = a.id; this.served(); this.plate.removeFromParent(); this.plate = makePlate(d.look, d.foods, a.id, d.extra); this.hero.add(this.plate); const on = ['garnish', 'side'].flatMap((n) => this.plate.getObjectsByProperty('name', n)); if (on.length) this.serve(dropOn(on)); } else d.sel = a.id; }
+    if (a.k === 'pick') { if (d.kind === 'plate') { d.garnish = a.id; this.served(); const rot = this.plate.rotation.clone(); this.plate.removeFromParent(); this.plate = makePlate(d.look, d.foods, a.id, d.extra); this.hero.add(this.plate); this.plateShadow?.removeFromParent(); this.plateShadow = this.contact(this.plate.children[0], this.plate); this.plate.rotation.copy(rot); const on = ['garnish', 'side'].flatMap((n) => this.plate.getObjectsByProperty('name', n)); if (on.length) this.serve(dropOn(on)); } else d.sel = a.id; }
     if (a.k === 'cut') { this.splitFood(); if (a.w) { d.cross = a.w.cross; d.fine = a.w.fine; } this.toCut = true; this.knifeT = a.at; this.turnKnife(a.x ? this.facing() || this.knifeQ || 1 : 0); } // the food parts when the blade is through it
     if (a.k === 'more') this.nextOne(a.w);
     if (a.k === 'prep') { this.splitFood(); this.turnKnife(0); this.toCut = true; if (!['head', 'trim'].includes(a.step)) this.splitFood(); } // the knife takes the head off, the hands do the rest
@@ -934,7 +934,7 @@ export class Kitchen {
   }
 
   /** Puts the dish together again, now that all its models are here. */
-  replated() { const d = this.desc, old = this.plate; if (!old || !d?.look || !old.parent) return; const p = old.parent; this.plate = makePlate(d.look, d.foods, d.garnish, d.extra); this.plate.rotation.copy(old.rotation); p.add(this.plate); old.removeFromParent(); this.plateShadow?.removeFromParent(); this.plateShadow = this.contact(this.plate.children[0], p); }
+  replated() { const d = this.desc, old = this.plate; if (!old || !d?.look || !old.parent) return; const p = old.parent; this.plate = makePlate(d.look, d.foods, d.garnish, d.extra); p.add(this.plate); old.removeFromParent(); this.plateShadow?.removeFromParent(); this.plateShadow = this.contact(this.plate.children[0], this.plate); this.plate.rotation.copy(old.rotation); }
 
   // ---- Pictures for menus and cards ----
   thumb(key, make, size = 192) {
