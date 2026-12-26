@@ -78,13 +78,13 @@ const LAID = [
   ['spears', 2, 0.96, 0.25, 0.62, 1.62],
 ];
 const STICKS = [[0.95, 0.78, -0.45, 0.43], [1.47, 0.96, -0.5, 0.56], [1.78, 0.31, -0.06, 0.52]];
-/** A fork and a knife side by side along the left edge of the slate. */
+/** A fork and a knife side by side along the edge of the slate, handles facing the diner at the served angle. */
 function cutlery(g) {
   const p = partsOf('cutlery'); if (!p) return; // it is drawn again when they are here
   const steel = kept('steel', () => new THREE.MeshStandardMaterial({ color: '#d5dadf', metalness: 1, roughness: 0.2, envMapIntensity: 1.25 }));
-  for (const [k, x, z, turn] of [['fork', -2.03, -0.12, 0.05], ['knife', -1.78, -0.16, 0.03]]) {
+  for (const [k, x, z, turn] of [['fork', -2.06, 0.16, Math.PI + 0.04], ['knife', -1.83, -0.5, Math.PI + 0.02]]) {
     const geo = kept('c_' + k, () => { const e = p[k].clone(); e.computeBoundingBox(); const c = e.boundingBox.getCenter(new THREE.Vector3()); e.translate(-c.x, -e.boundingBox.min.y, -c.z); e.computeBoundingBox(); return e; });
-    const o = new THREE.Mesh(geo, steel); o.scale.setScalar(4.6); o.rotation.y = turn; o.castShadow = o.receiveShadow = true; o.name = 'side'; o.userData.piece = k; settle(g, o, x, z, 0.12);
+    const o = new THREE.Mesh(geo, steel); o.scale.setScalar(4.4); o.rotation.y = turn; o.castShadow = o.receiveShadow = true; o.name = 'side'; o.userData.piece = k; settle(g, o, x, z, 0.12);
   }
 }
 /** The vegetables: always the same ones and always there together, so they never say which garnish is right. */

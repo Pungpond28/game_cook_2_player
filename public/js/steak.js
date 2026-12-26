@@ -153,23 +153,25 @@ float sn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   vec3 grey = mix(vec3(0.27, 0.15, 0.1), vec3(0.5, 0.37, 0.25), fat) * mix(1.0, d, 0.7), crust = mix(vec3(0.125, 0.048, 0.019), vec3(0.3, 0.135, 0.048), fat * 0.85) * mix(1.0, d, 0.55) * (0.35 + 1.0 * g) * mix(0.55, 1.4, big * 0.5 + mid * 0.5);
   vec3 c = mix(mix(raw, grey, pale * 0.85), crust, got);
   float charK = uBurn * smoothstep(0.1, 0.6, uBurn + big * 0.5);
-  diffuseColor.rgb = mix(c, vec3(0.012, 0.01, 0.009) * (0.5 + g), charK);
-  // Crisp matte Maillard ridges vs glistening rendered fat seams and butter-basted valleys
+  // Crisp Maillard crust ridges vs glistening melted-butter & rendered-fat oil film
   float pocket = clamp(fat * 0.65 + (1.0 - g) * 0.35, 0.0, 1.0);
-  mGloss = mix(0.38, mix(0.68, 0.26, pocket), got);
+  float glaze = smoothstep(0.26, 0.78, sn(vOn.xz * 7.5 + vOn.y * 5.0) * 0.55 + sn(vOn.xz * 19.0 - vOn.y * 12.0) * 0.45);
+  float oil = clamp(pocket * 0.7 + glaze * 0.55, 0.0, 1.0) * smoothstep(0.15, 0.6, got) * (1.0 - charK);
+  diffuseColor.rgb = mix(c * mix(vec3(1.0), vec3(0.92, 0.84, 0.74), oil * 0.36), vec3(0.012, 0.01, 0.009) * (0.5 + g), charK);
+  mGloss = mix(0.38, mix(0.56, 0.14, oil), got);
   mGloss = mix(mGloss, 0.88, charK);
-  mCoat = mix(0.42, mix(0.12, 0.56, pocket), got) * (1.0 - charK);
-  mCoatR = mix(0.26, mix(0.44, 0.18, pocket), got);
+  mCoat = mix(0.42, mix(0.22, 0.94, oil), got) * (1.0 - charK);
+  mCoatR = mix(0.24, mix(0.34, 0.06, oil), got);
   #ifdef USE_CLEARCOAT
-  float jBoost = max(0.0, (clearcoat - 0.6) * 2.1) * mix(0.28, 1.0, pocket) * (1.0 - charK);
+  float jBoost = max(0.0, (clearcoat - 0.6) * 2.4) * mix(0.42, 1.0, oil) * (1.0 - charK);
   mCoat = max(mCoat, jBoost);
-  if (clearcoat > 0.9) mCoatR = mix(0.34, min(mCoatR, 0.2), pocket);
+  if (clearcoat > 0.9) mCoatR = mix(0.24, min(mCoatR, 0.055), oil);
   #endif
   }`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(mGloss, 0.14, 0.92);')
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat = clamp(mCoat, 0.0, 1.0);\nmaterial.clearcoatRoughness = clamp(mCoatR, 0.08, 0.85);\n#endif');
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(mGloss, 0.12, 0.92);')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat = clamp(mCoat, 0.0, 1.0);\nmaterial.clearcoatRoughness = clamp(mCoatR, 0.04, 0.85);\n#endif');
   };
-  m.customProgramCacheKey = () => 'rib3'; return m;
+  m.customProgramCacheKey = () => 'rib4'; return m;
 }
 /** What lies in the pan: the scan for beef once it is here, else the shaped meat. */
 export const wholeCut = (id) => { const rib = cutOf(id) === 'beef' && partsOf('ribeye')?.steak; return rib ? [rib, ribSkin(), 0.96] : [meatGeo(cutOf(id)), meatSkin(id, { brown: 0 }), 1.08]; };
@@ -227,36 +229,41 @@ function ribCut(rib, cuts, sec, burn) {
 }
 /** The cut faces: the picture's own colours are medium rare; longer in the pan the pink closes in from the edge, then goes. */
 export function sliceSkin(sec) {
-  const m = new THREE.MeshPhysicalMaterial({ map: scan('s_slices', true), bumpMap: scan('s_slices', true), bumpScale: 1.85, roughness: 0.42, clearcoat: 0.55, clearcoatRoughness: 0.24 }), u = { uSec: { value: clamp((sec - 4) / 6, 0, 1) }, uRare: { value: clamp((4 - sec) / 2, 0, 1) }, uBurn: { value: 0 } }; m.userData = { heat: u, whole: true };
+  const m = new THREE.MeshPhysicalMaterial({ map: scan('s_slices', true), bumpMap: scan('s_slices', true), bumpScale: 2.2, roughness: 0.38, clearcoat: 0.65, clearcoatRoughness: 0.18 }), u = { uSec: { value: clamp((sec - 4) / 6, 0, 1) }, uRare: { value: clamp((4 - sec) / 2, 0, 1) }, uBurn: { value: 0 } }; m.userData = { heat: u, whole: true };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u, { uGrain: { value: pic('s_crust', false, '#767676') } });
     s.vertexShader = 'attribute float aSide, aDeep; varying float vSide, vDeep; varying vec3 vOn;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvOn = position; vSide = aSide; vDeep = aDeep;');
     s.fragmentShader = `uniform float uSec, uRare, uBurn; uniform sampler2D uGrain; varying float vSide, vDeep; varying vec3 vOn; float mRough, mCoat, mCoatR;
 ` + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-{ vec3 c = diffuseColor.rgb * 0.8; float l = dot(c, vec3(0.3, 0.59, 0.11)), pink = smoothstep(0.42, 0.66, (c.r - c.g) / max(c.r, 0.02)) * smoothstep(0.03, 0.09, c.r);
-  float g = texture2D(uGrain, vec2(vOn.x + vOn.z, vOn.y * 1.6) * 0.8).r, g2 = texture2D(uGrain, vec2(vOn.z - vOn.x, vOn.y) * 1.9).r;
-  float done = clamp(uSec * 2.6 - vDeep * 1.7 * (1.0 - smoothstep(0.4, 1.0, uSec)), 0.0, 1.0); vec3 cooked = mix(vec3(0.36, 0.215, 0.15), vec3(0.25, 0.165, 0.115), uSec) * clamp(l / 0.13, 0.4, 1.7);
-  c = mix(c, mix(mix(c, cooked, 0.35 * smoothstep(0.0, 0.3, uSec)), cooked, done), pink); c = mix(c, c * vec3(1.05, 0.72, 0.72), pink * uRare);
+{ vec3 c = diffuseColor.rgb * 0.86; float l = dot(c, vec3(0.3, 0.59, 0.11)), pink = smoothstep(0.4, 0.64, (c.r - c.g) / max(c.r, 0.02)) * smoothstep(0.03, 0.09, c.r);
+  float g = texture2D(uGrain, vec2(vOn.x + vOn.z, vOn.y * 1.6) * 0.8).r, g2 = texture2D(uGrain, vec2(vOn.z - vOn.x, vOn.y) * 1.9).r, g3 = texture2D(uGrain, vec2(vOn.z * 3.1 + vOn.x * 1.4, vOn.y * 3.4)).r;
+  float done = clamp(uSec * 2.35 - vDeep * 1.65 * (1.0 - smoothstep(0.45, 1.0, uSec)), 0.0, 1.0);
+  vec3 cooked = mix(vec3(0.39, 0.195, 0.135), vec3(0.265, 0.15, 0.105), uSec) * clamp(l / 0.135, 0.38, 1.65);
+  c = mix(c, mix(mix(c, cooked, 0.32 * smoothstep(0.0, 0.3, uSec)), cooked, done), pink); c = mix(c, c * vec3(1.06, 0.72, 0.72), pink * uRare);
+  c *= 1.0 + (g2 - 0.5) * 0.16;
   float edge = smoothstep(0.15, 0.75, vSide + (g2 - 0.5) * 0.5);
-  vec3 crust = mix(vec3(0.05, 0.02, 0.009), vec3(0.24, 0.105, 0.04), smoothstep(0.25, 0.75, g * 0.6 + g2 * 0.4)); c = mix(c, crust, edge);
+  vec3 crust = mix(vec3(0.04, 0.015, 0.007), vec3(0.22, 0.092, 0.032), smoothstep(0.25, 0.75, g * 0.6 + g2 * 0.4)); c = mix(c, crust, edge);
   float charK = uBurn * mix(0.35, 1.0, vSide);
+  // Glistening beef-jus & herb-butter oil glaze + micro-droplets across fibres and seared rim
+  float oil = smoothstep(0.22, 0.78, g * 0.55 + g2 * 0.45) * (1.0 - edge * 0.52) * (1.0 - charK);
+  float bead = smoothstep(0.68, 0.92, g3) * (1.0 - edge * 0.38) * (1.0 - charK);
+  c *= mix(vec3(1.0), vec3(0.92, 0.85, 0.79), (oil * 0.28 + bead * 0.24) * (1.0 - edge * 0.5));
   diffuseColor.rgb = mix(c, vec3(0.012, 0.01, 0.009) * (0.5 + g), charK);
-  // Wet glossy cut-face (highest sheen on rosy rare/medium-rare meat) vs dry matte charred crust
-  float juicy = (1.0 - edge) * (1.0 - 0.62 * uSec) * (0.65 + 0.35 * pink);
-  mRough = mix(mix(0.21, 0.46, uSec) + (0.5 - g2) * 0.12, 0.58 + 0.24 * (1.0 - g), edge);
+  float juicy = (1.0 - edge) * (1.0 - 0.36 * uSec) * (0.72 + 0.28 * pink);
+  mRough = mix(mix(0.16, 0.34, uSec) - oil * 0.08 - bead * 0.06, 0.52 + 0.24 * (1.0 - g) - oil * 0.18, edge);
   mRough = mix(mRough, 0.88, charK);
-  mCoat = mix(0.1 + 0.12 * g, 0.74 * juicy + 0.14, 1.0 - edge) * (1.0 - charK);
-  mCoatR = mix(0.15 + 0.14 * uSec + (0.5 - g2) * 0.06, 0.44, edge);
+  mCoat = clamp(mix(0.14 + 0.24 * oil, 0.78 * juicy + 0.22 + 0.25 * oil, 1.0 - edge) + 0.25 * bead, 0.0, 1.0) * (1.0 - charK);
+  mCoatR = mix(0.11 + 0.09 * uSec - 0.05 * oil - 0.04 * bead, 0.36 - 0.14 * oil, edge);
   #ifdef USE_CLEARCOAT
-  float jBoost = max(0.0, (clearcoat - 0.6) * 2.1) * mix(0.26, 1.0, 1.0 - edge) * (1.0 - charK);
-  mCoat = max(mCoat, jBoost);
-  if (clearcoat > 0.9) mCoatR = mix(0.36, min(mCoatR, 0.2), 1.0 - edge);
+  float jBoost = max(0.0, (clearcoat - 0.6) * 2.4) * mix(0.38, 1.0, 1.0 - edge) * (1.0 - charK);
+  mCoat = clamp(max(mCoat, jBoost) + 0.15 * bead * (1.0 - charK), 0.0, 1.0);
+  if (clearcoat > 0.9) mCoatR = mix(0.26 - 0.1 * oil, min(mCoatR, 0.075 - 0.025 * bead), 1.0 - edge);
   #endif
   }`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(mRough, 0.14, 0.92);')
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat = clamp(mCoat, 0.0, 1.0);\nmaterial.clearcoatRoughness = clamp(mCoatR, 0.08, 0.85);\n#endif');
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(mRough, 0.1, 0.92);')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat = clamp(mCoat, 0.0, 1.0);\nmaterial.clearcoatRoughness = clamp(mCoatR, 0.04, 0.85);\n#endif');
   };
-  m.customProgramCacheKey = () => 'slice3'; return m;
+  m.customProgramCacheKey = () => 'slice4'; return m;
 }
 /** Soft feathered organic steak-jus and herb-butter sheen texture that pools subtly under carved slices. */
 const jusTex = () => kept('justex', () => {
@@ -370,7 +377,7 @@ export function served(id, sec, burn = 0) {
   return g;
 }
 /** Fresh from resting: its own fat and juice lie on it as a thin film. Only the shine; the colours stay the scan's. */
-const juicy = (m) => { m.clearcoat = 1; m.clearcoatRoughness = 0.16; m.envMapIntensity = 1.25; return m; };
+const juicy = (m) => { m.clearcoat = 1; m.clearcoatRoughness = 0.08; m.envMapIntensity = 1.45; return m; };
 
 /** A sprig of rosemary: a woody stem with long narrow needles pointing forward, dark above and pale below. One mesh. */
 export const rosemary = () => kept('rosemary', () => {
