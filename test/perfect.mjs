@@ -1,10 +1,11 @@
-import { VERBS } from '../public/js/dishes.js';
-import { prepOf, isShrimpStep } from '../public/js/rules.js';
+import { VERBS, dishById } from '../public/js/dishes.js';
+import { prepOf, isShrimpStep, skipped } from '../public/js/rules.js';
 /** The actions of a cook who gets everything right. */
 export function perfect(task, answer) {
   const acts = [], picks = {}, push = (k, more) => acts.push({ k, ...more });
   const pour = (bottles) => { for (const id of bottles) for (let i = 0; i < (answer[`sauce:${id}`] ?? 0); i++) push('spoon', { id }); };
   task.steps.forEach((s, at) => {
+    if (skipped(task, picks, s)) return;
     if (s.kind === 'pick') for (const x of s.slots) { picks[x.key] = answer[x.key]; push('pick', { slot: x.key, id: answer[x.key] }); }
     if (s.kind === 'plate') push('pick', { slot: 'garnish', id: answer.garnish });
     if (s.kind === 'chop') {
@@ -33,4 +34,9 @@ export function perfect(task, answer) {
     push('done', { at });
   });
   return acts;
+}
+/** PICK=shrimp,carrot puts these in the recipe of a running round, so that every choice can be looked at. */
+export function force(room, want = process.env.PICK) {
+  const { task, answer } = room.round;
+  for (const id of want?.split(',') ?? []) for (const x of task.steps.flatMap((s) => s.slots ?? [])) { const all = dishById(task.dish).slots[x.key.slice(5)]; if (all.includes(id)) { answer[x.key] = id; if (!x.opts.includes(id)) x.opts[0] = id; } }
 }

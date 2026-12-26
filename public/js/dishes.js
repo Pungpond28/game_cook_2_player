@@ -87,7 +87,7 @@ export const HIDDEN = new Set(['pounded', 'satay_paste', 'sour_paste', 'flour', 
 // ---- Recipe steps, in the order a cook really does them ----
 // A slot is an ingredient that changes every round. '@x' means "whatever is in slot x".
 const pick = (...slots) => ['pick', ...slots];
-/** `crush`: pressed under the knife instead of cut. `cooked`: sliced when it comes out of the pan. */
+/** `crush`: pressed under the knife instead of cut. `cooked`: sliced when it comes out of the pan. `only`: there is nothing to do here for any other food, so the step is passed over. */
 const chop = (ref, o) => (o ? ['chop', ref, o] : ['chop', ref]);
 const TIMES = { toss: [4, 9], stir: [4, 9], flip: [2, 7], pound: [6, 12], mix: [4, 9], roll: [2, 7], boil: [4, 9], fry: [3, 8], bake: [4, 9], steam: [4, 9], sear: [2, 4], baste: [5, 5], rest: [5, 5] };
 const FIRE = { wok: [1, 2], pot: [1, 2], pan: [0, 1], grill: [1, 2], fryer: [1, 2], oven: [1, 2] };
@@ -103,7 +103,7 @@ const plate = (...opts) => ['plate', ...opts];
 /** Seasoned as it lies on the board, on both sides, once it is patted dry. */
 const rub = (title, on, ...ids) => ['season', title, ids, { on }];
 
-// `always`: the garnish this dish is served with, every time. `fresh` goes on the plate without being cooked. `avoid` are bottles that must not turn up as decoys, because a real cook might well use them.
+// `always`: the garnish this dish is served with, every time. `beside`: what else is on the plate, for the card. `fresh` goes on the plate without being cooked. `avoid` are bottles that must not turn up as decoys, because a real cook might well use them.
 // `decoys`: the only bottles that may turn up as wrong ones, all from the same kitchen. Every dish gets its list when it is opened.
 export const DISHES = [
   // ---- Thai ----
@@ -111,10 +111,13 @@ export const DISHES = [
     slots: { meat: ['เนื้อสัตว์', 'shrimp', 'pork', 'chicken', 'ham', 'chinese_sausage'], veg: ['ผักผัดข้าว', 'spring_onion', 'onion', 'carrot', 'kale', 'baby_corn'] },
     steps: [pick('meat', 'veg'), chop('@meat'), chop('garlic'), chop('@veg'),
       cook('wok', ['garlic', '@meat', 'egg', 'rice', 'sauce_mix', '@veg'], 'toss', { as: 'ผัดข้าว', n: [2, 5], oil: true, eggs: [1, 3], sauces: [sauce('ปรุงรสในกระทะ', ['soy', 'sugar', 'pepper'], { ref: 'sauce_mix' })] }), plate('lime', 'coriander', 'tomato', 'fried_egg', 'chili')] },
-  { id: 'krapao', mode: 'th', name: 'ผัดกะเพรา', look: ['side', '#7a3b22'],
-    slots: { meat: ['เนื้อสัตว์', 'pork_mince', 'chicken_mince', 'beef_mince', 'shrimp', 'tofu', 'squid'], veg: ['ผัก', 'long_bean', 'baby_corn', 'onion', 'bell', 'carrot'] },
-    steps: [pick('meat', 'veg'), cook('mortar', ['garlic', 'chili'], 'pound', { as: 'โขลกพริกกระเทียม', swap: ['garlic', 'chili'] }), chop('@veg'),
-      cook('wok', ['pounded', '@meat', '@veg', 'sauce_mix', 'basil'], 'toss', { as: 'ผัดกะเพรา', oil: true, swap: ['@veg', 'sauce_mix'], sauces: [sauce('ซอสผัด', ['fish', 'oyster', 'sugar', 'dark_soy'], { ref: 'sauce_mix' })] }),
+  { id: 'krapao', mode: 'th', name: 'ผัดกะเพรา', look: ['side', '#7a3b22'], avoid: ['dark_soy', 'palm', 'pepper', 'msg', 'chili_flake', 'salt'], decoys: ['tamarind', 'vinegar', 'coconut', 'curry_powder', 'sesame_oil', 'lime_juice'],
+    always: 'fried_egg', beside: 'ข้าวสวย และพริกน้ำปลาถ้วยเล็ก', spoons: { fish: [1, 2], soy: [1, 2], sugar: [1, 1] },
+    slots: { meat: ['เนื้อสัตว์', 'pork_mince', 'chicken_mince', 'shrimp'] },
+    steps: [pick('meat'), chop('@meat', { only: 'shrimp' }), cook('mortar', ['garlic', 'chili'], 'pound', { as: 'โขลกพริกกระเทียม', swap: ['garlic', 'chili'] }),
+      cook('wok', ['pounded', '@meat'], 'stir', { as: 'ผัดพริกกระเทียมกับเนื้อ', n: [3, 6], heat: [1, 1], oil: true }),
+      cook('wok', ['sauce_mix'], 'toss', { as: 'ปรุงรสแล้วผัดต่อ', n: [3, 6], heat: [2, 2], stays: true, sauces: [sauce('ซอสผัด', ['oyster', 'fish', 'soy', 'sugar'], { ref: 'sauce_mix' })] }),
+      cook('wok', ['basil'], 'toss', { as: 'ใส่ใบกะเพราแล้วปิดไฟ', n: [1, 2], heat: null, stays: true }),
       plate('fried_egg', 'cucumber', 'boiled_egg', 'fried_chili', 'lime')] },
   { id: 'tomyum', mode: 'th', name: 'ต้มยำ', look: ['soup', '#e2622c'], spoons: { milk: [1, 3], fish: [2, 3] },
     slots: { sea: ['ของทะเล', 'shrimp', 'squid', 'fish_ball', 'salmon', 'crab'], shroom: ['เห็ดหรือผัก', 'mushroom', 'shiitake', 'tomato', 'baby_corn', 'onion'] },
@@ -223,7 +226,7 @@ export const DISHES = [
     slots: { fruit: ['ผลไม้', 'strawberry', 'banana', 'mango', 'pineapple'], extra: ['ของโรย', 'choco', 'cashew', 'bacon'] },
     steps: [pick('fruit', 'extra'), cook('bowl', ['flour', 'egg'], 'stir', { as: 'ตีแป้ง', n: [5, 10], eggs: [1, 3], swap: ['flour', 'egg'], sauces: [sauce('นมกับน้ำตาล', ['milk', 'sugar', 'salt'])] }),
       cook('pan', ['butter', 'batter'], 'flip', { as: 'ทอดแพนเค้ก' }), chop('@fruit'), season('ราดหน้า', 'syrup'), plate('mint', 'butter', 'blueberry', 'peanut')] },
-  { id: 'steak', mode: 'world', name: 'สเต๊ก', look: ['steak', '#6a2e1e'], avoid: ['butter_melt', 'milk'], decoys: ['ketchup', 'mayo', 'vinegar', 'oregano', 'parmesan', 'honey', 'chili_sauce'], always: 'rosemary',
+  { id: 'steak', mode: 'world', name: 'สเต๊ก', look: ['steak', '#6a2e1e'], avoid: ['butter_melt', 'milk'], decoys: ['ketchup', 'mayo', 'vinegar', 'oregano', 'parmesan', 'honey', 'chili_sauce'], always: 'rosemary', beside: 'กระเทียมที่ย่างไว้',
     slots: {},
     steps: [rub('ปรุงรสเนื้อ', 'beef', 'salt', 'pepper', 'olive_oil'), chop('garlic', { crush: true }),
       cook('pan', ['beef'], 'sear', { as: 'ย่างสเต๊ก', heat: [1, 1], hot: 2 }), cook('pan', ['garlic', 'rosemary', 'butter'], 'baste', { as: 'ราดเนย', heat: null, any: true, stays: true }),
@@ -238,6 +241,6 @@ export const DISHES = [
 
 export const dishById = (id) => DISHES.find((d) => d.id === id);
 /** The dishes that are finished and can be chosen. The others wait in the list until they have been checked one by one. */
-export const READY = ['somtam', 'khao_pad', 'steak'];
+export const READY = ['somtam', 'khao_pad', 'steak', 'krapao'];
 export const readyFor = (mode) => { const l = dishesFor(mode).filter((d) => READY.includes(d.id)); return l.length ? l : READY.map(dishById); };
 export const dishesFor = (mode) => (mode === 'mix' ? DISHES : DISHES.filter((d) => d.mode === mode));

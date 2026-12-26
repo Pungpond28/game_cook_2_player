@@ -4,7 +4,7 @@ import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
 import { newRoom, join, handle, tick, view } from '../public/js/room.js';
 import { DISHES } from '../public/js/dishes.js';
-import { perfect } from './perfect.mjs';
+import { perfect, force } from './perfect.mjs';
 const [out, only, level = '2'] = process.argv.slice(2); if (out) mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11'] });
 const p = await (await browser.newContext({ viewport: { width: 560, height: 760 }, deviceScaleFactor: process.env.FIRST ? 2 : 1 })).newPage(), bad = []; p.on('pageerror', (e) => bad.push(e.stack));
@@ -15,7 +15,7 @@ let total = 0, hang = 0;
 for (const d of DISHES.filter((x) => !only || only.split(',').includes(x.id))) {
   const r = newRoom('1234', 0); join(r, { token: 'aaaaaaaa', name: 'a' }, 0); join(r, { token: 'bbbbbbbb', name: 'b' }, 0);
   handle(r, 0, { t: 'set', mode: 'mix' }, 0); handle(r, 0, { t: 'set', dish: d.id, level: Number(level) }, 0); const demo = view(r, 0, 0); handle(r, 0, { t: 'start', n: 0 }, 0); tick(r, 4000);
-  const holder = view(r, 0, 4000).holder, me = 1 - holder, v = view(r, holder, 4000); tick(r, 60000); let seq = 0; await put(view(r, me, 60000));
+  const holder = view(r, 0, 4000).holder, me = 1 - holder, v = view(r, holder, 4000); tick(r, 60000); force(r); let seq = 0; await put(view(r, me, 60000));
   for (const act of perfect(v.recipe.task, v.recipe.answer)) handle(r, me, { t: 'act', n: r.n, seq: ++seq, a: act }, 60000);
   await put(process.env.FIRST ? demo : view(r, me, 60000)); await p.waitForTimeout(500); await p.waitForLoadState('networkidle').catch(() => {}); await p.waitForTimeout(900);
   const res = await p.evaluate(async () => {

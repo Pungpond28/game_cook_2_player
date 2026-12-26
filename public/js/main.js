@@ -1,6 +1,6 @@
 // The game on one device: what the room says, what the player taps, and what is on screen.
 import { DISHES, MODES, HEATS, VERBS, DONE, cookTitle, VESSELS, dishById, dishesFor, HIDDEN, READY, readyFor } from './dishes.js';
-import { LEVELS, COOK_MS, PEEKS, PEEK_MS, MEMO_MS, prepOf, nextPrep, cutSpot, SAWN, chops, isShrimpStep, chopScale, apply, finished, ready, resolve, unseasoned, itemName, sauceName, refName, describe, fired, missing, inTray, shelfNow, charring, burnOf, prepared, counted, mayMore, unitOf, byHand, steakOf, clock, minutes } from './rules.js';
+import { LEVELS, COOK_MS, PEEKS, PEEK_MS, MEMO_MS, prepOf, nextPrep, cutSpot, SAWN, chops, isShrimpStep, chopScale, apply, finished, ready, resolve, unseasoned, itemName, sauceName, refName, describe, fired, missing, inTray, shelfNow, charring, burnOf, prepared, counted, mayMore, unitOf, byHand, steakOf, clock, minutes, skipped } from './rules.js';
 import { Kitchen, CAM_VIEWS } from './kitchen.js';
 import { Net, createRoom } from './net.js';
 import { Solo } from './solo.js';
@@ -52,7 +52,7 @@ function message(m) {
 }
 // Fetch only this dish's models, while the recipe is still being read.
 const idsIn = (o, out = new Set()) => { if (typeof o === 'string') out.add(o); else if (o && typeof o === 'object') Object.values(o).forEach((x) => idsIn(x, out)); return out; };
-const ALSO = { rice: ['rice'], side: ['rice'], noodle: ['thin_noodle'], sushi: ['rice'], dessert: ['sticky_rice'], burger: ['bun', 'tomato', 'lettuce'], skewer: ['cucumber'], pakbung: ['garlic', 'chili'], steak: ['rosemary', 'garlic', 'slate', 'ramekin', 'pepper_sauce', 'cherry', 'broccoli3', 'spears', 'mushroom', 'carrot'] }; // on the plate without being in the recipe
+const ALSO = { rice: ['rice'], side: ['rice', 'ramekin', 'chili'], noodle: ['thin_noodle'], sushi: ['rice'], dessert: ['sticky_rice'], burger: ['bun', 'tomato', 'lettuce'], skewer: ['cucumber'], pakbung: ['garlic', 'chili'], steak: ['rosemary', 'garlic', 'slate', 'ramekin', 'pepper_sauce', 'cherry', 'broccoli3', 'spears', 'mushroom', 'carrot'] }; // on the plate without being in the recipe
 let preloaded = null; loadModels(['board']); loadShapes(['turner', 'chef']); loadBottles();
 function preload(v) { const d = playing() && v.dish; if (d && d !== preloaded) { preloaded = d; const x = dishById(d); loadModels([...idsIn(x), ...(ALSO[x.look[0]] ?? []), ...(x.look[2] ?? [])]); if (idsIn(x).has('shrimp')) loadPrawn(); if (x.steps.some((t) => t[1] === 'grill')) loadGrill(); if (x.steps.some((t) => t[1] === 'pan')) { loadPan(); loadShapes(['paddle', 'cutlery']); scan('carrot_cut', true); stone(); } if (x.steps.some((t) => t[3] === 'sear')) loadBeef(); for (const id of ['garlic', 'onion']) if (idsIn(x).has(id)) loadPeel(id); } if (v.task) loadModels([...idsIn(v.task)]); }
 function onView(v) {
@@ -198,7 +198,7 @@ function stationDesc() {
   const done = S.task.steps.slice(0, S.work.at).filter((x) => x.kind === 'cook' && ('heat' in x || 'preset' in x)).flatMap((x) => x.items.filter((i) => inTray(x, i)));
   const cutScales = cutsNow();
   // the same wok or mortar goes on with what is in it already
-  const past = []; if (s.stays || s.verb === 'rest') { for (let i = S.work.at - 1; i >= 0 && S.task.steps[i].kind === 'cook'; i--) past.unshift(i); } else if (['toss', 'pound'].includes(s.verb)) for (let i = S.work.at - 1; i >= 0; i--) { const x = S.task.steps[i]; if (x.kind !== 'cook' || x.vessel !== s.vessel || x.verb !== s.verb) break; past.unshift(i); }
+  const past = []; if (s.stays || s.verb === 'rest') { for (let i = S.work.at - 1; i >= 0 && S.task.steps[i].kind === 'cook' && (s.verb === 'rest' || S.task.steps[i].vessel === s.vessel); i--) past.unshift(i); } else if (['toss', 'pound'].includes(s.verb)) for (let i = S.work.at - 1; i >= 0; i--) { const x = S.task.steps[i]; if (x.kind !== 'cook' || x.vessel !== s.vessel || x.verb !== s.verb) break; past.unshift(i); }
   const stays = past.flatMap((i) => S.task.steps[i].items).filter((r) => ref(r) && !r.startsWith('sauce') && !(s.verb === 'rest' && HIDDEN.has(ref(r)))).map((r) => ['old:' + r, ref(r)]), before = past.flatMap((i) => Object.entries(S.work.st[i].spoons));
   return [k, () => ({
     chop: () => ({ kind: 'chop', item: ref(s.item), cuts: w.cuts, prep: w.prep, past: w.past, cross: w.cross, fine: w.fine, crush: !!s.crush, cooked: !!s.cooked, sear: searNow(), burnt: burnNow() }),
@@ -280,15 +280,16 @@ function card() {
       const order = s.order && task.ask.includes(s.order), items = s.order ? answer[s.order] : s.items, v = VERBS[s.verb], count = v.doneness ? `${DONE[answer[s.count]].name}</b> <span>${DONE[answer[s.count]].temp}</span> <b>พลิก ${answer[s.count]} ครั้ง` : v.min ? `${v.do} ${minutes(answer[s.count], s.verb)}${v.atLeast ? 'ขึ้นไป' : ''}` : `${v.do} ${answer[s.count]} ${v.unit}`;
       const pour = (g) => `<small>${g.title}</small> ${g.ids.map(sauce).join(' ')}`, groups = raw[i][6].sauces;
       const plainItems = items.filter((x) => !groups.some((g) => g.ref === x));
-      return [s.hot ? fact(s.hot, `${HEATS[answer[s.hot]]} จนควันขึ้น`, ICON.heat) : `${i}:heat` in answer ? fact(`${i}:heat`, HEATS[answer[`${i}:heat`]], ICON.heat) : '', s.oil ? '<span>ใส่น้ำมัน</span>' : '', order ? `<b class="chain">${items.map((x) => `<em>${shot(x)}${name(x)}</em>`).join('')}</b>` : plainItems.length ? `<span>ใส่ ${plainItems.map(name).join(', ')}</span>` : '',
-        s.hot && s.heat ? fact(s.heat, `ลดเป็น${HEATS[answer[s.heat]]}`, ICON.heat) : '', s.eggs ? fact(s.eggs, say(s.eggs), pic('i:egg')) : '', ...groups.filter((g) => !g.late).map(pour),
+      const fire = `${i}:heat` in answer ? fact(`${i}:heat`, `${s.stays ? 'เปลี่ยนเป็น' : ''}${HEATS[answer[`${i}:heat`]]}`, ICON.heat) : ''; // food that is cooking already gets its sauce first, then the other fire
+      return [s.hot ? fact(s.hot, `${HEATS[answer[s.hot]]} จนควันขึ้น`, ICON.heat) : s.stays ? '' : fire, s.oil ? '<span>ใส่น้ำมัน</span>' : '', order ? `<b class="chain">${items.map((x) => `<em>${shot(x)}${name(x)}</em>`).join('')}</b>` : plainItems.length ? `<span>ใส่ ${plainItems.map(name).join(', ')}</span>` : '',
+        s.hot && s.heat ? fact(s.heat, `ลดเป็น${HEATS[answer[s.heat]]}`, ICON.heat) : '', s.eggs ? fact(s.eggs, say(s.eggs), pic('i:egg')) : '', ...groups.filter((g) => !g.late).map(pour), s.stays ? fire : '',
         fact(s.count, count, VERBS[s.verb].timed ? ICON.time : s.verb === 'pound' ? ICON.pound : ICON.cook), s.side ? fact(s.side, `ด้านละ ${minutes(answer[s.side], s.verb)}`, ICON.time) : '', ...groups.filter((g) => g.late).map(pour)];
     },
     season: () => [s.on ? '<span>พักนอกตู้เย็น 30 นาที · ซับให้แห้ง · ทาทั้งสองด้าน</span>' : '', ...raw[i][2].map(sauce)],
-    plate: () => [fact('garnish', name(answer.garnish), shot(answer.garnish)), dishById(task.dish).always ? '<span>กับกระเทียมที่ย่างไว้</span>' : ''],
+    plate: () => [fact('garnish', name(answer.garnish), shot(answer.garnish)), dishById(task.dish).always ? `<span>กับ${dishById(task.dish).beside}</span>` : ''],
   })[s.kind]().join(' ');
   const head = (s) => ({ pick: () => 'เลือกของ', chop: () => (isShrimpStep(task, picks, s) ? 'เตรียมกุ้ง' : `${cutWord(s)}${name(s.item)}`), cook: () => s.title ?? cookTitle(s.verb, s.vessel), season: () => s.title ?? 'ปรุงรส', plate: () => 'แต่งจาน' })[s.kind]();
-  const rows = task.steps.map((s, i) => `<li><i>${i + 1}</i><div><h3>${head(s)}</h3><p>${facts(s, i)}</p></div></li>`).join('');
+  let no = 0; const rows = task.steps.map((s, i) => skipped(task, picks, s) ? '' : `<li><i>${++no}</i><div><h3>${head(s)}</h3><p>${facts(s, i)}</p></div></li>`).join('');
   return `<div class="card"><div class="cardtop"><h2>${dishById(task.dish).name}</h2><small>${peek ? 'แอบดูได้แป๊บเดียว' : `จำให้ครบ คนทำต้องทำเองทุกอย่างในนี้`}</small></div>${v.free && !peek ? '' : '<div class="bar"><i id="bar"></i></div>'}<ul>${rows}</ul>${peek ? '' : btn('ready', 'จำได้แล้ว เริ่มเลย', 'big')}</div>`;
 }
 const sawing = () => { const s = step(); return s?.kind === 'chop' && !s.crush && SAWN.has(resolve(S.task, S.work.picks, s.item)) && !nextPrep(S.task, S.work.picks, s, mine()); };

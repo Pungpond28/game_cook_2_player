@@ -48,7 +48,7 @@ test('the task never holds a secret value', () => {
     assert.deepEqual([...task.ask].sort(), secret.sort());
     for (const s of task.steps) if (s.kind === 'cook') assert.ok(!(s.heat && 'preset' in s));
     assert.deepEqual(Object.keys(task).sort(), ['ask', 'dish', 'given', 'level', 'steps', 'sweep']);
-    for (const s of task.steps) for (const k of Object.keys(s)) assert.ok(['kind', 'qty', 'slots', 'slot', 'item', 'key', 'vessel', 'verb', 'items', 'order', 'count', 'heat', 'bottles', 'title', 'preset', 'oil', 'eggs', 'sauces', 'on', 'crush', 'cooked', 'hot', 'side', 'stays'].includes(k), k);
+    for (const s of task.steps) for (const k of Object.keys(s)) assert.ok(['kind', 'qty', 'slots', 'slot', 'item', 'key', 'vessel', 'verb', 'items', 'order', 'count', 'heat', 'bottles', 'title', 'preset', 'only', 'oil', 'eggs', 'sauces', 'on', 'crush', 'cooked', 'hot', 'side', 'stays'].includes(k), k);
     for (const s of task.steps) if (s.kind === 'cook') for (const k of ['order', 'count', 'heat', 'eggs', 'hot', 'side']) if (s[k]) assert.match(s[k], /^\d+:/);
   }
 });
@@ -402,4 +402,20 @@ test('cutting across: counts as chopping, never runs out, and stays with the pie
   assert.deepEqual(st.cross, own); assert.ok(own.length > 1 && own.length <= CROSS); assert.equal(chops(st), 30); assert.equal(st.cuts.length, 0); assert.ok(ready(task, w));
   const e = [0, ...own, 1]; for (let i = 1; i < e.length; i++) assert.ok(e[i] - e[i - 1] >= WIDE - 1e-6);
   assert.ok(apply(task, w, { k: 'more', n: 0 })); assert.equal(st.cross, undefined); assert.deepEqual(st.past[0].cross, own); assert.equal(chops(st), 0);
+});
+
+test('krapao: only shrimp is peeled, mince goes from the choice to the mortar', () => {
+  for (const meat of ['pork_mince', 'chicken_mince', 'shrimp']) {
+    const { task, answer } = makeRound('krapao', 1, rng(3)); answer['slot:meat'] = meat; const pick = task.steps[0].slots[0]; if (!pick.opts.includes(meat)) pick.opts[0] = meat;
+    const w = newWork(task), at = []; for (const a of perfect(task, answer)) { if (a.k === 'done') at.push(w.at); assert.ok(apply(task, w, a), meat + ' ' + JSON.stringify(a)); }
+    assert.deepEqual(at, meat === 'shrimp' ? [0, 1, 2, 3, 4, 5, 6] : [0, 2, 3, 4, 5, 6]); assert.ok(finished(task, w)); assert.equal(score(task, answer, w, { left: COOK_MS / 2 }).total, 100, meat);
+  }
+});
+
+test('krapao: medium fire, then high for the sauce, and the basil goes in last', () => {
+  for (let seed = 1; seed <= 30; seed++) {
+    const { task, answer } = makeRound('krapao', 2, rng(seed)), [fry, sauce, basil] = task.steps.filter((s) => s.kind === 'cook' && s.vessel === 'wok');
+    assert.deepEqual([answer[fry.heat], answer[sauce.heat]], [1, 2]); assert.deepEqual(answer[fry.order], ['pounded', '@meat']); assert.deepEqual(basil.items, ['basil']); assert.equal(task.steps.indexOf(basil), task.steps.length - 2);
+    assert.ok(answer[basil.count] <= 2); assert.ok(sauce.stays && basil.stays); // one wok, never emptied
+  }
 });

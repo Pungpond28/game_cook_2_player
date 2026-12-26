@@ -96,7 +96,7 @@ export function makeRound(dishId, level, rng = Math.random) {
       steps.push({ kind, slots: a.map((s) => { const key = `slot:${s}`; const [label, ...opts] = dish.slots[s]; fact(key); return { key, label, opts: slot(key, opts) }; }) });
     } else if (kind === 'chop') {
       const s = { kind, item: a[0], key: `${p}pieces`, ...a[1] }, slotted = a[0][0] === '@' && a[0].slice(1);
-      if (!s.cooked && (slotted ? dish.slots[slotted].slice(1) : [a[0]]).every((id) => QTY[id])) { // all or none: whether it is counted must not tell what was picked
+      if (!s.cooked && !s.only && (slotted ? dish.slots[slotted].slice(1) : [a[0]]).every((id) => QTY[id])) { // all or none: whether it is counted must not tell what was picked
         s.qty = `${p}qty`; answer[s.qty] = between(rng, ...QTY[slotted ? answer[`slot:${slotted}`] : a[0]]); fact(s.qty);
       }
       steps.push(s);
@@ -137,6 +137,8 @@ export const newWork = (task) => ({ at: 0, picks: {}, st: task.steps.map(blank) 
 /** What an ingredient reference means right now: '@meat' is whatever the cook picked. */
 export const resolve = (task, picks, ref) => (ref[0] === '@' ? picks[`slot:${ref.slice(1)}`] ?? task.given[`slot:${ref.slice(1)}`] : ref);
 export const isShrimpStep = (task, picks, s) => s?.kind === 'chop' && resolve(task, picks, s.item) === 'shrimp';
+/** A step that has nothing to do for the food the cook picked: mince needs no peeling. */
+export const skipped = (task, picks, s) => !!s?.only && resolve(task, picks, s.item) !== s.only;
 /** Made ready with the hands or the side of the knife only: nothing is cut. */
 /** Prepared with the knife in set stages, never chopped freely. */
 export const byHand = (task, picks, s) => !!s?.crush || isShrimpStep(task, picks, s);
@@ -249,7 +251,7 @@ export function apply(task, work, act) {
       work.st[work.at] = begin(task, work, work.at); return true;
     case 'done': // `at` makes a double tap harmless
       if (act.at !== work.at || !ready(task, work)) return false;
-      work.at++; if (task.steps[work.at]?.stays) work.st[work.at] = begin(task, work, work.at); return true;
+      do work.at++; while (skipped(task, work.picks, task.steps[work.at])); if (task.steps[work.at]?.stays) work.st[work.at] = begin(task, work, work.at); return true;
   }
   return false;
 }
@@ -299,7 +301,7 @@ export function score(task, answer, work, { left = 0, peeks = 0, burn = false } 
   const q = [], prepNotes = [];
   task.steps.forEach((s, i) => {
     const w = work.st[i];
-    if (s.kind === 'chop') {
+    if (s.kind === 'chop' && !skipped(task, work.picks, s)) {
       const all = prepared(task, work.picks, s, w), mean = (f) => q.push(all.length ? all.reduce((t, x) => t + f(x), 0) / all.length : 0);
       if (isShrimpStep(task, work.picks, s)) {
         mean((x) => (x.prep?.length ?? 0) / PREP.shrimp.length);
