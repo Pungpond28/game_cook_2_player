@@ -88,7 +88,7 @@
 
 ## กติกาที่ต้องรักษา
 
-- ก่อนทดสอบสตูดิโอหรือสั่ง `git checkout` ให้ดู `git status` ของ `layout.js`, `credits.js`, `MODELS.md`, `public/dish/`, `public/models/` ก่อน ถ้าเจ้าของจัดไว้ให้ commit เก็บก่อน ห้ามย้อนทิ้ง
+- ก่อนทดสอบสตูดิโอหรือสั่ง `git checkout` ให้ดู `git status` ของ `layout.js`, `looks.js`, `credits.js`, `MODELS.md`, `public/dish/`, `public/models/` ก่อน ถ้าเจ้าของจัดไว้ให้ commit เก็บก่อน ห้ามย้อนทิ้ง
 - ปรับจานหรือมุมกล้องให้ทำผ่านสตูดิโอหรือ `public/js/layout.js` อย่าแก้ตำแหน่งในโค้ดทับค่าที่เจ้าของจัดไว้ (วิธีใช้และหัวข้อสำหรับ AI: [docs/STUDIO.md](docs/STUDIO.md))
 - จอคนทำห้ามบอกค่าในสูตร บอกได้แค่สิ่งที่คนทำทำไปแล้ว
 - การ์ดสูตรต้องตรงกับสิ่งที่ทำในเกมทุกขั้น และวิธีทำต้องถูกตามจริง
@@ -111,6 +111,8 @@ Cloudflare Worker + Durable Object (SQLite) หนึ่งห้องต่อ
 | `public/js/models.js`, `china.js`, `assets.js` | ภาชนะ จาน โหลดโมเดล |
 | `public/js/bottles.js` | ขวดและกระปุกเครื่องปรุงทั้งหมด |
 | `public/js/layout.js` | ตำแหน่งของบนจาน มุมกล้องจานเสร็จ และโมเดลที่นำเข้า (โปรแกรมสตูดิโอเขียน) |
+| `public/js/looks.js` | สี แสง ฉากหลัง และของบนโต๊ะ (โปรแกรมสตูดิโอเขียน) |
+| `public/js/tone.js`, `dress.js` | อ่าน `looks.js` · วัสดุใหม่ต้องติดป้าย ตรวจด้วย `test/looks.mjs` |
 | `public/js/plating.js`, `extras.js` | อ่าน `layout.js` มาวางบนจาน |
 | `tools/studio/`, `studio.cmd` | โปรแกรมจัดจาน เลือกมุมกล้อง เลือกโมเดล ดู [docs/STUDIO.md](docs/STUDIO.md) |
 
