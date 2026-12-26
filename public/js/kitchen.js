@@ -197,7 +197,7 @@ export class Kitchen {
       this.sauce.material.color.copy(this.sauceColor);
       this.pourGear();
     }
-    if (k === 'plate' || k === 'dish') { this.plate = makePlate(desc.look, desc.foods, desc.garnish, desc.extra); this.hero.add(this.plate); this.plateShadow = this.contact(this.plate.children[0], this.plate); if (desc.look[0] === 'steak') this.plate.rotation.y = Math.PI + 0.45; { const top = new THREE.Box3().setFromObject(this.plate).max.y; const w = desc.look[0] === 'soup' ? 1.85 : PLATE_R + 0.04; this.box = [w, Math.min(1.7, Math.max(0.7, top)), desc.look[0] === 'steak' ? 2.5 : w]; } if (k === 'dish') this.hero.add(makeSetting(desc.sticks, desc.leaf)); this.spinning = k === 'dish' && !desc.still; if (desc.steam) this.steamAt = [0, 0.45, 0.1]; }
+    if (k === 'plate' || k === 'dish') { this.plate = makePlate(desc.look, desc.foods, desc.garnish, desc.extra); this.hero.add(this.plate); this.plateShadow = this.contact(this.plate.children[0], this.plate); if (desc.look[0] === 'steak') this.plate.rotation.y = 0.15; { const top = new THREE.Box3().setFromObject(this.plate).max.y; const w = desc.look[0] === 'soup' ? 1.85 : PLATE_R + 0.04; this.box = [w, Math.min(1.7, Math.max(0.7, top)), desc.look[0] === 'steak' ? 2.5 : w]; } if (k === 'dish') this.hero.add(makeSetting(desc.sticks, desc.leaf)); this.spinning = k === 'dish' && !desc.still; if (desc.steam) this.steamAt = [0, 0.45, 0.1]; }
     this.resetView(true);
 
     for (const d of desc.spots ?? []) this.addSpot(d);

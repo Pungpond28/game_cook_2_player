@@ -73,9 +73,9 @@ const carrotMat = () => kept('carrot', () => { const m = scan('carrot_cut', true
 
 // [what, which half (2: whole), x, z, longest side, turn, tip, roll]: tip near PI lays the cut face down.
 const LAID = [
-  ['broccoli3', 0, 1.44, -0.88, 0.55, 1.9, Math.PI - 0.2, -0.2], ['broccoli3', 1, 1.83, -0.67, 0.52, -2.9, Math.PI - 0.3, 0.3], ['mushroom', 0, 0.99, 0.4, 0.39, 0.55, 0.14], ['mushroom', 1, 1.12, 0.78, 0.38, -0.65, 0.24, 0.14],
-  ['cherry', 0, 0.46, 1.1, 0.49, 0.4, 0.18, 0.15], ['cherry', 1, 0.88, 1.13, 0.5, 2.1, 0.34, -0.2], ['cherry', 0, 0.72, 0.87, 0.46, -1.2, 0.28, 0.24],
-  ['spears', 2, 1.45, 1.0, 0.8, 2.6],
+  ['broccoli3', 0, 1.44, -0.88, 0.55, 1.9, Math.PI - 0.2, -0.2], ['broccoli3', 1, 1.83, -0.67, 0.52, -2.9, Math.PI - 0.3, 0.3], ['mushroom', 0, 1.2, 0.3, 0.39, 0.55, 0.14], ['mushroom', 1, 1.36, 0.66, 0.38, -0.65, 0.24, 0.14],
+  ['cherry', 0, 0.62, 1.12, 0.49, 0.4, 0.18, 0.15], ['cherry', 1, 1.04, 1.15, 0.5, 2.1, 0.34, -0.2], ['cherry', 0, 0.88, 0.89, 0.46, -1.2, 0.28, 0.24],
+  ['spears', 2, 1.8, 1.0, 0.8, 2.6],
 ];
 // The carrots are one pile, turned as a whole against the asparagus: where it lies and its turn, then each stick in it [along, across, turn, length].
 const PILE = [1.76, 0.03, -1.0], STICKS = [[0, -0.14, -0.1, 0.56], [-0.05, 0.02, 0.12, 0.58], [0.02, 0.17, -0.04, 0.55], [0.04, 0.02, 0.72, 0.6]];
@@ -83,9 +83,9 @@ const PILE = [1.76, 0.03, -1.0], STICKS = [[0, -0.14, -0.1, 0.56], [-0.05, 0.02,
 function cutlery(g) {
   const p = partsOf('cutlery'); if (!p) return; // it is drawn again when they are here
   const steel = kept('steel', () => new THREE.MeshStandardMaterial({ color: '#d5dadf', metalness: 1, roughness: 0.2, envMapIntensity: 1.25 }));
-  for (const [k, x, z, turn] of [['fork', -2.06, 0.16, Math.PI + 0.04], ['knife', -1.83, -0.5, Math.PI + 0.02]]) {
+  for (const [k, x, z, turn] of [['fork', -1.79, -0.36, -0.33], ['knife', -1.5, -0.44, -0.33]]) {
     const geo = kept('c_' + k, () => { const e = p[k].clone(); e.computeBoundingBox(); const c = e.boundingBox.getCenter(new THREE.Vector3()); e.translate(-c.x, -e.boundingBox.min.y, -c.z); e.computeBoundingBox(); return e; });
-    const o = new THREE.Mesh(geo, steel); o.scale.setScalar(4.4); o.rotation.y = turn; o.castShadow = o.receiveShadow = true; o.name = 'side'; o.userData.piece = k; settle(g, o, x, z, 0.12);
+    const o = new THREE.Mesh(geo, steel); o.scale.setScalar(4); o.rotation.y = turn; o.castShadow = o.receiveShadow = true; o.name = 'side'; o.userData.piece = k; settle(g, o, x, z, 0.12);
   }
 }
 /** The vegetables: always the same ones and always there together, so they never say which garnish is right. */

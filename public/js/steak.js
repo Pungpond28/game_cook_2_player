@@ -455,7 +455,7 @@ function drape(g, x, z, k, turn) {
 export function crown(g, garnish) {
   const lay = (o, x, z, name) => { o.castShadow = o.receiveShadow = true; o.name = name; o.userData.piece = 'garlic'; settle(g, o, x, z); };
   for (const [x, z, k, a] of [[0.36, -0.6, 0.17, 0.5], [0.1, -0.42, 0.2, -0.5]]) { const o = new THREE.Mesh(half(), halfMat()); o.scale.set(k * 0.82, k * 1.05, k * 1.1); o.rotation.set(0, a, 0.12); lay(o, x, z, 'side'); }
-  if (garnish === 'rosemary') { const o = new THREE.Mesh(drape(g, -0.4, -0.38, 1.35, 0.2), rosemaryMat()); o.castShadow = o.receiveShadow = true; o.name = 'garnish'; o.userData.piece = 'rosemary'; o.position.set(-0.4, 0, -0.38); g.add(o); }
+  if (garnish === 'rosemary') { const o = new THREE.Mesh(drape(g, -0.66, -0.38, 0.68, 0.2), rosemaryMat()); o.castShadow = o.receiveShadow = true; o.name = 'garnish'; o.userData.piece = 'rosemary'; o.position.set(-0.66, 0, -0.38); g.add(o); }
 }
 // The thin slices on the slate, whatever the cook's own cuts were: [cuts along the steak, size, lean from upright, one slice to the next].
 const THIN_CUTS = [0.14, 0.185, 0.23, 0.275, 0.32, 0.365, 0.41, 0.455, 0.5, 0.545, 0.59, 0.635, 0.68, 0.725, 0.8], FAN = { size: 0.61, pitch: 0.16 };
