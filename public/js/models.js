@@ -881,7 +881,7 @@ function plateOf(look, foods, garnish, extra, layout) {
   // What a cook puts beside this dish; only once the garnish is chosen, so it never hints at the answer.
   if (garnish && kind !== 'steak') sides.filter((id) => id !== garnish).forEach((id, i) => {
     const key = 'side_' + id, from = g.children.length;
-    if (ITEMS[id][1] === 'root') { const base = { x: Math.cos(2.15) * 1.17, z: Math.sin(2.15) * 1.17, size: 1 }, at = place(key, base); if (!at.off) at.x === base.x && at.z === base.z ? row(g, id, 2.15, 5, 1.17, at.size) : row(g, id, Math.atan2(at.z, at.x), 5, Math.hypot(at.x, at.z), at.size); }
+    if (ITEMS[id][1] === 'root') { const base = { x: Math.cos(2.15) * 1.17, z: Math.sin(2.15) * 1.17, size: 1 }, at = place(key, base); if (!at.off) at.x === base.x && at.z === base.z ? row(g, id, 2.15, 5, 1.17, at.size) : row(g, id, Math.atan2(at.z, at.x), 5, Math.hypot(at.x, at.z) || 0.01, at.size); }
     else { const [x, z] = kind === 'rice' ? [0.35, 1.3] : [[-1.2, 0.75], [-0.75, 1.15]][i], at = place(key, { x, z, size: 0.8 }); if (!at.off) heap(g, id, 0.45, kind === 'rice' ? 0.36 : 0.24, 0.14, 0.2, 'e', at.size, { at: [at.x, at.z], over: true }).name = 'side'; }
     mark(g, from, key);
   });

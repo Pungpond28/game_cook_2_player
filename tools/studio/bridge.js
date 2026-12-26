@@ -6,10 +6,12 @@ import { LOOKS } from '/js/looks.js';
 import { DISHES, ITEMS, READY, VERBS, VESSELS } from '/js/dishes.js';
 import { SCANS, loadModels, loadShapes, partsOf, onArrival } from '/js/assets.js';
 import { modelOf } from '/js/extras.js';
-import { touch, marksOf } from '/js/tone.js';
+import { touch, marksOf, withTones } from '/js/tone.js';
+import { coverFit } from '/js/backdrop.js';
 import { dress, LIGHT, BACK } from '/js/dress.js';
 import { newRoom, join, handle, tick, view } from '/js/room.js';
 import { setVolume } from '/js/audio.js';
+import { inspect, clearings } from '/studio/inspect.js';
 
 while (!window.cook?.kitchen) await new Promise((r) => setTimeout(r, 50));
 const k = cook.kitchen, P = Object.getPrototypeOf(k), ray = new THREE.Raycaster(), v = new THREE.Vector3(), PITCH = 0.56, WAYS = [[0, -1, 0], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0.7, 0.7, 0], [-0.7, 0.7, 0]].map((d) => new THREE.Vector3(...d).normalize());
@@ -48,6 +50,7 @@ function desc() {
   const garnish = choice.garnish === undefined ? undefined : choice.garnish || undefined, d = { ...cook.dishDesc(id, choice.picks ?? {}, garnish, id === 'steak' ? { sear: 4 } : undefined), still: true };
   if (choice.garnish === '') d.garnish = null; return d;
 }
+const put = (key, o) => { if (loose(key)) { const t = thing(key); if (t) Object.assign(t, o); else { const p = (look().props ??= {}), n = key.slice(5); p[n] = { ...p[n], ...o }; if (o.off === false) delete p[n].off; } return; } const e = extra(key); if (e) Object.assign(e, o); else { const p = (mine().pieces ??= {}); p[key] = { ...p[key], ...o }; } };
 const back = () => { if (at === null) return; at = null; k.show = () => {}; };
 const api = window.studio = {
   THREE, ITEMS, DISHES, READY, SCANS, IMPORTED, parts,
@@ -68,6 +71,30 @@ const api = window.studio = {
   tone(name) { const [o, key] = home(name); return { ...PLAIN, ...o[key] }; },
   setTone(name, t) { const [o, key] = home(name); if (t.pick && !o[key]?.pick) t = { ...t, mean: Math.round(meanOf(name) * 1000) / 1000 }; if (t.pick === null) t = { ...t, mix: null, mean: null }; merge(o[key] ??= {}, t, PLAIN); if (!Object.keys(o[key]).length) delete o[key]; relook(); },
   resetTone(name) { const [o, key] = home(name); delete o[key]; relook(); },
+  /** Light, background and table all at once, in place of what this dish had; pieces and what stands on the table stay. `tones`: colours of single pieces to put on as well. */
+  wear({ light, back, table, tones }) {
+    const l = look(); delete l.light; delete l.back; delete l.table; if (light) merge(l.light = {}, light, LIGHT); if (back) merge(l.back = {}, back, BACK); if (tones) l.tones = { ...l.tones, ...structuredClone(tones) };
+    relook(); if (table) api.setTone('table', table);
+  },
+  /** What another dish wears, ready for wear(); a piece's own colour only if this dish has a piece of the same name. */
+  wornBy(other) { const l = tidy(LOOKS[other]) ?? {}, here = api.places(), tones = Object.fromEntries(Object.entries(l.tones ?? {}).filter(([n]) => here[n] && !/^(more|thing)\d/.test(n))); return { ...(l.light && { light: l.light }), ...(l.back && { back: l.back }), ...(l.table && { table: l.table }), ...(Object.keys(tones).length && { tones }) }; },
+  /** Moves pieces as seen on the screen: to the right and towards the viewer. */
+  nudge(keys, right, near) {
+    const e = k.cam.matrixWorld.elements, n = Math.hypot(e[0], e[2]) || 1, rx = e[0] / n, rz = e[2] / n, wx = rx * right - rz * near, wz = rz * right + rx * near, all = { ...api.places(), ...api.table() }, a = k.plate?.rotation.y ?? 0, to = [];
+    for (const key of keys) { const p = all[key]?.at, o = objects(key)[0]; if (p?.x === undefined) continue; let dx = wx * Math.cos(a) - wz * Math.sin(a), dz = wx * Math.sin(a) + wz * Math.cos(a), most = 2.5; if (loose(key)) { most = 6; if (o) { const q = o.parent.worldToLocal(new THREE.Vector3(wx, 0, wz)).sub(o.parent.worldToLocal(new THREE.Vector3())); dx = q.x; dz = q.z; } } const in1 = (x) => Math.round(Math.min(most, Math.max(-most, x)) * 1000) / 1000; to.push([key, { x: in1(p.x + dx), z: in1(p.z + dz) }]); }
+    api.setAll(to); return to.map(([key]) => key);
+  },
+  /** The picture as it is on the screen now. */
+  shot(most = 900) {
+    coverFit(k.market, k.w / k.h); withTones(k.scene, k.dish, () => k.renderer.render(k.scene, k.cam)); const s = Math.min(1, most / Math.max(k.canvas.width, k.canvas.height)), c = document.createElement('canvas'); c.width = Math.round(k.canvas.width * s); c.height = Math.round(k.canvas.height * s);
+    const g = c.getContext('2d'); g.filter = k.canvas.style.filter || 'none'; g.drawImage(k.canvas, 0, 0, c.width, c.height); return c.toDataURL('image/webp', 0.9); // drawn and copied in one go: the canvas is empty again afterwards
+  },
+  /** The finished plate as state `s` would show it, once its models are here; then everything is as before. */
+  async pictureOf(s, most) {
+    const was = api.state(), heard = told, fx = k.effects, dishNow = id, nap = (ms) => new Promise((ok) => setTimeout(ok, ms)); told = () => {}; k.effects = false; // no steam: two pictures of the same plate have to be the same
+    const need = [...(s.layout.more ?? []), ...(s.look.things ?? [])].map((e) => e.model);
+    try { await Promise.all([loadModels(need.filter((m) => !m.includes('/'))), loadShapes([...new Set(need.filter((m) => m.includes('/')).map((m) => m.split('/')[0]))])]).catch(() => {}); if (id === dishNow) api.setState(s); await nap(400); let a = api.shot(most); for (let i = 0; i < 6; i++) { await nap(250); const b = api.shot(most); if (a === b) break; a = b; } return a; } finally { k.effects = fx; if (id === dishNow) api.setState(was); told = heard; told(); }
+  },
   /** The ingredients, tools and table top in the picture now: { tag: [pieces it is in] }. */
   tags() { const l = {}; drawn((o, m, tag, piece) => { (l[tag] ??= new Set()).add(piece); }); return Object.fromEntries(Object.entries(l).map(([t, s]) => [t, [...s].filter(Boolean)])); },
   /** What is under the pointer: the piece that can be moved, if any, and what it is made of. */
@@ -99,7 +126,9 @@ const api = window.studio = {
   },
   get at() { return at; },
   places: () => k.plate?.userData.places ?? {},
-  set(key, o) { if (loose(key)) { const t = thing(key); if (t) Object.assign(t, o); else { const p = (look().props ??= {}), n = key.slice(5); p[n] = { ...p[n], ...o }; if (o.off === false) delete p[n].off; } relook(); return; } const e = extra(key); if (e) Object.assign(e, o); else { const p = (mine().pieces ??= {}); p[key] = { ...p[key], ...o }; } api.rebuild(); },
+  /** One or several pieces, [[key, change], ...]: the plate is laid again only once. */
+  setAll(l) { for (const [key, o] of l) put(key, o); if (l.some(([key]) => loose(key))) relook(); if (l.some(([key]) => !loose(key))) api.rebuild(); },
+  set: (key, o) => api.setAll([[key, o]]),
   reset(key) { if (loose(key)) { if (look().props) delete look().props[key.slice(5)]; relook(); return; } if (mine().pieces) delete mine().pieces[key]; api.rebuild(); },
   add(model) { const m = (mine().more ??= []); m.push({ model, x: 0, z: 0.2, turn: 0, tip: 0, roll: 0, size: 0.6 }); api.rebuild(); return `more${m.length - 1}`; },
   copy(key) { const t = thing(key); if (t) { look().things.push({ ...t, x: t.x + 0.4, z: t.z + 0.2 }); relook(); return 'thing' + (look().things.length - 1); } const e = extra(key); if (!e) return null; mine().more.push({ ...e, x: e.x + 0.25, z: e.z + 0.15 }); api.rebuild(); return `more${mine().more.length - 1}`; },
@@ -118,6 +147,30 @@ const api = window.studio = {
     const near = (a, b) => new THREE.Box3().setFromObject(a).intersectsBox(new THREE.Box3().setFromObject(b)), own = meshes(mine), points = low(mine);
     for (const other of Object.keys(api.places())) { if (other === key) continue; const l = objects(other), theirs = meshes(l).filter((m) => own.some((o) => near(m, o))); if (theirs.length && (theirs.some((m) => inside(points, m)) || own.some((o) => inside(low(l), o)))) out.add(other); }
     return [...out];
+  },
+  /** What hangs in the air, is sunk into another piece or sticks out over the edge: see inspect.js. */
+  inspect: () => (k.plate && at === null ? inspect(k.plate) : []),
+  /**
+   * Sets down what inspect() finds, one small move at a time. A move stays only if it leaves fewer problems, no new one and none worse; else everything goes back.
+   * `tell(n)` before each try. Returns { moved: [keys], left: [problems] }.
+   */
+  async settle(tell = () => {}, until = 30000) {
+    const heard = told, start = performance.now(), dishNow = id, same = (a, b) => a.key === b.key && a.kind === b.kind && a.into === b.into, moved = new Set(), hopeless = []; let left = api.inspect(), n = 0; told = () => {};
+    const local = ([x, z]) => { const a = k.plate.rotation.y, c = Math.cos(a), s = Math.sin(a); return [x * c - z * s, x * s + z * c]; }, push = (key, way, far, air) => { const p = api.places()[key]?.at; if (p?.x === undefined || !way) return null; const [x, z] = local(way), r = Math.hypot(x, z) || 1, m = (r * far + air) / r; return { x: p.x + x * m, z: p.z + z * m }; };
+    /** The moves worth trying for one problem, smallest first; the slow ones are worked out only when their turn comes. */
+    function* tries(f) {
+      const keys = [f.key, ...(f.into && f.into !== f.key ? [f.into] : [])]; for (const far of f.way ? [1, 1.6] : []) for (const key of keys) yield [key, push(key, key === f.key ? f.way : f.way.map((q) => -q), far, 0.03)];
+      const p = api.places()[f.key]; if (f.kind === 'air' && p && ['tip', 'roll'].some((q) => p.at[q] !== undefined && Math.abs(p.at[q] - p.base[q]) > 0.01)) yield [f.key, { tip: p.base.tip, roll: p.base.roll }];
+      for (const key of keys) for (const way of clearings(k.plate, key)) yield [key, push(key, way, 1, 0)];
+    }
+    try {
+      for (let f; (f = left.find((x) => !hopeless.some((y) => same(x, y)))) && performance.now() - start < until;) {
+        let ok = false; for (const [key, to] of tries(f)) { if (!to) continue; if (performance.now() - start > until) break; tell(++n); await new Promise((r) => setTimeout(r, 30)); if (id !== dishNow || at !== null) return { moved: [], left: [] };
+          const was = api.layout(); api.set(key, to); const l = api.inspect(); if (l.length < left.length && l.every((x) => left.some((y) => same(x, y) && x.by < y.by + 0.03))) { left = l; moved.add(key); ok = true; break; } api.setLayout(was); }
+        if (!ok) hopeless.push(f);
+      }
+    } finally { told = heard; told(); }
+    return { moved: [...moved], left };
   },
   // While it is dragged the piece itself moves; once it is let go the plate is laid again, so it comes to rest on whatever is there.
   grab(key, x, y) { const o = { ...api.places(), ...api.table() }[key]?.at, l = objects(key); if (!o || o.x === undefined || !l.length) return false; const b = new THREE.Box3(); for (const o of l) b.expandByObject(o); const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(b.min.y + b.max.y) / 2), from = point(x, y).ray.intersectPlane(plane, new THREE.Vector3()); if (!from) return false; drag = { key, plane, from, at: { ...o }, l: l.map((o) => [o, o.position.clone()]), dx: 0, dz: 0 }; return true; },

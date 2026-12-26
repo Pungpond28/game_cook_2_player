@@ -1,6 +1,6 @@
 // The studio's own small server: shows the game from public/ and writes what the owner arranged. Usage: node tools/studio/server.mjs [--open]   (PORT=8170)
 // STUDIO_DATA=<folder>: try things out; layout.js, looks.js and the dish pictures are then read from and written to that folder, not the game.
-// It only listens on this computer and only writes layout.js, looks.js, credits.js, MODELS.md, public/dish/<dish>.webp and new files in public/models.
+// It only listens on this computer and only writes layout.js, looks.js, credits.js, MODELS.md, public/dish/<dish>.webp, new files in public/models and the kept versions in tools/studio/versions.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,11 +8,11 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as R from './ranges.js';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../..'), PUB = path.join(ROOT, 'public'), OPEN = process.argv.includes('--open'), VERSION = 2; // raise it when the page needs something new from this server
+const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../..'), PUB = path.join(ROOT, 'public'), OPEN = process.argv.includes('--open'), VERSION = 3; // raise it when the page needs something new from this server
 let PORT = Number(process.env.PORT ?? 8170), URL_ = `http://127.0.0.1:${PORT}/studio/`;
 const TRY = process.env.STUDIO_DATA && path.resolve(process.env.STUDIO_DATA), DATA = TRY || PUB;
 if (TRY) { for (const d of ['js', 'dish']) fs.mkdirSync(path.join(TRY, d), { recursive: true }); fs.writeFileSync(path.join(TRY, 'package.json'), '{"type":"module"}'); for (const f of ['js/layout.js', 'js/looks.js']) if (!fs.existsSync(path.join(TRY, f))) fs.copyFileSync(path.join(PUB, f), path.join(TRY, f)); }
-const LAYOUT = path.join(DATA, 'js/layout.js'), LOOKS = path.join(DATA, 'js/looks.js'), CREDITS = path.join(PUB, 'js/credits.js'), LIST = path.join(ROOT, 'MODELS.md');
+const LAYOUT = path.join(DATA, 'js/layout.js'), LOOKS = path.join(DATA, 'js/looks.js'), KEPT = path.join(TRY || HERE, 'versions'), CREDITS = path.join(PUB, 'js/credits.js'), LIST = path.join(ROOT, 'MODELS.md');
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', webmanifest: 'application/manifest+json', glb: 'model/gltf-binary', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml', woff2: 'font/woff2', mp3: 'audio/mpeg', ico: 'image/x-icon' };
 const LICENCES = ['CC0', 'CC BY 4.0', 'CC BY 3.0'], NAME = /^[a-z0-9_]{1,40}$/, MODEL = /^[a-z0-9_]{1,40}(\/[\w. -]{1,60})?$/, MOST = 24 * 1024 * 1024; // Cloudflare takes files up to 25 MiB
 class Refusal extends Error {}
@@ -62,6 +62,10 @@ const write = (f, t) => { fs.writeFileSync(f + '.tmp', t); fs.renameSync(f + '.t
 const store = (layout, imported) => { const was = fs.readFileSync(LAYOUT, 'utf8'), t = text(was, layout, imported); if (t !== was) write(LAYOUT, t); };
 const files = () => fs.readdirSync(path.join(PUB, 'models')).filter((f) => f.endsWith('.glb')).map((f) => f.slice(0, -4));
 
+/** The versions of a dish the owner kept, newest first; a file that cannot be read is left out. */
+const shelf = (dish) => { must(DISHES.some((d) => d.id === dish), 'ไม่รู้จักเมนูนี้'); return path.join(KEPT, dish); };
+const kept = (dish) => { const d = shelf(dish); return !fs.existsSync(d) ? [] : fs.readdirSync(d).filter((f) => /^\d+\.json$/.test(f)).map((f) => { try { return { id: f.slice(0, -5), ...JSON.parse(fs.readFileSync(path.join(d, f), 'utf8')) }; } catch { return null; } }).filter(Boolean).sort((a, b) => b.id - a.id); };
+
 let line = Promise.resolve(); // one change at a time
 const API = {
   async save({ dish, layout, look, all, pictures }) {
@@ -72,6 +76,12 @@ const API = {
     for (const [id, b] of pics) fs.writeFileSync(path.join(DATA, 'dish', `${id}.webp`), b);
     return { layout: l, look: own, all: each };
   },
+  /** Keeps the dish as it is now beside the game; the game itself is not touched. */
+  async keep({ dish, name, layout, look, all, picture }) {
+    const d = shelf(dish), v = { name: String(name ?? '').trim().slice(0, 60) || 'ไม่ได้ตั้งชื่อ', when: Date.now(), layout: clean(layout ?? {}), look: cleanLook(look ?? {}), all: cleanAll(all) }; must(/^data:image\/(webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(picture ?? '') && picture.length < 2e6, 'ภาพไม่ถูกต้อง');
+    must(kept(dish).length < 60, 'เก็บไว้เยอะแล้ว ลบแบบที่ไม่ใช้ก่อน'); fs.mkdirSync(d, { recursive: true }); let id = v.when; while (fs.existsSync(path.join(d, `${id}.json`))) id++; write(path.join(d, `${id}.json`), JSON.stringify({ ...v, picture })); return { id: String(id) };
+  },
+  async forget({ dish, id }) { must(/^\d+$/.test(id), 'ไม่รู้จักแบบนี้'); fs.rmSync(path.join(shelf(dish), `${id}.json`), { force: true }); return {}; },
   /** An ingredient uses a file that is already here; without `file` it goes back to the game's own. */
   async use({ id, file, at }) {
     must(NAME.test(id), 'ชื่อไม่ถูกต้อง'); const now = await current(); if (!file) delete now.imported[id]; else { must(files().includes(file) && !file.startsWith('b_'), 'ไม่มีไฟล์นี้'); now.imported[id] = { file, at: [(at ?? [0, 0, 1]).slice(0, 6).map((v) => num(v))] }; }
@@ -105,6 +115,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/studio/ping') { seen = Date.now(); return json(200, { studio: 'cook-duo', version: VERSION, try: !!TRY }); }
     if (p === '/studio/api/files') return json(200, { files: files(), imported: (await current()).imported });
+    if (p === '/studio/api/versions') return json(200, kept(url.searchParams.get('dish')));
     if (p === '/studio/perfect.js') return send(200, TYPES.js, fs.readFileSync(path.join(ROOT, 'test/perfect.mjs'), 'utf8').replaceAll('../public/js/', '/js/')); // the cook who does everything right, to get to every station
     if (p === '/studio') { res.writeHead(302, { location: '/studio/' }); return res.end(); }
     const base = p.startsWith('/studio/') ? HERE : TRY && fs.existsSync(path.join(TRY, p)) && /^\/(js\/(layout|looks)\.js|dish\/\w+\.webp)$/.test(p) ? TRY : PUB, rel = p.startsWith('/studio/') ? p.slice(8) : p.slice(1), f = path.resolve(base, rel || 'index.html');
