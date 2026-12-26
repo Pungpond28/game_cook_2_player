@@ -1,0 +1,11 @@
+// Ready-made looks for the whole picture: light, background and table. Every value lies inside ranges.js. `words`: other ways to ask for it in the command box.
+export const PRESETS = [
+  { id: 'plain', name: 'โทนเดิม', words: ['เดิม', 'ของเดิม', 'ปกติ'], wear: {} },
+  { id: 'fine', name: 'ร้านหรู', words: ['หรู', 'หรูหรา', 'ไฟน์ไดนิ่ง'], wear: { light: { expo: 0.92, contrast: 1.12, sat: 1.04, sun: 1.25, fill: 0.55, rim: 1.7, tint: '#ffdcae' }, back: { dark: 0.45, glow: 0.8, many: 0.7, big: 1.3, sky: '#2a1a14', lamp: '#ffb45e' }, table: { light: 0.55, contrast: 1.1, gloss: 0.35 } } },
+  { id: 'warm', name: 'อบอุ่น', words: ['อุ่น', 'โฮมมี่', 'บ้าน'], wear: { light: { expo: 1.06, sat: 1.08, sun: 1.1, fill: 1.15, shade: 0.8, tint: '#ffcf96' }, back: { dark: 1.25, glow: 1.2, sky: '#6b3a1e', lamp: '#ffa24a' }, table: { light: 1.05, sat: 1.12 } } },
+  { id: 'clean', name: 'สว่างสะอาด', words: ['สว่าง', 'สะอาด', 'คาเฟ่', 'มินิมอล'], wear: { light: { expo: 1.18, contrast: 0.97, sun: 1.1, fill: 1.7, shade: 0.55, tint: '#fff6ea' }, back: { dark: 2.6, glow: 0.6, many: 0.6, sky: '#a08f7c', lamp: '#ffe2b8' }, table: { light: 1.55, sat: 0.6 } } },
+  { id: 'night', name: 'กลางคืน', words: ['คืน', 'มืด', 'บาร์'], wear: { light: { expo: 0.86, contrast: 1.15, sun: 1.1, fill: 0.6, rim: 2.2, tint: '#dfe4ff' }, back: { dark: 0.7, glow: 1.4, many: 1.5, sky: '#141c3a', lamp: '#6fa8ff' }, table: { light: 0.6, sat: 0.7, gloss: 0.3 } } },
+  { id: 'nature', name: 'ธรรมชาติ', words: ['สวน', 'เขียว', 'ป่า'], wear: { light: { expo: 1.08, sat: 1.06, fill: 1.35, shade: 0.75, tint: '#fff3d2' }, back: { dark: 1.5, glow: 0.9, big: 1.5, sky: '#34502c', lamp: '#e9f0a0' }, table: { light: 1.15, sat: 0.9 } } },
+  { id: 'street', name: 'สตรีทฟู้ด', words: ['สตรีท', 'สีสด', 'ตลาด', 'สีสดสตรีทฟู้ด'], wear: { light: { expo: 1.05, contrast: 1.12, sat: 1.28, sun: 1.2, rim: 1.4, tint: '#ffdfb0' }, back: { dark: 1.1, glow: 1.6, many: 1.8, sky: '#4a1830', lamp: '#ff5f4a' }, table: { sat: 1.15 } } },
+  { id: 'film', name: 'ฟิล์มเก่า', words: ['ฟิล์ม', 'วินเทจ', 'เก่า', 'ย้อนยุค'], wear: { light: { expo: 1.04, contrast: 0.88, sat: 0.72, fill: 1.25, shade: 0.75, tint: '#ffdca8' }, back: { dark: 1.1, glow: 0.8, sky: '#5a4630', lamp: '#e8b070' }, table: { sat: 0.7, contrast: 0.9 } } },
+];

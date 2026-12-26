@@ -7,7 +7,7 @@ mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11'] }), errors = [];
 setTimeout(() => { console.log('took too long', errors.join('\n')); process.exit(1); }, 115000);
 for (const e of ['unhandledRejection', 'uncaughtException']) process.on(e, (x) => { console.log('FAILED', x.message, errors.join('\n')); process.exit(1); });
-const [width, height] = size.split('x').map(Number), p = await (await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true })).newPage(); p.setDefaultTimeout(8000);
+const [width, height] = size.split('x').map(Number), p = await (await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true })).newPage(); p.setDefaultTimeout(+(process.env.WAIT ?? 8000));
 let calls = 0; await p.route('**/api/**', (r) => { calls++; r.abort(); }); p.on('websocket', () => calls++); p.on('pageerror', (e) => errors.push(e.stack));
 const screen = (s) => p.waitForFunction((x) => document.body.dataset.screen === x, s, { timeout: 46000 }), get = (f) => p.evaluate(`(()=>{const S=cook.S;return ${f}})()`);
 const check = (ok, t) => { if (!ok) errors.push(t); }, shot = async (t) => { await p.waitForTimeout(600); await p.screenshot({ path: `${out}/solo-${dish}-${t}.png` }); };

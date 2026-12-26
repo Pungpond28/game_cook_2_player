@@ -1,6 +1,7 @@
 // The studio's page. The picture is the real game in a frame; bridge.js inside it does the 3D work.
 const $ = (id) => document.getElementById(id), el = (tag, o = {}, ...kids) => { const e = Object.assign(document.createElement(tag), o); e.append(...kids); return e; };
 import { TONE, PICK, LIGHT, BACK, COLOURS } from './ranges.js';
+import { helper } from './helper.js';
 const DEG = Math.PI / 180, SIZES = [['มือถือตั้ง', 390, 844], ['มือถือนอน', 844, 390], ['ไอแพด', 820, 1180], ['จอกว้าง', 1280, 720]];
 const NAMES = { rice: 'ข้าว', sauce: 'ถ้วยซอส', garlic1: 'กระเทียม 1', garlic2: 'กระเทียม 2', rosemary: 'โรสแมรี่', slices: 'เนื้อที่หั่นแล้ว', meat: 'เนื้อทั้งชิ้น', broccoli1: 'บรอกโคลี 1', broccoli2: 'บรอกโคลี 2', mushroom1: 'เห็ด 1', mushroom2: 'เห็ด 2', cherry1: 'มะเขือเทศ 1', cherry2: 'มะเขือเทศ 2', cherry3: 'มะเขือเทศ 3', spears1: 'หน่อไม้ฝรั่ง', carrots: 'แครอท', fork: 'ส้อม', knife: 'มีด' };
 const MOVES = { x: ['ซ้าย–ขวา', -2.5, 2.5, 0.01], z: ['ลึก–ใกล้', -2.5, 2.5, 0.01], turn: ['หมุน °', -180, 180, 1], tip: ['ก้ม–เงย °', -180, 180, 1], roll: ['ตะแคง °', -180, 180, 1], size: ['ขนาด', 0.05, 3, 0.01] };
@@ -8,7 +9,7 @@ const TOOLS = { slate: 'จานหินดำ', plate: 'จาน', bowl: '�
 const MORE = { broccoli3: 'บรอกโคลี', cherry: 'มะเขือเทศเล็ก', pepper_sauce: 'ซอสพริกไทย', spears: 'หน่อไม้ฝรั่ง' };
 const PROPS = { olive_oil: 'ขวดน้ำมันมะกอก', soy: 'ขวดซีอิ๊ว', pepper: 'พริกไทย', salt: 'เกลือ', bowl: 'ชามไม้', crock: 'โถใส่ทัพพี', chopsticks: 'ตะเกียบ', chili1: 'พริก 1', chili2: 'พริก 2' };
 const VIEW = { turn: ['หมุนจาน °', -180, 180, 1], pitch: ['ก้ม–เงย °', 20, 79, 1], zoom: ['ซูม', 0.5, 2.5, 0.01], panX: ['เลื่อนข้าง', -0.5, 0.5, 0.01], panY: ['เลื่อนขึ้นลง', -0.5, 0.5, 0.01] }, ANGLE = new Set(['turn', 'tip', 'roll', 'pitch']);
-const OLD = 'โปรแกรมที่เปิดอยู่เป็นรุ่นเก่า ปิดหน้านี้แล้วเปิดใหม่จากไอคอนบนหน้าจอก่อน จึงจะบันทึกได้'; let old = false;
+const OLD = 'โปรแกรมที่เปิดอยู่เป็นรุ่นเก่า ปิดหน้านี้แล้วเปิดใหม่จากไอคอนบนหน้าจอก่อน จึงจะบันทึกได้'; let old = false, version = 0, working = false; // working: a helper is moving things by itself
 let S = null, dish = localStorage.studioDish ?? 'steak', key = null, size = SIZES[0], picks = {}, garnish, past = [], next = [], saved = '{}', busy = false, scale = 1, target = null, glb = null;
 
 const post = async (what, body) => { const r = await fetch('api/' + what, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), j = await r.json().catch(() => ({})); if (!r.ok) throw Error(j.error ?? 'โปรแกรมไม่ตอบ ลองเปิดใหม่'); return j; };
@@ -35,7 +36,7 @@ function open(id) {
   const pick = (label, ids, set, none) => { const s = el('select', { onchange() { set(s.value); S.open(dish, { picks, garnish }); } }, ...ids.map((x) => el('option', { value: x, textContent: S.ITEMS[x]?.[0] ?? x }))); if (none) s.append(el('option', { value: '', textContent: none })); return el('label', {}, label, s); };
   for (const [k, [, ...ids]] of Object.entries(d.slots ?? {})) picks[k] = ids[0]; if (tops.length) garnish = tops[0];
   $('slots').replaceChildren(...Object.entries(d.slots ?? {}).map(([k, [label, ...ids]]) => pick(label, ids, (v) => { picks[k] = v; })), ...(tops.length ? [pick('โรยหน้า', tops, (v) => { garnish = v; }, 'ยังไม่โรย (ก่อนจัดเสร็จ)')] : []));
-  S.open(dish, { picks, garnish }); saved = now(); if (!$('models').hidden) cards(); mark(); say(old ? OLD : ''); stops();
+  S.open(dish, { picks, garnish }); saved = now(); if (!$('models').hidden) cards(); mark(); say(old ? OLD : ''); stops(); H.opened();
 }
 // ---- where the picture is taken: the finished plate or a cooking station ----
 async function stops() {
@@ -76,7 +77,7 @@ function refresh() {
   if (!S) return; const fill = (into, l) => { const sig = JSON.stringify(l); if (into.sig === sig) return; into.sig = sig; into.replaceChildren(...l.map(([k, t, c]) => el('button', { textContent: t, className: c, onclick: () => select(k) }))); }, list = (at) => Object.keys(at).map((k) => [k, name(k), (k === key ? 'on ' : '') + (at[k].at.off ? 'off' : '')]);
   fill($('list'), S.at === null ? list(S.places()) : []); fill($('tabled'), list(S.table())); const kinds = ['table', 'item', 'tool'], plain = JSON.stringify(S.tone('piece:-'));
   if (!held) fill($('tags'), Object.keys(S.tags()).map((t) => [t, tagName(t) + (JSON.stringify(S.tone(t)) === plain ? '' : ' ●'), t === key ? 'on' : '']).sort((a, b) => kinds.indexOf(a[0].split(':')[0]) - kinds.indexOf(b[0].split(':')[0]) || a[1].localeCompare(b[1], 'th')));
-  for (const r of document.querySelectorAll('.row')) r.update?.(); $('bare').checked = !!S.layout().bare; outline(); mark();
+  for (const r of document.querySelectorAll('.row')) r.update?.(); $('bare').checked = !!S.layout().bare; outline(); mark(); H.changed();
 }
 sliders($('camera'), VIEW, () => S?.view(), (o) => { S.setView(o); refresh(); });
 const room = (id, defs, colours, read, write) => { const rows = el('div'); sliders(rows, defs, read, write); $(id).replaceChildren(...Object.entries(colours).map(([n, [label, off]]) => colour(label, () => read()?.[n] ?? off, (v) => write({ [n]: v ?? off }), off)), rows); };
@@ -97,17 +98,20 @@ let rolled = 0; $('glass').addEventListener('wheel', (e) => { e.preventDefault()
 
 // ---- history, save ----
 let last = null; function keep() { check(); const t = now(); if (last === null || last.dish !== dish) last = { dish, t: saved }; if (t === last.t) return; past.push(last.t); next = []; last = { dish, t }; mark(); }
-function step(from, to) { if (!from.length) return; to.push(now()); const t = from.pop(); last = { dish, t }; S.setState(JSON.parse(t)); select(key && (colourOnly(key) || every()[key]) ? key : null); }
+function step(from, to) { if (!from.length) return false; to.push(now()); const t = from.pop(); last = { dish, t }; S.setState(JSON.parse(t)); select(key && (colourOnly(key) || every()[key]) ? key : null); return true; }
 $('undo').onclick = () => step(past, next); $('redo').onclick = () => step(next, past);
 function mark() { $('undo').disabled = !past.length; $('redo').disabled = !next.length; $('save').disabled = old || busy || !dirty(); if (dirty()) say(old ? OLD : 'ยังไม่ได้บันทึก'); else if ($('state').textContent === 'ยังไม่ได้บันทึก') say(''); }
 async function save() {
-  if (old || busy || !dirty()) return; busy = true; mark(); say('กำลังบันทึก…'); const sent = now(), id = dish;
-  try { const s = JSON.parse(sent), pictures = {}; if (S.READY.includes(id)) pictures[id] = await S.dishPicture(); if (JSON.stringify(s.all) !== JSON.stringify(JSON.parse(saved).all)) for (const o of S.READY) if (o !== id && o !== 'somtam') pictures[o] = await S.otherPicture(o); /* a colour of the whole game shows on the other dishes too; som tam is not being worked on */ await post('save', { dish: id, ...s, pictures }); if (dish === id) saved = sent; say('บันทึกลงเกมแล้ว'); } catch (e) { say('บันทึกไม่ได้: ' + e.message); } busy = false; $('save').disabled = old || !dirty();
+  if (old) return OLD; if (busy) return 'กำลังบันทึกอยู่'; if (!dirty()) return 'ไม่มีอะไรเปลี่ยน บันทึกไว้แล้ว'; busy = true; let end = 'บันทึกลงเกมแล้ว'; mark(); say('กำลังบันทึก…'); const sent = now(), id = dish;
+  try { const s = JSON.parse(sent), pictures = {}; if (S.READY.includes(id)) pictures[id] = await S.dishPicture(); if (JSON.stringify(s.all) !== JSON.stringify(JSON.parse(saved).all)) for (const o of S.READY) if (o !== id && o !== 'somtam') pictures[o] = await S.otherPicture(o); /* a colour of the whole game shows on the other dishes too; som tam is not being worked on */ await post('save', { dish: id, ...s, pictures }); if (dish === id) saved = sent; say(end); } catch (e) { say(end = 'บันทึกไม่ได้: ' + e.message); } busy = false; $('save').disabled = old || !dirty(); return end;
 }
 $('save').onclick = save;
 $('copy').onclick = async () => { const d = S.DISHES.find((x) => x.id === dish), t = `จัดจานเมนู "${d.name}" (${dish}) ตามนี้ทีเดียว: ใน public/js/layout.js ให้ LAYOUT.${dish} เป็นค่า layout ด้านล่างทั้งก้อน (มุมเป็นเรเดียน) และใน public/js/looks.js ให้ LOOKS.${dish} เป็นค่า look กับ LOOKS.all เป็นค่า all แล้วรัน node --test test/rules.test.mjs และ node test/bake.mjs ${dish}\n\n${JSON.stringify(S.state(), (k, v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v), 1)}`; try { await navigator.clipboard.writeText(t); say('คัดลอกแล้ว วางส่งให้ Claude หรือ Antigravity ได้เลย'); } catch { prompt('คัดลอกข้อความนี้', t); } };
-addEventListener('keydown', (e) => { if (!S || document.querySelector('dialog[open]')) return; const c = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(); if (c && k === 's') { e.preventDefault(); save(); } else if (e.target.matches('input[type=number]')) return; else if (c && k === 'z' && !e.shiftKey) { e.preventDefault(); step(past, next); } else if (c && (k === 'y' || k === 'z')) { e.preventDefault(); step(next, past); } });
+addEventListener('keydown', (e) => { if (!S || document.querySelector('dialog[open]')) return; const c = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(); if (working) { if (c) e.preventDefault(); return; } if (c && k === 's') { e.preventDefault(); save(); } else if (e.target.matches('input[type=number],#order')) return; else if (c && k === 'z' && !e.shiftKey) { e.preventDefault(); step(past, next); } else if (c && (k === 'y' || k === 'z')) { e.preventDefault(); step(next, past); } });
 addEventListener('beforeunload', (e) => { if (dirty()) e.preventDefault(); });
+
+// ---- the command box, the plate check, ready-made looks, versions (helper.js) ----
+const H = helper({ $, el, post, name, every, keep, select, VIEW, save, undo: () => step(past, next), redo: () => step(next, past), names: [...Object.values(NAMES), ...Object.values(PROPS)], get S() { return S; }, get dish() { return dish; }, get key() { return key; }, get saved() { return saved; }, get version() { return version; }, get busy() { return busy; }, get working() { return working; }, set working(v) { working = v; } });
 
 // ---- the library ----
 const files = () => fetch('api/files').then((r) => r.json()); let choose = null;
@@ -140,6 +144,6 @@ $('bringform').onsubmit = async (e) => { e.preventDefault(); if (!glb) return; $
 
 for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => { for (const x of document.querySelectorAll('[data-tab]')) { x.classList.toggle('on', x === b); $(x.dataset.tab).hidden = x !== b; } if (b.dataset.tab === 'models' && S) cards(); };
 // a program opened before this version was made cannot save colours: look, but do not lose work in it
-fetch('ping').then((r) => r.json()).then((j) => { old = !(j.version >= 2); if (old) { say(OLD); if (S) mark(); } }).catch(() => {});
+fetch('ping').then((r) => r.json()).then((j) => { version = j.version ?? 1; old = !(version >= 2); if (old) { say(OLD); if (S) mark(); } }).catch(() => {});
 setInterval(() => fetch('ping').catch(() => say('โปรแกรมหลังบ้านปิดไปแล้ว เปิดจากไอคอนอีกครั้ง')), 60000);
 boot();
