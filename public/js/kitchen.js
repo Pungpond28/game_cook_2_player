@@ -11,6 +11,7 @@ import { join, knead, depth, freeze } from './bed.js';
 import { omeletGeo, omeletMat } from './omelet.js';
 import { panSauce, paddle, broth } from './models.js';
 import { Sauce } from './sauce.js';
+const BLEND = '#7a3f18', BLENDED = new THREE.Color(BLEND); // oyster, soy and fish sauce run together in a wok
 const PAN_SAUCE = '#5e3c1a'; // reads as the plate's sauce cup does, under the hob's warmer light
 import { BOWL, bin } from './cutting.js';
 import { chops, chopScale, cutSpot, FINEST, SAWN } from './rules.js';
@@ -185,7 +186,7 @@ export class Kitchen {
       this.contact(this.stove ?? (v.body ?? v.group));
       v.top = v.group.position.y; this.box = [desc.vessel === 'grill' ? 1.75 : 2.1, v.fire ? 2.1 : desc.vessel === 'mortar' ? 2.6 : 1.9, 1.9]; this.heat = desc.heat; this.swing = 1; this.turn = 0; this.strokes = 0; this.blending = 1; this.queue = null; this.blade = undefined; this.flowing = null; this.flareT = 1;
       this.boiling = desc.vessel === 'pot'; this.frying = desc.vessel === 'wok' && desc.verb === 'fry'; if (this.frying || this.boiling || this.saucy) { this.fizz = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 6, 0, TAU, 0, Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: this.boiling ? '#fff8e6' : this.saucy ? '#d4ae7a' : '#f3c56a', roughness: 0.08, transparent: true, opacity: this.saucy ? 0.42 : 0.55, depthWrite: false }), this.saucy ? 56 : 110); this.fizz.frustumCulled = false; this.fizz.visible = false; this.hero.add(this.fizz); } else this.fizz = null;
-      if (['wok', 'pan'].includes(desc.vessel) && !this.frying) { const wok = desc.vessel === 'wok', o = this.pool = new Oil(this.ground().G, wok ? 0.74 : 0.8, wok ? 1.12 : 1.2, wok ? 1.72 : 1.36, !wok); v.group.add(o.group); if (desc.oil || !desc.needsOil && desc.verb !== 'sear') o.pour(false); } // drawn from the start, so that nothing has to be prepared when it is poured
+      if (['wok', 'pan'].includes(desc.vessel) && !this.frying) { const wok = desc.vessel === 'wok', o = this.pool = new Oil(this.ground().G, wok ? 0.74 : 0.8, wok ? 1.12 : 1.2, wok ? 1.72 : 1.36, !wok); v.group.add(o.group); if (desc.oil || !desc.needsOil && desc.verb !== 'sear') { o.pour(false); if (this.blended) o.soak(false); } } // drawn from the start, so that nothing has to be prepared when it is poured
       if (this.saucy) { this.broth = new Sauce(this.ground().G, 1.25, v.z ?? 0, broth()); v.group.add(this.broth.group); }
       if (this.frying) { // under an omelette
         const o = this.oil = mesh(raggedDisc(1.3), new THREE.MeshPhysicalMaterial({ map: oilFilm(), emissive: '#ffffff', emissiveMap: oilFilm(), emissiveIntensity: 0.22, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.03, bumpMap: ripple(), bumpScale: 6, envMapIntensity: 1.6, transparent: true, opacity: 1, depthWrite: false }), 0, v.top + 0.4, 0, this.hero); o.rotation.x = -Math.PI / 2; o.castShadow = false; if (desc.needsOil && !desc.oil) o.scale.setScalar(1e-4);
@@ -207,7 +208,7 @@ export class Kitchen {
     for (const d of desc.spots ?? []) this.addSpot(d);
     if (!desc.spots?.length || k === 'pick') this.hero.visible = k !== 'pick';
     this.arrange();
-    if (k === 'cook') { for (const [ref] of desc.stays ?? []) this.addBits(ref, false); for (const [id, n] of desc.before ?? []) if (n) this.seep(id, n, true); for (const ref of desc.added) this.addBits(ref, false); for (const [id, n] of Object.entries(desc.spoons ?? {})) if (n) this.seep(id, n, true); }
+    if (k === 'cook') { for (const [ref] of desc.stays ?? []) this.addBits(ref, false); for (const [id, n] of desc.before ?? []) if (n) this.seep(id, n, true); if (this.blended) this.soy.set(BLEND); for (const ref of desc.added) this.addBits(ref, false); for (const [id, n] of Object.entries(desc.spoons ?? {})) if (n) this.seep(id, n, true); }
     if (k === 'plate' && !desc.garnish) this.serve(tipOut(this.plate, ['wok', 'pan', 'mortar', 'bowl'].includes(desc.from) ? makeVessel(desc.from) : null, this.hero));
     if (k === 'plate' || k === 'dish') this.cool(); this.mark(); this.pop(); this.trim();
   }
@@ -526,6 +527,8 @@ export class Kitchen {
     const go = () => { if (this.desc !== d) return; if (ref) { this.awaited.delete(ref); this.addBits(ref, true); } this.seep(id, 1); this.seasoned(); }; if (!s) return go();
     s.side ??= this.spots.filter((x) => x.sauce).indexOf(s) % 2 ? 1 : -1; s.g.visible = true; this.pour(s, go);
   }
+  /** Sauces from an earlier step in this wok have long run together, whichever was poured last, and the oil went with them. */
+  get blended() { const d = this.desc; return d?.kind === 'cook' && d.vessel === 'wok' && !!d.stays?.length && !!d.before?.some(([, n]) => n); }
   /** What the game puts in by itself goes in with the first spoon or stroke. */
   seasoned() { for (const [id, n] of this.desc.given?.splice(0) ?? []) this.seep(id, n); }
   /** Colour runs in where it lands; stirring carries it to the rest. */
@@ -674,6 +677,7 @@ export class Kitchen {
     this.strokes++; const sauce = this.bits.find((b) => b.pool && !b.firm && this.desc.vessel !== 'bowl' && b.t > 0.8), coat = this.bits.find((b) => b.pool && !b.firm); if (coat) this.soy.set(ITEMS[coat.id][2]).lerp(AMBER, 0.42);
     if (coat) for (const b of this.bits) if (!b.pool) for (const p of b.list) p.soak = Math.min(0.9, (p.soak ?? p.sauce) + 0.1 + p.lag * 0.32);
     this.seasoned();
+    if ((coat || this.coat) && this.desc.vessel === 'wok' && this.desc.stays?.length) { if (this.pool && !this.pool.sinking) this.pool.soak(); this.soy.lerp(BLENDED, 0.45); }
     this.absorb();
     for (const b of this.bits) if (!b.pool) { let m = 0; for (const p of b.list) m += p.soak ?? p.sauce; m = m / b.list.length + 0.15; for (const p of b.list) { const s = p.soak ?? p.sauce; if (s > m) p.soak = m + (s - m) * 0.45; } } // what the sauce fell on shares it with the rest
     if (this.puddle?.size) { const o = this.puddle, a = o.size, b = o.size = Math.max(0, a - 0.4); this.tween(0.4, (u) => { o.scale.setScalar(Math.max(0.01, a + (b - a) * u)); if (u === 1 && !o.size) o.visible = false; }); }
