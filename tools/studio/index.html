@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ครัวสองใจ สตูดิโอ</title><link rel="icon" href="data:,"><link rel="stylesheet" href="studio.css"></head>
+<body>
+<header>
+  <b>ครัวสองใจ <span>สตูดิโอ</span></b>
+  <select id="dish" aria-label="เมนู"></select>
+  <nav><button data-tab="plate" class="on">จัดจาน / มุมกล้อง</button><button data-tab="models">เลือกโมเดล</button></nav>
+  <i></i>
+  <span id="state" role="status"></span>
+  <button id="undo" title="Ctrl+Z">↶ ย้อน</button><button id="redo" title="Ctrl+Y">↷ ทำซ้ำ</button>
+  <button id="copy">คัดลอกเป็นคำสั่ง</button><button id="save" class="go" title="Ctrl+S">บันทึก</button>
+</header>
+<main id="plate">
+  <aside id="left">
+    <h2>ของบนจาน</h2><div id="list"></div>
+    <button id="add">＋ เพิ่มของจากคลัง</button>
+    <label class="check"><input type="checkbox" id="bare"> เริ่มจากจานเปล่า (ใช้แต่ของที่เพิ่มเอง)</label>
+    <h2>วัตถุดิบที่ให้ดู</h2><div id="slots"></div>
+  </aside>
+  <section id="stage"><div id="sizes"></div><div id="room"><div id="screen"><iframe id="game" title="จานจริงจากเกม"></iframe><div id="glass"><div id="box" hidden></div></div></div></div><p id="hint">ลากของเพื่อย้าย · ลากที่ว่างเพื่อหมุนจาน/ก้มเงยกล้อง · ล้อเมาส์เพื่อซูม · คลิกขวาลากเพื่อเลื่อนภาพ</p></section>
+  <aside id="right"><h2 id="who">ยังไม่ได้เลือกชิ้น</h2><div id="piece"></div><h2>มุมกล้อง</h2><div id="camera"></div><button id="camreset">คืนมุมเดิม</button></aside>
+</main>
+<main id="models" hidden><div id="parts"></div></main>
+<dialog id="library"><form method="dialog"><h2>คลังโมเดล</h2><input id="find" placeholder="ค้นหา เช่น tomato หรือ มะเขือเทศ"><button>ปิด</button></form><div id="shelf"></div></dialog>
+<dialog id="bring"><form id="bringform">
+  <h2>นำเข้าโมเดล <span id="for"></span></h2>
+  <label>ไฟล์ .glb ที่โหลดมา<input type="file" id="glb" accept=".glb" required></label>
+  <label>ด้านบนของโมเดล<select id="up"><option value="y">ปกติ</option><option value="z">นอนอยู่ ให้ตั้งขึ้น (แกน Z)</option><option value="x">ตะแคงอยู่ (แกน X)</option></select></label>
+  <img id="look" alt="" hidden><p id="told" role="status"></p>
+  <label>ชื่อไฟล์ในเกม (a-z 0-9 _)<input id="file" pattern="[a-z0-9_]{1,40}" required></label>
+  <label>ชื่อโมเดล<input id="title" required maxlength="150"></label><label>ผู้สร้าง<input id="author" required maxlength="150"></label>
+  <label>ลิงก์หน้าโมเดล<input id="link" type="url" placeholder="https://…" required></label>
+  <label>สัญญาอนุญาต<select id="licence" required><option value="">เลือกตามที่หน้าเว็บเขียน</option><option>CC0</option><option>CC BY 4.0</option><option>CC BY 3.0</option></select></label>
+  <p class="note">ใช้ได้เฉพาะที่ให้แจกต่อได้ เพราะไฟล์จะขึ้น GitHub แบบเปิด (ห้ามพวก NonCommercial, NoDerivs, Editorial, Standard)</p>
+  <div><button type="button" id="nobring">ยกเลิก</button><button class="go" id="dobring" disabled>นำเข้าและใช้เลย</button></div>
+</form></dialog>
+<script type="module" src="studio.js"></script>
+</body></html>

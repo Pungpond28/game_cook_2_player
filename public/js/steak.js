@@ -479,7 +479,7 @@ function clash(a, b) {
 export function served(id, sec, burn = 0) {
   const g = new THREE.Group(), [geo, skin, k] = wholeCut(id), h = skin.userData.heat, strip = [-1.3, -0.3, 1.45, -0.62], at = place('slices', { x: (strip[0] + strip[2]) / 2, z: (strip[1] + strip[3]) / 2, turn: 0, size: 1 }), one = place('meat', { x: -1.14, z: 0.8, turn: 0.5, size: 0.8 }), yaw = Math.atan2(strip[1] - strip[3], strip[2] - strip[0]) + at.turn, pitch = FAN.pitch * at.size;
   h.uBrown.value = h.uUnder.value = 1; h.uBurn.value = burn; if (h.uSec) h.uSec.value = 1; juicy(skin);
-  const whole = new THREE.Mesh(geo, skin); whole.scale.setScalar(k * one.size); whole.rotation.y = one.turn; whole.position.set(one.x, SLATE, one.z); whole.userData.put = 'meat'; whole.castShadow = whole.receiveShadow = true; whole.userData.piece = 'whole'; g.add(whole);
+  const whole = new THREE.Mesh(geo, skin); whole.scale.setScalar(k * one.size); whole.rotation.y = one.turn; whole.position.set(one.x, SLATE, one.z); whole.userData.put = 'meat'; whole.castShadow = whole.receiveShadow = true; whole.userData.piece = 'whole'; if (!one.off) g.add(whole);
   const cut = cookedCut(THIN_CUTS, sec, burn, true), n = cut.g.children.length, v = new THREE.Vector3(); for (const p of [...cut.g.children]) p.children.forEach((o) => { juicy(o.material); });
   // Each one stands on its lower edge and falls to the left until it meets the one before; only the first lies flat.
   const all = [...cut.g.children].slice(1, -1), along = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), low = new THREE.Vector3(); let foot = 0, from = 0, prev = null;
@@ -496,7 +496,7 @@ export function served(id, sec, burn = 0) {
   const mid = (from + foot - pitch) / 2; for (const o of row) { o.position.x += at.x - along.x * mid; o.position.z += at.z - along.z * mid; }
   // The juice that ran out while it rested: rosier the rarer it is. It lies flat on the slate under the slices.
   const done = clamp((sec - 4) / 6, 0, 1), jus = new THREE.Mesh(kept('jusgeo', () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), new THREE.MeshPhysicalMaterial({ color: C('#3c0f07').lerp(C('#2e1509'), done), alphaMap: jusTex(), transparent: true, opacity: mix(0.8, 0.5, done), roughness: 0.14, clearcoat: 0.92, clearcoatRoughness: 0.1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }));
-  const co = Math.cos(at.turn) * at.size, si = Math.sin(at.turn) * at.size; jus.scale.set(3.5 * at.size, 1, 1.25 * at.size); jus.rotation.y = yaw; jus.position.set(at.x - 0.025 * co + 0.1 * si, SLATE + 0.004, at.z + 0.025 * si + 0.1 * co); jus.userData.put = 'slices'; jus.receiveShadow = true; jus.renderOrder = 1; jus.name = 'jus'; g.add(jus);
+  const co = Math.cos(at.turn) * at.size, si = Math.sin(at.turn) * at.size; jus.scale.set(3.5 * at.size, 1, 1.25 * at.size); jus.rotation.y = yaw; jus.position.set(at.x - 0.025 * co + 0.1 * si, SLATE + 0.004, at.z + 0.025 * si + 0.1 * co); jus.userData.put = 'slices'; jus.receiveShadow = true; jus.renderOrder = 1; jus.name = 'jus'; g.add(jus); if (at.off) g.remove(jus, ...row);
   return g;
 }
 /** Fresh from resting: its own fat and juice lie on it as a thin film. Only the shine; the colours stay the scan's. */
