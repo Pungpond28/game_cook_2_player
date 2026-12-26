@@ -409,7 +409,7 @@ export class Kitchen {
   /** Both bowls as they are after everything prepared so far. */
   refill() {
     const past = this.desc.past ?? [], from = past.length; this.emptyWaste();
-    for (let i = 0; i < Math.min(from, 4); i++) { bin.n = i; const f = cutBody(this.desc.item, [], null, past[i].prep, null, 0, this.desc.cooked && this.desc); this.cutting.add(f); this.throwAway(f, i); f.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); f.removeFromParent(); }
+    for (let i = 0; i < Math.min(from, 4); i++) { bin.n = i; const f = cutBody(this.desc.item, [], null, past[i].prep, null, null, this.desc.cooked && this.desc); this.cutting.add(f); this.throwAway(f, i); f.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); f.removeFromParent(); }
     this.pile();
   }
   /** What is ready for the pan, in its bowl: the same pieces the pan will get, each where the heap is lowest. */
