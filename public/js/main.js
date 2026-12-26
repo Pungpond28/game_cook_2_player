@@ -225,7 +225,7 @@ const ICON = {
   heat: '<svg class="ic" viewBox="0 0 24 24"><path d="M12 3c1 4 5.500 5.500 5.500 11a5.500 5.500 0 01-11 0c0-2.500 1.200-3.800 2.300-5 .4 1.500 1 2.200 1.700 2.500C10 8.500 10.500 5.500 12 3z"/></svg>',
   cook: '<svg class="ic" viewBox="0 0 24 24"><path d="M3 10h13a6.500 6.500 0 01-13 0zM16 11l6-2.500"/></svg>',
 };
-const pic = (p) => `<img data-pic="${p}" alt="" draggable="false">`;
+const pic = (p) => `<img ${p[0] === 'd' ? `src="./dish/${p.slice(2)}.webp"` : `data-pic="${p}"`} alt="" draggable="false">`; // dishes are files, taken by test/bake.mjs
 const btn = (what, text, cls = '', more = '') => `<button class="btn ${cls}" data-do="${what}" ${more}>${text}</button>`;
 const seg = (what, opts, now) => `<div class="seg" role="group">${opts.map(([v, t]) => `<button data-do="${what}" data-v="${v}" aria-pressed="${String(v) === String(now)}">${t}</button>`).join('')}</div>`;
 const chip = (t, cls = '') => `<span class="chip ${cls}">${t}</span>`;
@@ -417,7 +417,7 @@ function html(el, text) {
 function draw(img, cachedOnly) {
   const [k, id] = img.dataset.pic.split(':');
   if (cachedOnly && !kitchen.thumbs.has(k + id)) return false;
-  if (k === 'd') { const d = dishById(id); img.src = kitchen.dishPic(id, d.look, foodsOf(d), d.steps.at(-1)[1]); } else img.src = k === 'i' ? kitchen.itemPic(id) : kitchen.saucePic(id);
+  img.src = k === 'i' ? kitchen.itemPic(id) : kitchen.saucePic(id);
   return true;
 }
 kitchen.onModels = () => { for (const img of document.querySelectorAll('img[data-pic]')) if (!kitchen.thumbs.has(img.dataset.pic.replace(':', '')) && !pics.includes(img)) pics.push(img); };

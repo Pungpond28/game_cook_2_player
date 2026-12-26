@@ -108,6 +108,7 @@ function context(canvas) {
   throw new Error('no WebGL 2' + (why && `: ${why}`));
 }
 /** The shapes and pictures that a group is drawn with. */
+let fetching = false; { const m = THREE.DefaultLoadingManager; m.onStart = () => { fetching = true; }; m.onLoad = () => { fetching = false; }; } // is any model or picture still on its way?
 function drawnWith(root, out = new Set(), skip = null) {
   if (root === skip) return out;
   if (root.geometry) out.add(root.geometry);
@@ -898,13 +899,14 @@ export class Kitchen {
 
   /** Scanned models came in: redo the pictures they appear in, and swap what is waiting on the table. */
   arrived(ids) {
-    for (const k of [...this.thumbs.keys()]) if (k[0] === 'd' || (k[0] === 'i' && ids.includes(k.slice(1))) || (k[0] === 's' && ids[0]?.startsWith('b_'))) this.thumbs.delete(k);
+    for (const id of ids) this.thumbs.delete('i' + id);
+    this.news ??= { since: performance.now(), shelf: false }; if (ids[0]?.startsWith('b_')) this.news.shelf = true; this.settleSoon();
     if (ids[0] === 'b_prawn' && this.desc?.kind === 'chop' && this.desc.item === 'shrimp') { this.refill(); this.setCuts('shrimp', this.desc.cuts, null, this.desc.prep); }
     if (this.desc?.kind === 'chop' && ['garlic', 'onion'].includes(this.desc.item) && ids.includes(this.desc.item)) { this.refill(); this.setCuts(this.desc.item, this.desc.cuts, null, this.desc.prep); }
     if (ids[0] === 'b_ribeye' && this.desc?.kind === 'chop' && this.desc.cooked) this.setCuts(this.desc.item, this.desc.cuts, null, this.desc.prep);
     if (ids[0] === 'b_ribeye' && this.meat && this.desc?.kind === 'season') { const [geo, m] = wholeCut(this.desc.on); this.meat.geometry = geo; this.meat.material = m; this.wet(); }
     if (ids[0] === 'b_ribeye') { const old = this.vessel ? this.bits.filter((b) => b.whole) : []; for (const b of old) this.fill(b); if (old.length) { this.layAll(); for (const b of this.bits) this.drawBits(b); } } // the scanned steak came after it was in the pan
-    if (ids[0]?.startsWith('b_')) { for (const s of this.spots) if (s.sauce && s.el.classList.contains('tray')) s.el.firstChild.dataset.stale = ''; if (this.plate && this.desc) { clearTimeout(this.replate); this.replate = setTimeout(() => { if (this.serving) this.replateLater = true; else this.replated(); }, 80); } this.onModels?.(); return; }
+    if (ids[0]?.startsWith('b_')) return;
     for (const s of this.spots) if (ids.includes(s.item)) {
       const old = s.body.userData.item;
       if (old) { const it = makeItem(s.item); it.position.copy(old.position); it.scale.copy(old.scale); it.visible = old.visible; s.body.add(it); old.removeFromParent(); s.body.userData.item = it; }
@@ -915,7 +917,15 @@ export class Kitchen {
       if (ids.includes('board')) { this.board.removeFromParent(); this.board = makeBoard(); this.hero.add(this.board); }
       if (ids.includes(this.desc.item)) { this.refill(); this.setCuts(this.desc.item, this.desc.cuts, null, this.desc.prep); }
     }
-    if (this.plate && this.desc) { clearTimeout(this.replate); this.replate = setTimeout(() => { if (this.serving) this.replateLater = true; else this.replated(); }, 80); }
+    this.onModels?.();
+  }
+  /** The dish on the table and the bottles are drawn again once, when nothing more is on its way; on a slow line at most every 3 seconds. Doing it for each of some forty files stopped the page for many seconds. */
+  settleSoon() { clearTimeout(this.quiet); this.quiet = setTimeout(() => { if (fetching && performance.now() - this.news.since < 3000) this.settleSoon(); else this.settled(); }, 150); }
+  settled() {
+    const { shelf } = this.news; this.news = null;
+    for (const k of [...this.thumbs.keys()]) if (shelf && k[0] === 's') this.thumbs.delete(k);
+    if (shelf) for (const s of this.spots) if (s.sauce && s.el.classList.contains('tray')) s.el.firstChild.dataset.stale = '';
+    if (this.plate && this.desc) { if (this.serving) this.replateLater = true; else this.replated(); }
     this.onModels?.();
   }
 
@@ -926,7 +936,6 @@ export class Kitchen {
   thumb(key, make, size = 192) {
     if (this.thumbs.has(key)) return this.thumbs.get(key);
     const r = this.renderer, pr = r.getPixelRatio(), px = Math.min(size, this.canvas.width, this.canvas.height), g = make(), box = new THREE.Box3().setFromObject(g), sp = box.getBoundingSphere(new THREE.Sphere());
-    if (key[0] === 'd') { const mine = drawnWith(g); for (const o of this.kept()) if (!mine.has(o)) o.dispose(); } // two whole dishes at once are too much for a phone; the one on the table is handed over again with the next frame
     this.pic.add(g); const c = this.picCam, d = sp.radius / Math.sin(12 * Math.PI / 180) * 0.88; const low = key[0] === "s"; c.position.set(sp.center.x, sp.center.y + d * (low ? 0.24 : 0.66), sp.center.z + d * (low ? 0.97 : 0.75)); c.lookAt(sp.center); // a bottle is seen from the front, so it stands tall
     r.setViewport(0, 0, px / pr, px / pr); r.setScissor(0, 0, px / pr, px / pr); r.setScissorTest(true); r.clear(); const ex = r.toneMappingExposure; r.toneMappingExposure = 1.12; r.render(this.pic, c); r.toneMappingExposure = ex;
     const out = document.createElement('canvas'); out.width = out.height = px; out.getContext('2d').drawImage(this.canvas, 0, this.canvas.height - px, px, px, 0, 0, px, px);
@@ -936,5 +945,5 @@ export class Kitchen {
   }
   itemPic(id) { return this.thumb('i' + id, () => makeItem(id), 128); }
   saucePic(id) { return this.thumb('s' + id, () => makeBottle(id), 192); }
-  dishPic(key, look, foods, garnish) { return this.thumb('d' + key, () => makePlate(look, foods, garnish), 224); }
+  dishPic(key, look, foods, garnish) { return this.thumb('d' + key, () => makePlate(look, foods, garnish), 384); } // only for test/bake.mjs; the game shows the files in public/dish
 }
