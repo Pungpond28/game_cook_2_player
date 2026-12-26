@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { loadShapes, partsOf, pieceOf } from './assets.js';
 import { cloveShape, garlicFlesh } from './peel.js';
 import { between, ripple } from './models.js';
+import { STEAK_SAUCES } from './dishes.js';
 import { vegetables } from './sides.js';
 import { place } from './plating.js';
 import { tagged } from './tone.js';
@@ -314,33 +315,34 @@ function makeSlateOf() {
   if (!p) return g; // it is drawn again when the scan is here
   const o = new THREE.Mesh(stoneGeo(p[0]), stone(p[1])), k = 4.55, b = p[0].boundingBox ?? (p[0].computeBoundingBox(), p[0].boundingBox); o.scale.setScalar(k); o.rotation.y = Math.PI / 2; o.position.y = SLATE - b.max.y * k; o.castShadow = o.receiveShadow = true; g.add(o); return g;
 }
-/** Thick velvety black-pepper demi-glace surface texture + viscous bump map with suspended cracked pepper flecks. */
-const pepperSauceMaps = () => kept('peppersaucemaps', () => {
+/** Thick velvety steak-sauce surface texture + viscous bump map tailored to each sauce style (black pepper, red wine, garlic cream, BBQ). */
+const pepperSauceMaps = (style = 'black_pepper') => kept('saucemaps_' + style, () => {
+  const cfg = STEAK_SAUCES[style] ?? STEAK_SAUCES.black_pepper;
   const S = 512, H = S / 2, col = document.createElement('canvas'), bmp = document.createElement('canvas');
   col.width = col.height = bmp.width = bmp.height = S;
   const cx = col.getContext('2d'), bx = bmp.getContext('2d');
-  // Deep velvety reduced demi-glace gradient: warm glossy center, deeper pool near ceramic rim
   const g = cx.createRadialGradient(H * 0.92, H * 0.9, 12, H, H, H);
-  g.addColorStop(0, '#5a361b'); g.addColorStop(0.45, '#462813'); g.addColorStop(0.8, '#331c0d'); g.addColorStop(1, '#221107');
+  g.addColorStop(0, cfg.cup[0]); g.addColorStop(0.45, cfg.cup[1]); g.addColorStop(0.8, cfg.cup[2]); g.addColorStop(1, cfg.cup[3]);
   cx.fillStyle = g; cx.fillRect(0, 0, S, S);
   bx.fillStyle = '#808080'; bx.fillRect(0, 0, S, S);
-  // Subtle thick butter-cream reduction swirls + viscous relief
   for (let i = 0; i < 22; i++) {
     const a = hash(i, 1.3, 4.7) * TAU, r = (0.12 + hash(i, 2.9, 1.1) * 0.68) * H, span = 0.6 + hash(i, 5.1, 3.2) * 1.4;
-    cx.strokeStyle = i % 3 ? 'rgba(116,74,40,0.16)' : 'rgba(34,17,7,0.22)'; cx.lineWidth = 10 + hash(i, 7.3, 2.4) * 20; cx.lineCap = 'round';
+    cx.strokeStyle = i % 3 ? cfg.swirl[0] : cfg.swirl[1]; cx.lineWidth = 10 + hash(i, 7.3, 2.4) * 20; cx.lineCap = 'round';
     cx.beginPath(); cx.arc(H + (hash(i, 8.2, 0.5) - 0.5) * 32, H + (hash(i, 0.9, 6.4) - 0.5) * 32, r, a, a + span); cx.stroke();
     bx.strokeStyle = i % 2 ? 'rgba(215,215,215,0.16)' : 'rgba(55,55,55,0.16)'; bx.lineWidth = 14 + hash(i, 4.4, 9.1) * 22; bx.lineCap = 'round';
     bx.beginPath(); bx.arc(H, H, r, a, a + span); bx.stroke();
   }
-  // Finely & coarsely cracked black pepper flecks suspended at different depths in the thick gravy
-  for (let i = 0; i < 240; i++) {
+  const specks = cfg.corns ? 240 : cfg.herbs ? 170 : 150;
+  for (let i = 0; i < specks; i++) {
     const ang = hash(i, 3.1, 7.7) * TAU, rad = Math.sqrt(hash(i, 9.2, 2.3)) * H * 0.92;
     const px = H + Math.cos(ang) * rad, py = H + Math.sin(ang) * rad, deep = hash(i, 4.8, 6.1) > 0.45;
-    const sz = (deep ? 2.2 : 1.5) + hash(i, 6.5, 1.9) * (deep ? 3.8 : 4.2), rot = hash(i, 2.2, 8.8) * TAU;
+    const sz = (deep ? 2.0 : 1.4) + hash(i, 6.5, 1.9) * (cfg.herbs ? 4.4 : 3.8), rot = hash(i, 2.2, 8.8) * TAU;
     cx.save(); cx.translate(px, py); cx.rotate(rot);
-    cx.fillStyle = deep ? 'rgba(26,14,7,0.42)' : (hash(i, 1.7, 5.3) > 0.72 ? 'rgba(104,76,48,0.82)' : 'rgba(20,13,9,0.88)');
-    cx.beginPath(); cx.ellipse(0, 0, sz, sz * (0.45 + hash(i, 8.4, 3.7) * 0.45), 0, 0, TAU); cx.fill(); cx.restore();
-    if (!deep) { bx.fillStyle = 'rgba(240,240,240,0.45)'; bx.beginPath(); bx.arc(px, py, sz * 1.15, 0, TAU); bx.fill(); }
+    if (cfg.herbs) cx.fillStyle = deep ? 'rgba(42,60,24,0.38)' : (hash(i, 1.7, 5.3) > 0.35 ? cfg.herbs : 'rgba(132,102,52,0.55)');
+    else if (cfg.spice) cx.fillStyle = deep ? 'rgba(36,10,4,0.4)' : (hash(i, 1.7, 5.3) > 0.65 ? 'rgba(154,54,24,0.75)' : 'rgba(32,12,6,0.78)');
+    else cx.fillStyle = deep ? 'rgba(26,14,7,0.42)' : (hash(i, 1.7, 5.3) > 0.72 ? 'rgba(104,76,48,0.82)' : 'rgba(20,13,9,0.88)');
+    cx.beginPath(); cx.ellipse(0, 0, sz, sz * (cfg.herbs ? 0.35 + hash(i, 8.4, 3.7) * 0.3 : 0.45 + hash(i, 8.4, 3.7) * 0.45), 0, 0, TAU); cx.fill(); cx.restore();
+    if (!deep) { bx.fillStyle = 'rgba(240,240,240,0.4)'; bx.beginPath(); bx.arc(px, py, sz * 1.1, 0, TAU); bx.fill(); }
   }
   const map = new THREE.CanvasTexture(col), bump = new THREE.CanvasTexture(bmp);
   map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = bump.anisotropy = 8;
@@ -399,20 +401,23 @@ const pepperCornsGeo = () => kept('peppercorns', () => {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setIndex(idx); g.computeVertexNormals(); return g;
 });
-/** The small black bowl of pepper sauce, `w` wide. */
+/** The small black bowl of steak sauce, `w` wide, styled to match what the cook made. */
 export function sauceCup(...a) { return tagged(sauceCupOf(...a), 'item:pepper_sauce'); }
-function sauceCupOf(w) {
-  const g = new THREE.Group(), bowl = pieceOf('ramekin'), add = (geo, m, y, k) => { const o = new THREE.Mesh(geo, m); o.scale.setScalar(k); o.position.y = y; o.castShadow = o.receiveShadow = true; g.add(o); return o; }; if (!bowl) return g;
+function sauceCupOf(w, style = 'black_pepper') {
+  const g = new THREE.Group(), bowl = pieceOf('ramekin'), cfg = STEAK_SAUCES[style] ?? STEAK_SAUCES.black_pepper, add = (geo, m, y, k) => { const o = new THREE.Mesh(geo, m); o.scale.setScalar(k); o.position.y = y; o.castShadow = o.receiveShadow = true; g.add(o); return o; }; if (!bowl) return g;
   const h = bowl[0].boundingBox ?? (bowl[0].computeBoundingBox(), bowl[0].boundingBox); tagged(add(bowl[0], bowl[1], -h.min.y * w, w), 'tool:ramekin');
-  const [map, bumpMap] = pepperSauceMaps();
-  const pool = add(saucePoolGeo(), kept('poolmat2', () => new THREE.MeshPhysicalMaterial({ map, bumpMap, bumpScale: 0.95, roughness: 0.13, clearcoat: 0.96, clearcoatRoughness: 0.07, envMapIntensity: 1.4 })), w * 0.305, w);
+  const [map, bumpMap] = pepperSauceMaps(style);
+  const pool = add(saucePoolGeo(), kept('poolmat_' + style, () => new THREE.MeshPhysicalMaterial({ map, bumpMap, bumpScale: 0.95, roughness: 0.13, clearcoat: 0.96, clearcoatRoughness: 0.07, envMapIntensity: 1.4 })), w * 0.305, w);
   pool.castShadow = false;
-  const corns = add(pepperCornsGeo(), kept('cornmat', () => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.24, clearcoat: 0.9, clearcoatRoughness: 0.1, envMapIntensity: 1.3 })), w * 0.312, w);
-  corns.castShadow = false; return g;
+  if (cfg.corns) {
+    const corns = add(pepperCornsGeo(), kept('cornmat', () => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.24, clearcoat: 0.9, clearcoatRoughness: 0.1, envMapIntensity: 1.3 })), w * 0.312, w);
+    corns.castShadow = false;
+  }
+  return g;
 }
-/** The vegetables and the pepper sauce, always the same ones and always there together, so they never say which garnish is right. */
-export function beside(g) {
-  const at = place('sauce', { x: 0.32, z: 0.42, size: 0.8 }); if (!at.off) { const cup = sauceCup(at.size); cup.position.set(at.x, SLATE - 0.004, at.z); cup.name = 'side'; cup.userData.put = 'sauce'; g.add(cup); } vegetables(g);
+/** The vegetables and the steak sauce, always the same sides and always there together, so they never say which garnish is right. */
+export function beside(g, sauce = 'black_pepper') {
+  const at = place('sauce', { x: 0.32, z: 0.42, size: 0.8 }); if (!at.off) { const cup = sauceCup(at.size, sauce); cup.position.set(at.x, SLATE - 0.004, at.z); cup.name = 'side'; cup.userData.put = 'sauce'; g.add(cup); } vegetables(g);
 }
 /** One peeled clove cut in two and roasted: the photographed flesh, golden, with toasted patches. */
 export const half = () => kept('half', () => {

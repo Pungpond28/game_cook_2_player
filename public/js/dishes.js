@@ -49,7 +49,7 @@ export const SAUCES = {
   coconut: ['กะทิ', 'can', '#ffffff', '#3b8f58'], curry_green: ['พริกแกงเขียว', 'jar', '#6f9a3a'], curry_mas: ['พริกแกงมัสมั่น', 'jar', '#9a4a1e'], curry_sour: ['พริกแกงส้ม', 'jar', '#d8541e'], chili_paste: ['น้ำพริกเผา', 'jar', '#7c1c10'], curry_powder: ['ผงกะหรี่', 'jar', '#dc9a1e'],
   sesame_oil: ['น้ำมันงา', 'bottle', '#a8641c', '#f0d24a'], mirin: ['มิริน', 'bottle', '#ecd08a', '#c23a5a'], miso: ['มิโสะ', 'jar', '#c08a4a'], gochujang: ['โคชูจัง', 'jar', '#a81a12'], doubanjiang: ['เต้าเจี้ยวพริก', 'jar', '#8a2412'],
   cream: ['ครีมสด', 'can', '#fffdf4', '#4a8ad8'], milk: ['นม', 'can', '#ffffff', '#d85a7a'], parmesan: ['พาร์เมซาน', 'jar', '#f6e3a0'], olive_oil: ['น้ำมันมะกอก', 'bottle', '#c0b030', '#3a6a34'], ketchup: ['ซอสมะเขือเทศ', 'bottle', '#c81e14', '#f6f2e4'], mayo: ['มายองเนส', 'bottle', '#fff7dc', '#e8b91e'], mustard: ['มัสตาร์ด', 'bottle', '#e8b013', '#a83a1e'],
-  honey: ['น้ำผึ้ง', 'jar', '#e89a14'], syrup: ['เมเปิลไซรัป', 'bottle', '#8a4212', '#c8461e'], butter_melt: ['เนยละลาย', 'jar', '#ffd65a'], oregano: ['ออริกาโน', 'jar', '#6a7a3a'], cocoa: ['ผงโกโก้', 'jar', '#5a3220'],
+  honey: ['น้ำผึ้ง', 'jar', '#e89a14'], syrup: ['เมเปิลไซรัป', 'bottle', '#8a4212', '#c8461e'], butter_melt: ['เนยละลาย', 'jar', '#ffd65a'], oregano: ['ออริกาโน', 'jar', '#6a7a3a'], cocoa: ['ผงโกโก้', 'jar', '#5a3220'], red_wine: ['ไวน์แดง', 'bottle', '#5e1222', '#f0dec0'],
 };
 
 export const HEATS = ['ไฟอ่อน', 'ไฟกลาง', 'ไฟแรง'];
@@ -60,9 +60,33 @@ export const DONENESS = [
   { name: 'Medium Well', th: 'มีเดียมเวล', sec: 8, inside: '#c98e82' },
   { name: 'Well Done', th: 'เวลล์ดัน', sec: 10, inside: '#9f7662' },
 ];
-/** The three ways the steak recipe cooks it: how many sides get their minute in the pan before the butter, and how hot the middle is then. */
-export const DONE = { 2: { name: 'Medium Rare', temp: '55–60°C' }, 3: { name: 'Medium', temp: '60–65°C' }, 4: { name: 'Well Done', temp: '65–69°C' } };
+/** The five ways the steak recipe cooks it: how many sides get seared and for how long before the butter, and how hot the middle is then. */
+export const STEAK_DONE = [
+  { name: 'Rare', th: 'แรร์', temp: '50–55°C', sides: 2, side: 2.5 },
+  { name: 'Medium Rare', th: 'มีเดียมแรร์', temp: '55–60°C', sides: 2, side: 5 },
+  { name: 'Medium', th: 'มีเดียม', temp: '60–65°C', sides: 3, side: 5 },
+  { name: 'Medium Well', th: 'มีเดียมเวล', temp: '65–69°C', sides: 4, side: 5 },
+  { name: 'Well Done', th: 'เวลล์ดัน', temp: '70°C+', sides: 5, side: 5 },
+];
+export const DONE = { 2: { name: 'Medium Rare', temp: '55–60°C' }, 3: { name: 'Medium', temp: '60–65°C' }, 4: { name: 'Medium Well', temp: '65–69°C' }, 5: { name: 'Well Done', temp: '70°C+' } };
+export const doneOf = (sides, side) => (side !== undefined ? STEAK_DONE.find((d) => d.sides === sides && Math.abs(d.side - side) < 0.8) : null) ?? DONE[sides] ?? null;
 export const donenessOf = (sec) => DONENESS.reduce((a, b) => (Math.abs(b.sec - sec) < Math.abs(a.sec - sec) ? b : a));
+/** The four steak pan sauces a round may ask for, with their real bottles and visual colours in the pan and ramekin. */
+export const STEAK_SAUCES = {
+  black_pepper: { title: 'ซอสพริกไทยดำ', ids: ['cream', 'mustard', 'soy'], pan: '#5e3c1a', cup: ['#5a361b', '#462813', '#331c0d', '#221107'], swirl: ['rgba(116,74,40,0.16)', 'rgba(34,17,7,0.22)'], corns: true },
+  red_wine: { title: 'ซอสไวน์แดง', ids: ['red_wine', 'soy', 'oregano'], pan: '#5c1824', cup: ['#6a1b2b', '#4e121f', '#360b14', '#21060b'], swirl: ['rgba(148,44,64,0.18)', 'rgba(34,6,12,0.24)'], herbs: '#2c3d1a' },
+  garlic_cream: { title: 'ซอสครีมชีสกระเทียม', ids: ['cream', 'parmesan', 'oregano'], pan: '#cfb67e', cup: ['#e5d3a4', '#d1ba84', '#b79e68', '#907847'], swirl: ['rgba(255,244,210,0.22)', 'rgba(138,108,58,0.18)'], herbs: '#3d5a22' },
+  bbq: { title: 'ซอสบาร์บีคิว', ids: ['ketchup', 'honey', 'vinegar'], pan: '#6e2314', cup: ['#7c2817', '#601c0f', '#431209', '#290a04'], swirl: ['rgba(164,62,32,0.18)', 'rgba(42,10,4,0.24)'], spice: true },
+};
+/** Guess the visual sauce style purely from what the cook poured (never peeking at the secret recipe). */
+export function steakSauceOf(spoons) {
+  if (!spoons) return 'black_pepper';
+  const has = (id) => (spoons[id] ?? 0) > 0;
+  if (has('red_wine')) return 'red_wine';
+  if (has('ketchup') && !has('cream')) return 'bbq';
+  if (has('parmesan') || (has('cream') && has('oregano') && !has('soy') && !has('mustard'))) return 'garlic_cream';
+  return 'black_pepper';
+}
 export const VERBS = {
   toss: { do: 'สะบัดกระทะ', name: 'ผัด', unit: 'ที' }, stir: { do: 'คน', unit: 'ที' }, flip: { do: 'พลิก', unit: 'ที' }, pound: { do: 'ตำ', unit: 'ที' }, mix: { do: 'คลุก', unit: 'ที' }, roll: { do: 'ม้วน', unit: 'ที' },
   boil: { do: 'ต้ม', unit: 'วิ', timed: true }, fry: { do: 'ทอด', unit: 'วิ', timed: true }, bake: { do: 'อบ', unit: 'วิ', timed: true }, steam: { do: 'นึ่ง', unit: 'วิ', timed: true },
@@ -78,7 +102,7 @@ export const SPOONS = {
   fish: [1, 3], pla_ra: [1, 3], msg: [1, 2], soy: [1, 3], dark_soy: [1, 2], oyster: [1, 3], sugar: [1, 2], palm: [1, 3], salt: [1, 2], pepper: [1, 2], chili_flake: [1, 3],
   lime_juice: [2, 4], tamarind: [2, 4], vinegar: [2, 3], chili_sauce: [1, 3], coconut: [3, 5], curry_green: [2, 4], curry_mas: [2, 4], curry_sour: [2, 4],
   chili_paste: [1, 3], curry_powder: [1, 3], sesame_oil: [1, 2], mirin: [1, 2], miso: [2, 3], gochujang: [2, 3], doubanjiang: [1, 3], cream: [2, 4], milk: [2, 4],
-  parmesan: [2, 4], olive_oil: [1, 2], ketchup: [1, 3], mayo: [1, 3], mustard: [1, 2], honey: [1, 2], syrup: [2, 4], butter_melt: [1, 2], oregano: [1, 2], cocoa: [1, 2],
+  parmesan: [2, 4], olive_oil: [1, 2], ketchup: [1, 3], mayo: [1, 3], mustard: [1, 2], honey: [1, 2], syrup: [2, 4], butter_melt: [1, 2], oregano: [1, 2], cocoa: [1, 2], red_wine: [2, 4],
 };
 
 // Things made earlier in the same recipe, or that melt into the sauce. They go in the pan but are not drawn on the plate.
@@ -89,7 +113,7 @@ export const HIDDEN = new Set(['pounded', 'satay_paste', 'sour_paste', 'flour', 
 const pick = (...slots) => ['pick', ...slots];
 /** `crush`: pressed under the knife instead of cut. `cooked`: sliced when it comes out of the pan. */
 const chop = (ref, o) => (o ? ['chop', ref, o] : ['chop', ref]);
-const TIMES = { toss: [4, 9], stir: [4, 9], flip: [2, 7], pound: [6, 12], mix: [4, 9], roll: [2, 7], boil: [4, 9], fry: [3, 8], bake: [4, 9], steam: [4, 9], sear: [2, 4], baste: [5, 5], rest: [5, 5] };
+const TIMES = { toss: [4, 9], stir: [4, 9], flip: [2, 7], pound: [6, 12], mix: [4, 9], roll: [2, 7], boil: [4, 9], fry: [3, 8], bake: [4, 9], steam: [4, 9], sear: [2, 5], baste: [5, 5], rest: [5, 5] };
 const FIRE = { wok: [1, 2], pot: [1, 2], pan: [0, 1], grill: [1, 2], fryer: [1, 2], oven: [1, 2] };
 // Sauces that go in at the stove. `ref` is what they are called in `add`: the first spoon of any of them puts it in the pan. Without it they may go in at any time.
 // `late` ones come out after the boiling.
@@ -223,12 +247,12 @@ export const DISHES = [
     slots: { fruit: ['ผลไม้', 'strawberry', 'banana', 'mango', 'pineapple'], extra: ['ของโรย', 'choco', 'cashew', 'bacon'] },
     steps: [pick('fruit', 'extra'), cook('bowl', ['flour', 'egg'], 'stir', { as: 'ตีแป้ง', n: [5, 10], eggs: [1, 3], swap: ['flour', 'egg'], sauces: [sauce('นมกับน้ำตาล', ['milk', 'sugar', 'salt'])] }),
       cook('pan', ['butter', 'batter'], 'flip', { as: 'ทอดแพนเค้ก' }), chop('@fruit'), season('ราดหน้า', 'syrup'), plate('mint', 'butter', 'blueberry', 'peanut')] },
-  { id: 'steak', mode: 'world', name: 'สเต๊ก', look: ['steak', '#6a2e1e'], avoid: ['butter_melt', 'milk'], decoys: ['ketchup', 'mayo', 'vinegar', 'oregano', 'parmesan', 'honey', 'chili_sauce'], always: 'rosemary',
+  { id: 'steak', mode: 'world', name: 'สเต๊ก', look: ['steak', '#6a2e1e'], avoid: ['butter_melt', 'milk'], decoys: ['mayo', 'chili_sauce', 'mirin', 'sesame_oil', 'curry_powder', 'chili_flake', 'dark_soy', 'oyster'], always: 'rosemary',
     slots: {},
     steps: [rub('ปรุงรสเนื้อ', 'beef', 'salt', 'pepper', 'olive_oil'), chop('garlic', { crush: true }),
       cook('pan', ['beef'], 'sear', { as: 'ย่างสเต๊ก', heat: [1, 1], hot: 2 }), cook('pan', ['garlic', 'rosemary', 'butter'], 'baste', { as: 'ราดเนย', heat: null, any: true, stays: true }),
       cook('tray', [], 'rest', { as: 'พักเนื้อ', heat: null }),
-      cook('pan', ['stock', 'sauce_mix'], 'stir', { as: 'ทำซอสพริกไทยดำ', sauces: [sauce('ซอสพริกไทยดำ', ['cream', 'mustard', 'soy'], { ref: 'sauce_mix' })] }), // the pepper is in the pan already, from the steak
+      cook('pan', ['stock', 'sauce_mix'], 'stir', { as: 'ทำซอสสเต๊ก', sauces: [sauce('ซอสสเต๊ก', [], { ref: 'sauce_mix', pick: Object.entries(STEAK_SAUCES).map(([id, v]) => ({ id, title: v.title, ids: v.ids })) })] }),
       chop('beef', { cooked: true }), plate('rosemary', 'tomato', 'lettuce', 'lime', 'coriander')] },
   { id: 'mapo', mode: 'world', name: 'เต้าหู้ผัดเสฉวน', look: ['side', '#b8301a'], fresh: ['spring_onion'],
     slots: { mince: ['เนื้อสัตว์', 'pork_mince', 'beef_mince', 'chicken_mince', 'shrimp', 'shiitake'], veg: ['ผัก', 'peas', 'mushroom', 'purple_eggplant', 'baby_corn'] },

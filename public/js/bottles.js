@@ -149,6 +149,7 @@ const LOOK = {
   oyster: { shape: 'sauce', in: wet('#1c0a04', '#54240e'), cap: '#efe9da', label: ['band', CREAM, '#17573a', '#17573a', 'drop'] },
   mirin: { shape: 'tall', in: wet('#c79a45', '#f6e2a6'), cap: '#8f2440', label: ['frame', CREAM, '#4a1a26', '#8f2440', 'sun'] },
   vinegar: { shape: 'tall', in: wet('#c9cfca', '#f4f8f6'), cap: '#2f5fa8', label: ['band', '#f4f6f6', '#24508f', '#24508f', 'drop'] },
+  red_wine: { shape: 'tall', in: wet('#38050e', '#9a1830'), cap: '#3a0a14', label: ['frame', CREAM, '#4a101c', '#7a1a2c', 'drop'] },
   oil: { shape: 'jug', in: wet('#d99a14', '#ffe07a'), cap: '#d8931c', label: ['seal', '#fbf3d6', '#6a4a10', '#c9820f', 'drop'] },
   lime_juice: { shape: 'stout', in: paste('#d3dc92', ['#dfe6a6', '#c3cf78', '#e9eebc'], { rough: 0.2, bump: 0.3 }), cap: '#3f8a34', label: ['seal', '#f5f7e4', '#2f5c26', '#3f8a34', 'sun'] },
   tamarind: { shape: 'stout', in: paste('#5a2a12', ['#6d3718', '#43200d', '#7c431f'], { rough: 0.25, bump: 0.8 }), cap: '#2f2018', label: ['band', CREAM, '#6b3416', '#6b3416', 'bean'] },

@@ -875,7 +875,7 @@ function plateOf(look, foods, garnish, extra, layout) {
   if (kind === 'pancake') { for (let i = 0; i < 4; i++) { const p = mesh(geo('cake', () => { const e = topUV(rough(lathe([[0, 0], [0.96, 0], [1.03, 0.035], [1.05, 0.08], [1.02, 0.13], [0.95, 0.16], [0.8, 0.17], [0, 0.17]], 96), 0.9), 2.3), n = e.attributes.normal, c = []; for (let i = 0; i < n.count; i++) { const s = Math.max(0, 1 - Math.abs(n.getY(i)) * 1.25); c.push(1 + 0.55 * s, 1 + 1.7 * s, 1 + 4.2 * s); } e.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return e; }), crust('cake', '#c07a34', [['#d6953f', 60, 14, 60, 0.5], ['#9a5219', 90, 4, 20, 0.35], ['#efc98a', 150, 1, 5, 0.6]], { roughness: 0.75, bumpScale: 2.5, vertexColors: true }), [0, 0.07, -0.05, 0.03][i], 0.1 + i * 0.17, [0, -0.04, 0.05, 0][i], g); p.rotation.y = i * 1.7; p.scale.setScalar(1.05); } scaled(mesh(sphere(), mat('#8a4212', { roughness: 0.1 }), 0, 0.8, 0, g), 0.75, 0.035, 0.7); main.filter((x) => !['butter', 'egg'].includes(x)).forEach((id, i) => heap(g, id, 0.7, 0.5, 0.82, 0.16, 'p' + i, 1, { over: true })); top = 1.05; gx = 0.1; gz = 0.1; }
   if (kind === 'steak') {
     const s = main.find((id) => ITEMS[id][1] === 'slab') ?? 'beef', meat = served(s, extra.sear ?? 4, extra.burn ?? 0); g.add(meat); meat.name = 'side'; // it chars by itself
-    if (garnish) beside(g); crown(g, garnish);
+    if (garnish) beside(g, extra.sauce); crown(g, garnish);
     top = 0.58; gx = -0.12; gz = 1.12;
   }
   // What a cook puts beside this dish; only once the garnish is chosen, so it never hints at the answer.

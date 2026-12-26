@@ -1,5 +1,5 @@
 // The rules, with no browser or server code, so both sides run exactly the same thing.
-import { ITEMS, SAUCES, SPOONS, HEATS, DONE, VERBS, VESSELS, cookTitle, dishById } from './dishes.js';
+import { ITEMS, SAUCES, SPOONS, HEATS, DONE, STEAK_DONE, doneOf, VERBS, VESSELS, cookTitle, dishById } from './dishes.js';
 
 export const LEVELS = [
   { name: 'ง่าย', note: 'คลาดได้นิดหน่อย', options: 3, decoys: 1, sweep: 6.5 },
@@ -73,20 +73,21 @@ export function makeRound(dishId, level, rng = Math.random) {
   const answer = {}, facts = [], steps = [];
   const slot = (key, opts) => { const o = shuffle(opts, rng).slice(0, lv.options); answer[key] = o[Math.floor(rng() * o.length)]; return o; };
   const fact = (key, w = 1) => facts.push({ key, w });
-  const seasons = dish.steps.flatMap(([kind, , ids, , , , o]) => (kind === 'season' ? [ids] : kind === 'cook' ? o.sauces.map((g) => g.ids) : []));
+  const seasons = dish.steps.flatMap(([kind, , ids, , , , o]) => (kind === 'season' ? [ids] : kind === 'cook' ? o.sauces.map((g) => g.pick ? [] : g.ids) : []));
   const noDecoy = new Set([...seasons.flat(), ...(dish.avoid ?? [])]);
 
   const POOL = {
     th_savory: ['fish', 'pla_ra', 'msg', 'soy', 'dark_soy', 'oyster', 'sugar', 'palm', 'salt', 'pepper', 'chili_flake', 'lime_juice', 'tamarind', 'vinegar', 'chili_sauce', 'coconut', 'chili_paste', 'curry_powder', 'sesame_oil'],
     sweet: ['sugar', 'palm', 'salt', 'coconut', 'milk', 'cream', 'honey', 'syrup', 'butter_melt', 'cocoa'],
-    world: ['soy', 'salt', 'pepper', 'chili_flake', 'vinegar', 'chili_sauce', 'curry_powder', 'sesame_oil', 'mirin', 'miso', 'gochujang', 'doubanjiang', 'cream', 'milk', 'parmesan', 'olive_oil', 'ketchup', 'mayo', 'mustard', 'honey', 'butter_melt', 'oregano'],
+    world: ['soy', 'salt', 'pepper', 'chili_flake', 'vinegar', 'chili_sauce', 'curry_powder', 'sesame_oil', 'mirin', 'miso', 'gochujang', 'doubanjiang', 'cream', 'milk', 'parmesan', 'olive_oil', 'ketchup', 'mayo', 'mustard', 'honey', 'butter_melt', 'oregano', 'red_wine'],
   };
   const preferred = dish.look[0] === 'dessert' || dish.look[0] === 'pancake' ? POOL.sweet : dish.mode === 'th' ? POOL.th_savory : POOL.world;
-  const shelf = (ids) => { // the right bottles among plausible ones that do not belong; no wrong one turns up twice
-    const primary = shuffle((dish.decoys ?? preferred).filter((x) => !noDecoy.has(x)), rng);
-    const rest = dish.decoys ? [] : shuffle(Object.keys(SAUCES).filter((x) => !noDecoy.has(x) && !preferred.includes(x)), rng);
+  const shelf = (ids, extra = []) => { // the right bottles among plausible ones that do not belong; no wrong one turns up twice
+    const forbid = new Set([...noDecoy, ...ids]);
+    const primary = shuffle([...new Set([...extra, ...(dish.decoys ?? preferred)])].filter((x) => !forbid.has(x)), rng);
+    const rest = dish.decoys ? [] : shuffle(Object.keys(SAUCES).filter((x) => !forbid.has(x) && !preferred.includes(x)), rng);
     const decoys = [...primary, ...rest].slice(0, lv.decoys);
-    for (const id of decoys) noDecoy.add(id);
+    for (const id of [...ids, ...decoys]) noDecoy.add(id);
     for (const id of ids) { answer[`sauce:${id}`] = between(rng, ...(dish.spoons?.[id] ?? SPOONS[id])); fact(`sauce:${id}`); }
     return shuffle([...ids, ...decoys], rng);
   };
@@ -110,11 +111,21 @@ export function makeRound(dishId, level, rng = Math.random) {
         const mixed = shuffle(swap, rng);
         s.order = `${p}order`; answer[s.order] = add.map((x) => (swap.includes(x) ? mixed.pop() : x)); fact(s.order, add.length - 1);
       }
-      answer[s.count] = between(rng, lo, hi);
       if (hot !== undefined) { s.hot = `${p}inheat`; answer[s.hot] = hot; fact(s.hot); }
-      if (VERBS[verb].doneness) { fact(s.count, 3); s.side = `${p}side`; answer[s.side] = VERBS[verb].min; fact(s.side); } else fact(s.count); // how it is done is what the whole steak is about
+      if (VERBS[verb].doneness) {
+        const d = STEAK_DONE[Math.floor(rng() * STEAK_DONE.length)];
+        answer[s.count] = d.sides; fact(s.count, 3);
+        s.side = `${p}side`; answer[s.side] = d.side; fact(s.side);
+      } else {
+        answer[s.count] = between(rng, lo, hi); fact(s.count);
+      }
       if (heat) { s.heat = `${p}heat`; answer[s.heat] = between(rng, ...heat); fact(s.heat); }
-      s.sauces = sauces.map(({ title, ids, ref, late }) => ({ title, ...(ref && { ref }), ...(late && { late }), bottles: shelf(ids) }));
+      s.sauces = sauces.map(({ title, ids, ref, late, pick }) => {
+        if (!pick) return { title, ...(ref && { ref }), ...(late && { late }), bottles: shelf(ids) };
+        const chosen = pick[Math.floor(rng() * pick.length)], others = pick.filter((x) => x !== chosen).flatMap((x) => x.ids);
+        answer[`${p}sauce`] = chosen.id;
+        return { title, ...(ref && { ref }), ...(late && { late }), bottles: shelf(chosen.ids, others) };
+      });
       steps.push(s);
     } else if (kind === 'season') {
       steps.push({ kind, title: a[0], bottles: shelf(a[1]), ...a[2] });
@@ -265,11 +276,11 @@ export function evenness(cuts) {
 const neat = (w) => { const all = [w.cuts, w.cross].filter((c) => c?.length).map(evenness); return all.length ? all.reduce((a, b) => a + b, 0) / all.length : 0; };
 const bottlesOf = (s) => (s.kind === 'season' ? s.bottles : (s.sauces ?? []).flatMap((g) => g.bottles));
 /** What the cook really did for each fact; undefined if they never got there. */
-function made(task, work) {
+function made(task, work, answer) {
   const m = { ...task.given, ...work.picks };
   task.steps.forEach((s, i) => {
     const w = work.st[i], reached = i < work.at;
-    if (s.kind === 'cook') { if (s.order) m[s.order] = w.added.length ? w.added : undefined; m[s.count] = w.count || undefined; if (s.heat) m[s.heat] = w.heat ?? undefined; if (s.hot) m[s.hot] = w.hot; if (s.side) m[s.side] = w.sides?.reduce((a, b) => (Math.abs(b - VERBS[s.verb].min) > Math.abs(a - VERBS[s.verb].min) ? b : a)); if (s.eggs) m[s.eggs] = w.eggs.length || undefined; }
+    if (s.kind === 'cook') { if (s.order) m[s.order] = w.added.length ? w.added : undefined; m[s.count] = w.count || undefined; if (s.heat) m[s.heat] = w.heat ?? undefined; if (s.hot) m[s.hot] = w.hot; if (s.side) { const want = answer?.[s.side] ?? VERBS[s.verb].min; m[s.side] = w.sides?.reduce((a, b) => (Math.abs(b - want) > Math.abs(a - want) ? b : a)); } if (s.eggs) m[s.eggs] = w.eggs.length || undefined; }
     if (counted(task, s)) m[s.qty] = prepared(task, work.picks, s, w).length || undefined;
     for (const id of bottlesOf(s)) m[`sauce:${id}`] = reached || w.spoons[id] ? w.spoons[id] ?? 0 : undefined;
   });
@@ -285,7 +296,7 @@ function grade(key, want, got, timed, atLeast) {
 }
 
 export function score(task, answer, work, { left = 0, peeks = 0, burn = false } = {}) {
-  const m = made(task, work);
+  const m = made(task, work, answer);
   const cooks = task.steps.filter((s) => s.kind === 'cook'), timed = new Set([...cooks.filter((s) => VERBS[s.verb].timed).map((s) => s.count), ...cooks.map((s) => s.side)]), least = new Set(cooks.filter((s) => VERBS[s.verb].atLeast).map((s) => s.count)), sides = new Set(cooks.filter((s) => s.side).map((s) => s.count));
   let sum = 0, got = 0;
   const lines = answer.facts.filter((f) => f.secret).map(({ key, w }) => {
@@ -324,7 +335,7 @@ export function score(task, answer, work, { left = 0, peeks = 0, burn = false } 
 export function steakOf(task, work) {
   const i = task.steps.findIndex((s) => s.side); if (i < 0) return undefined;
   const w = work.st[i], next = work.st[i + 1], b = task.steps[i + 1]?.verb === 'baste' && next?.count ? next.count / VERBS.baste.min : 0;
-  const m = ((w.sides ?? []).reduce((a, x) => a + x, 0) / VERBS.sear.min + b) * [0.7, 1, 1.25][w.heat ?? 1], MAP = [0, 1, 2, 4, 6, 10, 12], k = Math.min(5.999, m), n = Math.floor(k);
+  const m = ((w.sides ?? []).reduce((a, x) => a + x, 0) / VERBS.sear.min + b) * [0.7, 1, 1.25][w.heat ?? 1], MAP = [0, 1, 2, 4, 6, 8, 10, 12], k = Math.min(6.999, m), n = Math.floor(k);
   return MAP[n] + (MAP[n + 1] - MAP[n]) * (k - n);
 }
 
@@ -348,6 +359,6 @@ export function describe(task, picks, key) {
   if (what === 'inheat') return { icon: 'heat', title: `ไฟตอนวาง${refName(task, picks, s.items[0])}`, say: (v) => HEATS[v] };
   if (what === 'side') return { icon: 'time', title: 'ย่างด้านละ', say: (v) => minutes(v, s.verb) };
   if (what === 'heat') return { icon: 'heat', title: `ไฟตอน${s.title ?? cookTitle(s.verb, s.vessel)}`, say: (v) => HEATS[v] };
-  if (what === 'count') return { icon: 'cook', title: s.title ?? cookTitle(s.verb, s.vessel), say: (v) => (VERBS[s.verb].doneness ? `${DONE[v] ? `${DONE[v].name} · ` : ''}ย่าง ${v} ด้าน` : VERBS[s.verb].min ? minutes(v, s.verb) : `${v} ${VERBS[s.verb].unit}`) };
+  if (what === 'count') return { icon: 'cook', title: s.title ?? cookTitle(s.verb, s.vessel), say: (v) => { const d = VERBS[s.verb].doneness ? doneOf(v, picks?.[s.side]) : null; return VERBS[s.verb].doneness ? `${d ? `${d.name} · ` : ''}ย่าง ${v} ด้าน` : VERBS[s.verb].min ? minutes(v, s.verb) : `${v} ${VERBS[s.verb].unit}`; } };
   return { icon: 'order', title: `ลำดับใส่ (${where})`, say: (v) => v.map((r) => refName(task, picks, r)).join(' → ') };
 }

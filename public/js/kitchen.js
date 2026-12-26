@@ -21,7 +21,7 @@ import { Oil } from './oil.js';
 import { tipOut, sprinkle as dropOn } from './serve.js';
 import { dress, place } from './dress.js';
 import { marketTexture, coverFit, lampRoom, bladeRoom } from './backdrop.js';
-import { ITEMS, SAUCES } from './dishes.js';
+import { ITEMS, SAUCES, STEAK_SAUCES, steakSauceOf } from './dishes.js';
 import { wholeCut, half, halfMat } from './steak.js';
 import { tagged, withTones } from './tone.js';
 import { dishOfLook } from './plating.js';
@@ -583,17 +583,19 @@ export class Kitchen {
   }
   /** A sauce made in the pan is one liquid: the seasoning goes into the stock, and stirring brings it to its own colour. */
   get saucy() { const d = this.desc, all = Object.values(d?.items ?? {}); return d?.kind === 'cook' && d.vessel === 'pan' && all.includes('stock') && all.includes('sauce_mix'); }
+  /** The target reduced colour of a pan sauce, guessed only from what the cook poured. */
+  panTone() { return STEAK_SAUCES[steakSauceOf(this.desc?.spoons)]?.pan ?? PAN_SAUCE; }
   thicken(fly, replay = false) {
     const base = this.bits.find((b) => b.pool && b.id === 'stock'), mix = this.bits.find((b) => b.pool && b.id === 'sauce_mix'); if (!base || !mix) return;
     mix.im.visible = false; base.im.material.userData.speckled?.();
     if (fly && replay && !base.merged) { base.merged = true; for (const [id, n] of Object.entries(this.desc.spoons ?? {})) if (n) this.seep(id, n, true); }
-    if (!fly) this.tone(PAN_SAUCE, 1 - 0.6 ** (this.desc.count || 0));
+    if (!fly) this.tone(this.panTone(), 1 - 0.6 ** (this.desc.count || 0));
   }
   /** The liquid in the pan: the spatula ploughs through it, and what is poured in lies on it until it is stirred. */
   simmer(dt) {
     const o = this.broth, b = this.bits.find((x) => x.pool && x.id === 'stock'), live = !!b && b.t > 0.9; o.group.visible = live; if (!live) return; b.im.visible = false;
     const m = b.im.material, mix = this.bits.find((x) => x.pool && x.id === 'sauce_mix'); if (m.map) o.pepper(); o.mesh.material.opacity = 0.35 + 0.65 * m.opacity; if (!o.filled) o.fill(m.color);
-    if (mix && !mix.fell && mix.t > 0.35) { mix.fell = true; if (mix.t < 2) for (const [x, z, r] of [[0, 0.05, 0.3], [0.22, -0.1, 0.2], [-0.24, 0.16, 0.22]]) o.drop(x, z, r, 0.06, PAN_SAUCE); }
+    if (mix && !mix.fell && mix.t > 0.35) { mix.fell = true; if (mix.t < 2) for (const [x, z, r] of [[0, 0.05, 0.3], [0.22, -0.1, 0.2], [-0.24, 0.16, 0.22]]) o.drop(x, z, r, 0.06, this.panTone()); }
     o.tick(dt, this.flowing?.push ?? null, this.brew(m.color, o), mix ? 1 : clamp(0.4 + (this.desc.count || 0) * 0.12 + Object.keys(this.desc.spoons ?? {}).length * 0.08, 0.4, 0.9));
   }
   /** The colour of the whole pan when it is mixed: dark things tint a sauce much more than cream lightens it, and it browns as it is stirred. */
@@ -601,7 +603,7 @@ export class Kitchen {
     const all = Object.entries(this.desc.spoons ?? {}).filter(([id, n]) => n > 0 && SAUCES[id]); o.first ??= plain.clone(); if (!all.length) return plain;
     let W = 4; const L = ['r', 'g', 'b'], sum = L.map((q) => Math.log(Math.max(0.004, o.first[q])) * 4);
     for (const [id, n] of all) { const w = n * (DRY.includes(id) ? 0.3 : 1); brewed.set(SAUCES[id][2]); L.forEach((q, i) => { sum[i] += Math.log(Math.max(0.004, brewed[q])) * w; }); W += w; }
-    return brewed.setRGB(...sum.map((x) => Math.exp(x / W)), THREE.LinearSRGBColorSpace).lerp(browned, 0.4 + 0.42 * (1 - 0.6 ** (this.desc.count || 0)));
+    return brewed.setRGB(...sum.map((x) => Math.exp(x / W)), THREE.LinearSRGBColorSpace).lerp(browned.set(this.panTone()), 0.4 + 0.42 * (1 - 0.6 ** (this.desc.count || 0)));
   }
   tone(color, k) { const b = this.bits.find((x) => x.pool && x.id === 'stock'); if (!b) return; const c = new THREE.Color(color), a = b.raw.clone(), z = b.done.clone(), m = b.im.material, o = m.opacity; this.tween(0.5, (u) => { m.opacity = o + (0.98 - o) * k * u; b.raw.copy(a).lerp(c, k * u); b.done.copy(z).lerp(c, k * u); b.im.material.color.lerpColors(b.raw, b.done, ease(b.heat)); }); }
   /** Rice soaks the oil up: the pool sinks away and the grains turn glossy and a little golden. */
@@ -678,7 +680,7 @@ export class Kitchen {
     for (const b of this.bits) if (!b.pool) { let m = 0; for (const p of b.list) m += p.soak ?? p.sauce; m = m / b.list.length + 0.15; for (const p of b.list) { const s = p.soak ?? p.sauce; if (s > m) p.soak = m + (s - m) * 0.45; } } // what the sauce fell on shares it with the rest
     if (this.puddle?.size) { const o = this.puddle, a = o.size, b = o.size = Math.max(0, a - 0.4); this.tween(0.4, (u) => { o.scale.setScalar(Math.max(0.01, a + (b - a) * u)); if (u === 1 && !o.size) o.visible = false; }); }
     for (const o of this.shells.splice(0)) this.tween(0.5, (u) => { o.position.y += 0.02; o.scale.setScalar(1 - u * 0.99); if (u === 1) o.removeFromParent(); });
-    if (this.saucy) { if (this.bits.some((b) => b.id === 'sauce_mix')) this.tone(PAN_SAUCE, 0.4); } else if (sauce) sauce.shrink = Math.max(0, (sauce.shrink ?? 1) - 0.3);
+    if (this.saucy) { if (this.bits.some((b) => b.id === 'sauce_mix')) this.tone(this.panTone(), 0.4); } else if (sauce) sauce.shrink = Math.max(0, (sauce.shrink ?? 1) - 0.3);
     for (const b of this.bits) if (b.id === 'egg' && !b.pool) for (const p of b.list) p.size = Math.max(0.5 + p.lag * 0.25, p.size * 0.84);
     const tossing = this.desc.verb === 'toss' && (mode === true || mode === 'toss' || (mode === undefined && this.strokes % 2 === 0));
     if (tossing) { f.toss = 0; f.left = 0; } else if (!(f.held > 0)) { if (!(f.left > 0.1)) f.a = Math.atan2(f.z - (v.z ?? 0), f.x); const wok = this.desc.vessel === 'wok'; f.left = Math.min(f.left + (wok ? 6.3 : 5.6), wok ? 8 : 9); } // a stroke by button goes round from where the blade is
