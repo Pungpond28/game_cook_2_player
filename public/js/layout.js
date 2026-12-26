@@ -1,0 +1,11 @@
+// Where things lie on each finished dish, and how the camera looks at it. Written by the studio (tools/studio, see docs/STUDIO.md), fine to edit by hand.
+// Only what differs from the game's own placing is listed; an empty dish is exactly the built-in one.
+//   view   { turn, pitch, zoom, panX, panY }  turn of the plate and height of the camera in radians, zoom 1 = fitted
+//   pieces { name: { x, z, turn, tip, roll, size, off } }  x is to the right, z towards the diner; the height is always found by the game
+//   more   [{ model, x, z, turn, tip, roll, size }]  extra models: an item id, or 'shape/part' for a file b_shape.glb
+//   bare   true = nothing but the plate, the garnish and `more`
+export const LAYOUT = {
+};
+// Models brought in through the studio: item id -> { file, at }, the same rows as SCANS in assets.js.
+export const IMPORTED = {
+};

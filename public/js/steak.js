@@ -5,6 +5,7 @@ import { loadShapes, partsOf, pieceOf } from './assets.js';
 import { cloveShape, garlicFlesh } from './peel.js';
 import { between, ripple } from './models.js';
 import { vegetables } from './sides.js';
+import { place } from './plating.js';
 
 const TAU = Math.PI * 2, C = (h) => new THREE.Color(h), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, soft = (t) => t * t * (3 - 2 * t);
 const hash = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
@@ -407,7 +408,7 @@ export function sauceCup(w) {
 }
 /** The vegetables and the pepper sauce, always the same ones and always there together, so they never say which garnish is right. */
 export function beside(g) {
-  const cup = sauceCup(0.8); cup.position.set(0.32, SLATE - 0.004, 0.42); cup.name = 'side'; g.add(cup); vegetables(g);
+  const at = place('sauce', { x: 0.32, z: 0.42, size: 0.8 }); if (!at.off) { const cup = sauceCup(at.size); cup.position.set(at.x, SLATE - 0.004, at.z); cup.name = 'side'; cup.userData.put = 'sauce'; g.add(cup); } vegetables(g);
 }
 /** One peeled clove cut in two and roasted: the photographed flesh, golden, with toasted patches. */
 export const half = () => kept('half', () => {
@@ -446,7 +447,7 @@ function drape(g, x, z, k, turn) {
   const spread = (from, r, f) => { const out = new Float32Array(N * N), n = Math.round(r / STEP); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let v = f ? 0 : HOLE, w = 0; for (let b = -n; b <= n; b++) for (let a = -n; a <= n; a++) if (a * a + b * b <= n * n + 0.5) { const h = from(clamp(i + a, 0, N - 1), clamp(j + b, 0, N - 1)); if (f) { v += h; w++; } else v = Math.max(v, h); } out[j * N + i] = f ? v / w : v; } return (i, j) => out[j * N + i]; };
   const soft = spread(spread((i, j) => Math.max(SLATE, top(x - R + i * STEP, z - R + j * STEP)), 0.05), 0.1, true);
   const over = (px, pz) => { const u = clamp((px + R) / STEP, 0, N - 1.001), v = clamp((pz + R) / STEP, 0, N - 1.001), i = Math.floor(u), j = Math.floor(v); return mix(mix(soft(i, j), soft(i + 1, j), u - i), mix(soft(i, j + 1), soft(i + 1, j + 1), u - i), v - j); };
-  return kept(`draped${[0, 0.3, -0.3].map((d) => Math.round(over(d, 0) * 500))}`, () => {
+  return kept(`draped${[x, z, k, turn].map((v) => v.toFixed(3))}:${[0, 0.3, -0.3].map((d) => Math.round(over(d, 0) * 500))}`, () => {
     const geo = src.clone(), p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getX(i) * k, b = p.getZ(i) * k, y = p.getY(i) * k, px = a * cs + b * sn, pz = b * cs - a * sn; p.setXYZ(i, px, over(px, pz) + (y < 0 ? y * 0.15 : y) - 0.012, pz); }
     geo.computeVertexNormals(); geo.computeBoundingBox(); geo.computeBoundingSphere(); return geo;
   });
@@ -454,8 +455,8 @@ function drape(g, x, z, k, turn) {
 /** On the middle of the slices: two halves of garlic, and the rosemary when that is what the cook chose. */
 export function crown(g, garnish) {
   const lay = (o, x, z, name) => { o.castShadow = o.receiveShadow = true; o.name = name; o.userData.piece = 'garlic'; settle(g, o, x, z); };
-  for (const [x, z, k, a] of [[0.36, -0.6, 0.17, 0.5], [0.1, -0.42, 0.2, -0.5]]) { const o = new THREE.Mesh(half(), halfMat()); o.scale.set(k * 0.82, k * 1.05, k * 1.1); o.rotation.set(0, a, 0.12); lay(o, x, z, 'side'); }
-  if (garnish === 'rosemary') { const o = new THREE.Mesh(drape(g, -0.66, -0.38, 0.68, 0.2), rosemaryMat()); o.castShadow = o.receiveShadow = true; o.name = 'garnish'; o.userData.piece = 'rosemary'; o.position.set(-0.66, 0, -0.38); g.add(o); }
+  [[0.36, -0.6, 0.17, 0.5], [0.1, -0.42, 0.2, -0.5]].forEach((e, i) => { const key = `garlic${i + 1}`, { x, z, size: k, turn: a, off } = place(key, { x: e[0], z: e[1], turn: e[3], size: e[2] }); if (off) return; const o = new THREE.Mesh(half(), halfMat()); o.scale.set(k * 0.82, k * 1.05, k * 1.1); o.rotation.set(0, a, 0.12); o.userData.put = key; lay(o, x, z, 'side'); });
+  if (garnish === 'rosemary') { const at = place('rosemary', { x: -0.66, z: -0.38, turn: 0.2, size: 0.68 }), o = new THREE.Mesh(drape(g, at.x, at.z, at.size, at.turn), rosemaryMat()); o.userData.put = 'rosemary'; o.castShadow = o.receiveShadow = true; o.name = 'garnish'; o.userData.piece = 'rosemary'; o.position.set(at.x, 0, at.z); g.add(o); }
 }
 // The thin slices on the slate, whatever the cook's own cuts were: [cuts along the steak, size, lean from upright, one slice to the next].
 const THIN_CUTS = [0.14, 0.185, 0.23, 0.275, 0.32, 0.365, 0.41, 0.455, 0.5, 0.545, 0.59, 0.635, 0.68, 0.725, 0.8], FAN = { size: 0.61, pitch: 0.16 };
@@ -476,26 +477,26 @@ function clash(a, b) {
 }
 /** Served as in the photo: thin slices leaning on each other across the slate, the rest of the steak whole in front. `strip` runs from its left end to its right one: [x, z, x, z]. */
 export function served(id, sec, burn = 0) {
-  const g = new THREE.Group(), [geo, skin, k] = wholeCut(id), h = skin.userData.heat, strip = [-1.3, -0.3, 1.45, -0.62], yaw = Math.atan2(strip[1] - strip[3], strip[2] - strip[0]);
+  const g = new THREE.Group(), [geo, skin, k] = wholeCut(id), h = skin.userData.heat, strip = [-1.3, -0.3, 1.45, -0.62], at = place('slices', { x: (strip[0] + strip[2]) / 2, z: (strip[1] + strip[3]) / 2, turn: 0, size: 1 }), one = place('meat', { x: -1.14, z: 0.8, turn: 0.5, size: 0.8 }), yaw = Math.atan2(strip[1] - strip[3], strip[2] - strip[0]) + at.turn, pitch = FAN.pitch * at.size;
   h.uBrown.value = h.uUnder.value = 1; h.uBurn.value = burn; if (h.uSec) h.uSec.value = 1; juicy(skin);
-  const whole = new THREE.Mesh(geo, skin); whole.scale.setScalar(k * 0.8); whole.rotation.y = 0.5; whole.position.set(-1.14, SLATE, 0.8); whole.castShadow = whole.receiveShadow = true; whole.userData.piece = 'whole'; g.add(whole);
+  const whole = new THREE.Mesh(geo, skin); whole.scale.setScalar(k * one.size); whole.rotation.y = one.turn; whole.position.set(one.x, SLATE, one.z); whole.userData.put = 'meat'; whole.castShadow = whole.receiveShadow = true; whole.userData.piece = 'whole'; g.add(whole);
   const cut = cookedCut(THIN_CUTS, sec, burn, true), n = cut.g.children.length, v = new THREE.Vector3(); for (const p of [...cut.g.children]) p.children.forEach((o) => { juicy(o.material); });
   // Each one stands on its lower edge and falls to the left until it meets the one before; only the first lies flat.
   const all = [...cut.g.children].slice(1, -1), along = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), low = new THREE.Vector3(); let foot = 0, from = 0, prev = null;
   const row = all.map((p, i) => {
-    const o = new THREE.Group(); p.position.set(0, 0, 0); p.rotation.set(0, 0, 0); p.scale.setScalar(FAN.size); const s = sliceSlab(p); o.add(p); o.rotation.y = yaw + 0.05 * Math.sin(i * 1.7 + 1);
+    const o = new THREE.Group(); p.position.set(0, 0, 0); p.rotation.set(0, 0, 0); p.scale.setScalar(FAN.size * at.size); const s = sliceSlab(p); o.add(p); o.rotation.y = yaw + 0.05 * Math.sin(i * 1.7 + 1);
     const lay = (lean) => {
       p.rotation.z = lean; o.position.set(0, 0, 0); o.updateMatrixWorld(true); s.at.makeRotationZ(lean).premultiply(v4.makeRotationY(o.rotation.y)); low.set(0, 9, 0); let right = -9, left = 9;
       for (const q of s.rim) { v.copy(q).applyMatrix4(s.at); if (v.y < low.y) low.copy(v); right = Math.max(right, v.dot(along)); left = Math.min(left, v.dot(along)); }
       const u = prev ? foot - low.dot(along) : 0, w = 0.02 * Math.sin(i * 2.9); o.position.set(along.x * u - along.z * w, SLATE - low.y - 0.004, along.z * u + along.x * w); s.at.setPosition(o.position); return [left, right];
     };
     if (!prev) { const [left, right] = lay(Math.PI / 2); from = left; foot = right; } else { let a = 0.2, b = 1.5; for (let t = 0; t < 14; t++) { const m = (a + b) / 2; lay(m); if (clash(s, prev) > 0.002) b = m; else a = m; } lay(a); }
-    foot += FAN.pitch; prev = s; o.userData.piece = 'slice'; o.updateMatrixWorld(true); g.add(o); return o;
+    foot += pitch; prev = s; o.userData.piece = 'slice'; o.userData.put = 'slices'; o.updateMatrixWorld(true); g.add(o); return o;
   });
-  const mid = (from + foot - FAN.pitch) / 2; for (const o of row) { o.position.x += (strip[0] + strip[2]) / 2 - along.x * mid; o.position.z += (strip[1] + strip[3]) / 2 - along.z * mid; }
+  const mid = (from + foot - pitch) / 2; for (const o of row) { o.position.x += at.x - along.x * mid; o.position.z += at.z - along.z * mid; }
   // The juice that ran out while it rested: rosier the rarer it is. It lies flat on the slate under the slices.
   const done = clamp((sec - 4) / 6, 0, 1), jus = new THREE.Mesh(kept('jusgeo', () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), new THREE.MeshPhysicalMaterial({ color: C('#3c0f07').lerp(C('#2e1509'), done), alphaMap: jusTex(), transparent: true, opacity: mix(0.8, 0.5, done), roughness: 0.14, clearcoat: 0.92, clearcoatRoughness: 0.1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }));
-  jus.scale.set(3.5, 1, 1.25); jus.rotation.y = yaw; jus.position.set(0.05, SLATE + 0.004, -0.36); jus.receiveShadow = true; jus.renderOrder = 1; jus.name = 'jus'; g.add(jus);
+  const co = Math.cos(at.turn) * at.size, si = Math.sin(at.turn) * at.size; jus.scale.set(3.5 * at.size, 1, 1.25 * at.size); jus.rotation.y = yaw; jus.position.set(at.x - 0.025 * co + 0.1 * si, SLATE + 0.004, at.z + 0.025 * si + 0.1 * co); jus.userData.put = 'slices'; jus.receiveShadow = true; jus.renderOrder = 1; jus.name = 'jus'; g.add(jus);
   return g;
 }
 /** Fresh from resting: its own fat and juice lie on it as a thin film. Only the shine; the colours stay the scan's. */

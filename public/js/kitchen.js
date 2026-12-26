@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { onArrival, loadWood, WOODS } from './assets.js';
+import { viewOf } from './plating.js';
 import { lengthOf, mat, mesh, makeItem, bitsOf, blocksOf, blockShape, manyOf, poolOf, cutBody, dishOf, makeBottle, spoutOf, makeKnife, knifeSteel, makeBoard, makeVessel, makeStove, makePlate, makeSetting, makeTray, makeCounterProps, TRAY, LIE, doneTint, charTone, ripple, spin as yaw } from './models.js';
 import { groundOf, cleared, levelled, drop, lightAt, heightAt, topAt, raise } from './settle.js';
 import { flow, lights } from './flow.js';
@@ -197,7 +198,7 @@ export class Kitchen {
       this.sauce.material.color.copy(this.sauceColor);
       this.pourGear();
     }
-    if (k === 'plate' || k === 'dish') { this.plate = makePlate(desc.look, desc.foods, desc.garnish, desc.extra); this.hero.add(this.plate); this.plateShadow = this.contact(this.plate.children[0], this.plate); if (desc.look[0] === 'steak') this.plate.rotation.y = 0.15; { const top = new THREE.Box3().setFromObject(this.plate).max.y; const w = desc.look[0] === 'soup' ? 1.85 : PLATE_R + 0.04; this.box = [w, Math.min(1.7, Math.max(0.7, top)), desc.look[0] === 'steak' ? 2.5 : w]; } if (k === 'dish') this.hero.add(makeSetting(desc.sticks, desc.leaf)); this.spinning = k === 'dish' && !desc.still; if (desc.steam) this.steamAt = [0, 0.45, 0.1]; }
+    if (k === 'plate' || k === 'dish') { this.plate = makePlate(desc.look, desc.foods, desc.garnish, desc.extra); this.hero.add(this.plate); this.plateShadow = this.contact(this.plate.children[0], this.plate); this.plate.rotation.y = viewOf(desc.look).turn ?? (desc.look[0] === 'steak' ? 0.15 : 0); { const top = new THREE.Box3().setFromObject(this.plate).max.y; const w = desc.look[0] === 'soup' ? 1.85 : PLATE_R + 0.04; this.box = [w, Math.min(1.7, Math.max(0.7, top)), desc.look[0] === 'steak' ? 2.5 : w]; } if (k === 'dish') this.hero.add(makeSetting(desc.sticks, desc.leaf)); this.spinning = k === 'dish' && !desc.still; if (desc.steam) this.steamAt = [0, 0.45, 0.1]; }
     this.resetView(true);
 
     for (const d of desc.spots ?? []) this.addSpot(d);
@@ -294,7 +295,7 @@ export class Kitchen {
   arrange() {
     if (!this.desc || !this.w) return;
     const cook = this.desc.kind === 'cook'; this.cam.fov = cook ? 34 : 27; if (cook) return this.closeUp();
-    this.pitch = PITCH[this.desc.kind] ?? LOW[this.desc.vessel] ?? 0.78;
+    const own = this.desc.kind === 'dish' ? viewOf(this.desc.look) : {}; this.pitch = own.pitch ?? PITCH[this.desc.kind] ?? LOW[this.desc.vessel] ?? 0.78;
     const n = this.spots.length, b = this.desc.kind === 'pick' ? null : this.box, gapX = this.desc.kind === 'season' ? (this.h < 480 && this.w > this.h ? 2.4 : 1.75) : 2.5, gapZ = this.desc.kind === 'season' ? 2.75 : 3.1;
     let best = null;
     for (const side of b && n ? [0, 1] : [0]) for (let c = 1; c <= Math.max(1, n); c++) {
@@ -313,6 +314,7 @@ export class Kitchen {
     }
     if (!best) return;
     if (this.serving?.pts) { const p = this.pitch, T = this.rect, tall = this.h > this.w; this.pitch = 0.42; this.tipView = { ...this.fit(this.serving.pts, { x: tall ? this.w * 0.03 : T.x, w: tall ? this.w * 0.94 : T.w, y: T.y, h: tall ? this.h * 0.6 : T.h }), pitch: 0.42 }; this.pitch = p; }
+    if (own.zoom) best.d /= own.zoom; best.ox -= (own.panX ?? 0) * this.w; best.oy -= (own.panY ?? 0) * this.h;
     this.view = best; best.pos.forEach(([x, z], i) => { this.spots[i].home.set(x, 0, z); this.spots[i].g.position.set(x, 0, z); });
     this.aim();
   }

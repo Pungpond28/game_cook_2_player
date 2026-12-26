@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
+import { IMPORTED } from './layout.js';
 const LIE = Math.PI / 2;
 // item → its file (when the name differs), a tint, and where each piece lies: [x, z, scale, turn, tip over, roll]
 const one = [[0, 0, 1]];
@@ -40,6 +41,7 @@ export const SCANS = {
   mozzarella: { bit: 'mozzarella_cut', at: [[0, 0, 0.75, 0.4]] }, dough: { at: [[0, 0, 0.95, 0]] }, tortilla: { at: [[0, 0, 0.95, 0]] }, chashu: { at: [[-0.45, 0, 0.6, 0.2, 0, 0.5], [-0.16, 0.03, 0.6, 0.1, 0, 0.5], [0.13, 0, 0.6, 0.25, 0, 0.5], [0.42, 0.02, 0.6, 0.15, 0, 0.5]] },
   fried_garlic: { at: [[0, 0, 0.95, 0]] }, fried_shallot: { at: [[0, 0, 0.95, 0]] }, sesame: { at: [[0, 0, 0.95, 0]] }, toasted_rice: { at: [[0, 0, 0.95, 0]] }, udon: { file: 'udon_mound', bit: 'udon', at: [[0, 0, 1.1, 0.4]] },
   ...Object.fromEntries(['kale', 'spinach', 'morning_glory', 'sweet_basil', 'coriander'].map((id) => [id, { bit: `${id}_leaf`, at: [[0, 0, 1.05, 0.35]] }])),
+  ...IMPORTED,
 };
 const files = new Map(), ready = new Map(), made = new Map(), loader = new GLTFLoader(), listeners = new Set();
 const fileOf = (id) => SCANS[id].file ?? id, bitOf = (id) => SCANS[id].bit ?? fileOf(id);
