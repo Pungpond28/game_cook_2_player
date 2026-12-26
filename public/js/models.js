@@ -17,7 +17,7 @@ import { mince } from './mince.js';
 import { tagged } from './tone.js';
 import { served, clove, cloveMat, rosemary, rosemaryMat, makeTray, makeSlate, beside, crown, cookedCut, TRAY } from './steak.js';
 export { makeTray, makeSlate, TRAY };
-import { thaiFriedEgg, freshBasilSprig, krapaoSides } from './krapao.js';
+import { thaiFriedEgg, krapaoMound, krapaoSides } from './krapao.js';
 import { noodleGeo, nestGeo, noodleMat, leafGeo as greenGeo, leafMat, vegMat, wedgeGeo, petalGeo, sliceGeo, shredGeo, cutGeo, crumbGeo, crossMat, meatMat, barGeo, flat, made, cloveGeo, crushedGeo } from './food.js';
 export { mat };
 
@@ -547,6 +547,45 @@ const turnWood = () => geo('turnWood', () => new THREE.MeshStandardMaterial({
   color: '#9c6c46', map: pbr('s_spoon', { srgb: true, repeat: [2, 2] }), normalMap: pbr('s_spoon_n', { repeat: [2, 2] }),
   normalScale: new THREE.Vector2(0.95, 0.95), roughness: 0.56,
 }));
+/** Procedural Ang Sila speckled grey-black granite stone PBR material for Thai stone mortar & pestle. */
+const granitePbr = (dark = false) => geo('granitePbr' + (dark ? 'D' : ''), () => {
+  const S = 512, c = document.createElement('canvas'), b = document.createElement('canvas'), rg = document.createElement('canvas');
+  c.width = c.height = b.width = b.height = rg.width = rg.height = S;
+  const cx = c.getContext('2d'), bx = b.getContext('2d'), rx = rg.getContext('2d'), r = seeded(dark ? 'graniteD' : 'graniteM');
+  cx.fillStyle = dark ? '#585a5c' : '#6c6e70'; cx.fillRect(0, 0, S, S);
+  bx.fillStyle = '#808080'; bx.fillRect(0, 0, S, S);
+  rx.fillStyle = dark ? '#c4c4c4' : '#d6d6d6'; rx.fillRect(0, 0, S, S);
+  // Broad subtle mineral mottling across carved granite stone
+  for (let i = 0; i < 420; i++) {
+    const x = r() * S, y = r() * S, rad = 8 + r() * 26, l = Math.round((dark ? 72 : 90) + (r() - 0.5) * 44);
+    cx.fillStyle = `rgba(${l},${l + 1},${l + 2},0.16)`; cx.beginPath(); cx.arc(x, y, rad, 0, TAU); cx.fill();
+  }
+  // Dense speckled salt-and-pepper granite crystals: dark biotite mica, pale quartz, mid feldspar (fast flat-rect loop)
+  for (let i = 0; i < 6500; i++) {
+    const x = r() * S, y = r() * S, w = 1.4 + r() * 3.4, h = 1.2 + r() * 3.0, kind = r();
+    const tone = kind < 0.38 ? 22 + Math.round(r() * 34) : kind < 0.68 ? 168 + Math.round(r() * 58) : 90 + Math.round(r() * 50);
+    cx.fillStyle = `rgba(${tone},${tone + (kind > 0.68 ? 1 : 0)},${tone + (kind < 0.36 ? 3 : -1)},${0.58 + r() * 0.38})`;
+    cx.fillRect(x, y, w, h);
+    if (i % 2 === 0) {
+      const bv = kind < 0.38 ? 62 + Math.round(r() * 36) : kind < 0.68 ? 160 + Math.round(r() * 55) : 122;
+      bx.fillStyle = `rgb(${bv},${bv},${bv})`; bx.fillRect(x, y, w, h);
+    }
+    if (i % 4 === 0) {
+      const rv = kind < 0.38 ? 155 : kind < 0.68 ? 115 : 215;
+      rx.fillStyle = `rgb(${rv},${rv},${rv})`; rx.fillRect(x, y, w, h);
+    }
+  }
+  // Fine hand-chiseled stone pits
+  for (let i = 0; i < 600; i++) {
+    const x = r() * S, y = r() * S, rad = 0.8 + r() * 2.2;
+    cx.fillStyle = 'rgba(18,20,22,0.42)'; cx.beginPath(); cx.arc(x, y, rad, 0, TAU); cx.fill();
+    bx.fillStyle = 'rgba(35,35,35,0.7)'; bx.beginPath(); bx.arc(x, y, rad, 0, TAU); bx.fill();
+  }
+  const map = new THREE.CanvasTexture(c), bumpMap = new THREE.CanvasTexture(b), roughnessMap = new THREE.CanvasTexture(rg);
+  map.colorSpace = THREE.SRGBColorSpace;
+  for (const t of [map, bumpMap, roughnessMap]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 2); t.anisotropy = 8; }
+  return new THREE.MeshStandardMaterial({ map, bumpMap, bumpScale: 0.045, roughnessMap, roughness: 0.88, metalness: 0.04, envMapIntensity: 0.72, side: THREE.DoubleSide });
+});
 /** Low-VRAM scanned CC0 counter dressing along the far left/right back rail (hidden on plate/dish/pick). */
 export function makeCounterProps(dim) {
   const g = new THREE.Group(); g.name = 'counterProps';
@@ -629,7 +668,25 @@ function makeVesselOf(kind) {
     fill(); if (bed.visible) loadPan().then(fill); out.tool = spatula(g); Object.assign(out, { floor: 0.1, r: 1.2 }); }
   if (kind === 'pot' || kind === 'fryer') { mesh(lathe([[0, 0.06], [1.35, 0.06], [1.46, 0.16], [1.46, 1.22], [1.55, 1.25], [1.55, 1.2], [1.5, 1.18], [1.5, 0.1], [1.38, 0], [0, 0]], 64), enamel(), 0, 0.05, 0, g); turn(mesh(new THREE.TorusGeometry(1.53, 0.05, 8, 64), blue(), 0, 1.29, 0, g), Math.PI / 2); ears(1.62, 1.02); wet(1.45, 0.98, kind === 'pot' ? '#dfe3d6' : '#e5a52a', kind === 'pot' ? { opacity: 0.3, depthWrite: false } : {}); Object.assign(out, { floor: 0.9, r: 1.12, float: true }); }
   if (kind === 'grill') { mesh(new RoundedBoxGeometry(3.3, 0.5, 2, 4, 0.12), mat('#1a1a1c', { roughness: 0.5 }), 0, 0.36, 0, g); out.shell = new THREE.Group(); g.add(out.shell); const fill = () => { const p = partsOf('grill'); if (p && !out.shell.children.length) mesh(p.body, grillSkin(), 0, 0, 0, out.shell); }; fill(); if (!out.shell.children.length) loadGrill().then(fill); Object.assign(out, { floor: 0.69, r: 0.8, wide: 1.8, fire: false }); }
-  if (kind === 'mortar') { mesh(lathe([[0, 0], [0.75, 0], [0.82, 0.12], [0.8, 0.3], [1.05, 0.6], [1.3, 1.2], [1.36, 1.55], [1.2, 1.55], [1.08, 1.15], [0.8, 0.62], [0.4, 0.42], [0, 0.38]], 56), clayPbr(), 0, 0, 0, g); out.pestle = new THREE.Group(); mesh(lathe([[0, 0], [0.24, 0.05], [0.3, 0.25], [0.22, 0.6], [0.13, 1.1], [0.14, 2], [0.2, 2.2], [0, 2.32]], 24), turnWood(), 0, 0, 0, out.pestle); out.pestle.position.set(0.35, 1.05, 0.1); out.pestle.rotation.z = -0.28; g.add(out.pestle); Object.assign(out, { floor: 0.62, r: 0.72, curve: 0.25, fire: false }); }
+  if (kind === 'mortar') {
+    // Sculpted Thai Ang Sila speckled granite stone mortar: heavy flared foot, thick rounded stone lip, subtle organic chiseled surface
+    const mGeo = geo('graniteMortar', () => {
+      const e = lathe([[0, 0], [0.84, 0], [0.9, 0.1], [0.86, 0.24], [0.95, 0.44], [1.16, 0.76], [1.34, 1.15], [1.42, 1.44], [1.4, 1.54], [1.28, 1.58], [1.14, 1.54], [1.05, 1.24], [0.86, 0.78], [0.58, 0.5], [0.28, 0.4], [0, 0.38]], 72);
+      const p = e.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = Math.hypot(x, z);
+        if (r > 0.25 && y > 0.08) { const a = Math.atan2(z, x), n = (Math.sin(a * 9 + y * 8) * 0.5 + Math.cos(a * 17 - y * 13) * 0.5) * 0.008; p.setXYZ(i, x + (x / r) * n, y, z + (z / r) * n); }
+      }
+      e.computeVertexNormals(); return e;
+    });
+    mesh(mGeo, granitePbr(false), 0, 0, 0, g);
+    // Heavy ergonomic granite stone pestle with smooth hemispherical pounding head and smooth domed top (zero sharp vertex peak!)
+    out.pestle = new THREE.Group();
+    const pGeo = geo('granitePestle', () => lathe([[0, 0], [0.14, 0.025], [0.24, 0.1], [0.3, 0.22], [0.31, 0.38], [0.26, 0.62], [0.19, 0.96], [0.165, 1.32], [0.175, 1.72], [0.205, 2.02], [0.195, 2.15], [0.145, 2.24], [0.075, 2.29], [0, 2.31]], 44));
+    mesh(pGeo, granitePbr(true), 0, 0, 0, out.pestle);
+    out.pestle.position.set(0.35, 1.05, 0.1); out.pestle.rotation.z = -0.28; g.add(out.pestle);
+    Object.assign(out, { floor: 0.62, r: 0.72, curve: 0.25, fire: false });
+  }
   if (kind === 'tray') { out.shell = makeTray(); out.shell.rotation.y = 0.32; g.add(out.shell); Object.assign(out, { floor: TRAY, r: 0.95, curve: 0, fire: false }); }
   if (kind === 'mat') { for (let i = 0; i < 17; i++) turn(mesh(new THREE.CapsuleGeometry(0.085, 2.9, 4, 10), wood(i % 2 ? '#d9b777' : '#cfa964'), 0, 0.09, (i - 8) * 0.165, g)).rotation.z = Math.PI / 2; for (const x of [-0.9, 0.9]) mesh(new THREE.BoxGeometry(0.05, 0.03, 2.7), mat('#f4efe2'), x, 0.18, 0, g); Object.assign(out, { floor: 0.2, r: 0.95, curve: 0, fire: false }); }
   if (kind === 'bowl') {
@@ -874,42 +931,36 @@ function plateOf(look, foods, garnish, extra, layout) {
     top = 0.68; }
   if (kind === 'krapao') {
     const rAt = place('rice', KRAPAO_RICE), rFrom = g.children.length;
-    if (!rAt.off) dome(g, 'rice', 0.8 * rAt.size, 0.62 * rAt.size, RICE.rice, rAt.x, rAt.z, [], 0.09);
+    if (!rAt.off) dome(g, 'rice', 0.82 * rAt.size, 0.62 * rAt.size, RICE.rice, rAt.x, rAt.z, [], 0.09);
     mark(g, rFrom, 'rice');
     const mAt = place('krapao', KRAPAO_MEAT), mFrom = g.children.length;
     if (!mAt.off) {
       const soy = extra.soy ?? 2.5, darkK = Math.min(1, soy / 4.5);
-      const glaze = new THREE.Color('#3a1808').lerp(new THREE.Color('#220b03'), darkK * 0.6).getStyle();
-      tagged(puddle(g, glaze, 0.64 * mAt.size, mAt.x, mAt.z), 'item:sauce_mix').scale.y = 0.42;
+      const glaze = new THREE.Color('#4a210c').lerp(new THREE.Color('#280e04'), darkK * 0.6).getStyle();
+      tagged(puddle(g, glaze, 0.66 * mAt.size, mAt.x, mAt.z), 'item:sauce_mix').scale.y = 0.36;
       const meat = main.find((id) => !['basil', 'chili', 'garlic'].includes(id)) ?? 'pork_mince';
       const minced = ITEMS[meat]?.[1] === 'mince', cutS = extra.cuts?.[meat] ?? 1;
-      const glazeTone = (hex) => (mt) => { const c = tinted(mt, new THREE.Color(hex)).clone(); c.roughness = Math.min(c.roughness ?? 0.45, 0.24); c.envMapIntensity = 1.25; return c; };
       if (minced) {
-        // Two-tone layered minced stir-fry: rich soy-caramelized base + darker wok-seared top pieces
-        const base = heap(g, meat, 1.55 * manyOf(cutS) * mAt.size, 0.68 * mAt.size, 0.1, 0.58 * mAt.size, 'km0', 0.92 * cutS * mAt.size, { at: [mAt.x, mAt.z], tuck: 0.4 });
-        base.material = [base.material].flat().map(glazeTone('#8f724e')); if (base.material.length === 1) base.material = base.material[0];
-        const seared = heap(g, meat, 1.35 * manyOf(cutS) * mAt.size, 0.61 * mAt.size, 0.2, 0.58 * mAt.size, 'km1', 0.62 * cutS * mAt.size, { at: [mAt.x, mAt.z], over: true, tuck: 0.28 });
-        seared.material = [seared.material].flat().map(glazeTone('#6f5636')); if (seared.material.length === 1) seared.material = seared.material[0];
+        const mound = krapaoMound(meat, cutS, soy, mAt.size);
+        mound.position.set(mAt.x, 0, mAt.z);
+        g.add(mound);
       } else {
-        const im = heap(g, meat, 1.45 * manyOf(cutS) * mAt.size, 0.66 * mAt.size, 0.12, 0.52 * mAt.size, 'km', 0.94 * cutS * mAt.size, { at: [mAt.x, mAt.z], over: true, tuck: 0.32 });
+        const glazeTone = (hex) => (mt) => { const c = tinted(mt, new THREE.Color(hex)).clone(); c.roughness = Math.min(c.roughness ?? 0.45, 0.24); c.envMapIntensity = 1.25; return c; };
+        const im = heap(g, meat, 1.45 * manyOf(cutS) * mAt.size, 0.68 * mAt.size, 0.12, 0.56 * mAt.size, 'km', 0.94 * cutS * mAt.size, { at: [mAt.x, mAt.z], over: true, tuck: 0.32 });
         im.material = [im.material].flat().map(glazeTone('#d8a87e')); if (im.material.length === 1) im.material = im.material[0];
+        const basilMat = (mt) => { const c = tinted(mt, new THREE.Color('#468e2e')).clone(); c.roughness = 0.24; return c; };
+        const bm = heap(g, 'basil', 1.25 * mAt.size, 0.62 * mAt.size, 0.22, 0.56 * mAt.size, 'kb', 0.94 * mAt.size, { at: [mAt.x, mAt.z], over: true, tuck: 0.14 });
+        bm.material = [bm.material].flat().map(basilMat); if (bm.material.length === 1) bm.material = bm.material[0];
+        const chiliGeo = crushedGeo('chili', 1), chiliM = mat('#ffffff', { vertexColors: true, side: THREE.DoubleSide, roughness: 0.18 });
+        const r = seeded('kpc'), G = groundOf(g), ci = new THREE.InstancedMesh(chiliGeo, chiliM, 20), o = new THREE.Object3D();
+        for (let i = 0; i < 20; i++) {
+          const p = drop(G, chiliGeo, [0.115 * mAt.size, 0.095 * mAt.size, 0.115 * mAt.size], { rx: 0, j: 1.2, tuck: 0.16 }, { x: mAt.x, z: mAt.z, r: 0.58 * mAt.size, tries: 3, even: true, inside: (x, z) => Math.hypot(x - mAt.x, z - mAt.z) < 0.68 * mAt.size, lid: () => 0.72 }, r);
+          o.position.set(p.x, p.y, p.z); o.quaternion.copy(p.q); o.scale.set(0.115 * mAt.size, 0.095 * mAt.size, 0.115 * mAt.size).multiplyScalar(p.big); o.updateMatrix(); ci.setMatrixAt(i, o.matrix);
+        }
+        ci.castShadow = ci.receiveShadow = true; g.add(tagged(ci, 'item:chili'));
+        const gm = heap(g, 'garlic', 0.55 * mAt.size, 0.56 * mAt.size, 0.2, 0.52 * mAt.size, 'kg', 0.76 * mAt.size, { at: [mAt.x, mAt.z], over: true, tuck: 0.16 });
+        gm.material = [gm.material].flat().map((mt) => tinted(mt, new THREE.Color('#f4d68c'))); if (gm.material.length === 1) gm.material = gm.material[0];
       }
-      // Wilted dark-green glossy holy basil leaves visibly nestled across the stir-fry
-      const basilMat = (mt) => { const c = tinted(mt, new THREE.Color('#3a6b22')).clone(); c.roughness = 0.24; return c; };
-      const bm = heap(g, 'basil', (meat === 'shrimp' ? 1.15 : 1.65) * mAt.size, 0.62 * mAt.size, 0.22, 0.54 * mAt.size, 'kb', 0.94 * mAt.size, { at: [mAt.x, mAt.z], over: true, tuck: 0.14 });
-      bm.material = [bm.material].flat().map(basilMat); if (bm.material.length === 1) bm.material = bm.material[0];
-      // Glossy torn/crushed red chilies (matching real pounded Pad Krapao chilies, never uniform discs) + golden garlic
-      const chiliGeo = crushedGeo('chili', 1), chiliM = mat('#ffffff', { vertexColors: true, side: THREE.DoubleSide, roughness: 0.2 });
-      const r = seeded('kpc'), G = groundOf(g), ci = new THREE.InstancedMesh(chiliGeo, chiliM, 22), o = new THREE.Object3D();
-      for (let i = 0; i < 22; i++) {
-        const p = drop(G, chiliGeo, [0.115 * mAt.size, 0.095 * mAt.size, 0.115 * mAt.size], { rx: 0, j: 1.2, tuck: 0.16 }, { x: mAt.x, z: mAt.z, r: 0.58 * mAt.size, tries: 3, even: true, inside: (x, z) => Math.hypot(x - mAt.x, z - mAt.z) < 0.68 * mAt.size, lid: () => 0.72 }, r);
-        o.position.set(p.x, p.y, p.z); o.quaternion.copy(p.q); o.scale.set(0.115 * mAt.size, 0.095 * mAt.size, 0.115 * mAt.size).multiplyScalar(p.big); o.updateMatrix(); ci.setMatrixAt(i, o.matrix);
-      }
-      ci.castShadow = ci.receiveShadow = true; g.add(tagged(ci, 'item:chili'));
-      const gm = heap(g, 'garlic', 0.55 * mAt.size, 0.56 * mAt.size, 0.2, 0.52 * mAt.size, 'kg', 0.76 * mAt.size, { at: [mAt.x, mAt.z], over: true, tuck: 0.16 });
-      gm.material = [gm.material].flat().map((mt) => tinted(mt, new THREE.Color('#f4d68c'))); if (gm.material.length === 1) gm.material = gm.material[0];
-      // Delicate fresh bright-green holy basil sprig crowning the top of the krapao mound
-      const sp = freshBasilSprig(); sp.position.set(mAt.x + 0.04, restOn(groundOf(g), sp, mAt.x + 0.04, mAt.z - 0.04) - 0.015, mAt.z - 0.04); sp.rotation.y = 0.4; g.add(sp);
     }
     mark(g, mFrom, 'krapao');
     if (garnish) {
@@ -970,8 +1021,8 @@ function plateOf(look, foods, garnish, extra, layout) {
   const SPRINKLE = { sesame: 0.8, toasted_rice: 0.8, fried_garlic: 0.6, fried_shallot: 0.8 };
   if (brothy || (kind === 'steak' && garnish === 'rosemary')); else if (SPRINKLE[garnish]) { const [x, z, R] = { side: [0.62, 0.2, 0.6], krapao: [0.56, 0.14, 0.6], dessert: [-0.55, -0.2, 0.5], steak: [-0.35, 0.05, 0.6], burger: [0, 0, 0.5], skewer: [0, -0.2, 0.9] }[kind] ?? [0, 0, 0.85]; heap(g, garnish, SPRINKLE[garnish], R, 0.2, 1.7, 'g', 1, { at: [x, z], over: true }).name = 'garnish'; }
   else if (garnish === 'fried_egg' && kind === 'krapao') {
-    const rAt = place('rice', KRAPAO_RICE), eAt = place('garnish_fried_egg', { x: rAt.x, z: rAt.z, size: 0.84 });
-    if (!eAt.off) { const t = thaiFriedEgg(); t.scale.setScalar(eAt.size); const w = drape(t, 0.82 * rAt.size, 0.63 * rAt.size, eAt.x, eAt.z, 0.128); w.userData.put = 'garnish_fried_egg'; w.name = 'garnish'; g.add(w); }
+    const rAt = place('rice', KRAPAO_RICE), eAt = place('garnish_fried_egg', { x: rAt.x, z: rAt.z, size: 0.94 });
+    if (!eAt.off) { const t = thaiFriedEgg(); t.scale.setScalar(eAt.size); const w = drape(t, 0.94 * rAt.size, 0.56 * rAt.size, eAt.x, eAt.z, 0.145); w.userData.put = 'garnish_fried_egg'; w.name = 'garnish'; g.add(w); }
   }
   else if (garnish && kind !== 'taco' && garnish !== 'lime' && !isStaple(garnish) && ITEMS[garnish][1] !== 'fried') { const [x, z] = kind === 'skewer' ? [1.22, 0.72] : ['burger', 'steak', 'sushi'].includes(kind) ? [gx - 0.05, gz] : kind === 'omelette' ? [0.95, 0.95] : [1.02, 0.78]; const at = place('garnish_' + garnish, { x, z, size: 0.9 }), h = heap(g, garnish, 0.45, 0.3, 0.14, 0.24, 'g', at.size, { at: [at.x, at.z], over: true }); h.name = 'garnish'; h.userData.put = 'garnish_' + garnish; } // cut, and laid beside the food
   else if (garnish === 'fried_egg' && kind === 'side' && foods.includes('basil')) { const t = makeItem(garnish); t.scale.setScalar(0.66); const at = place('rice', KRAPAO_RICE), w = drape(t, 0.86 * at.size, 0.58 * at.size, at.x, at.z, 0.09); w.userData.put = 'rice'; w.name = 'garnish'; g.add(w); }

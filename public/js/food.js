@@ -302,9 +302,9 @@ export const cloveGeo = () => once('clove', () => {
 });
 
 const CRUSH_TONES = {
-  chili: { skin: ['#c9140e', '#df2617', '#9e110c'], inner: '#e8512c', seed: '#f7e4a6' },
-  green_chili: { skin: ['#2c8a28', '#4ca638', '#226c1f'], inner: '#7dc254', seed: '#f5e4a8' },
-  garlic: { skin: ['#f6ebd0', '#ead39c', '#fbf5e2'], inner: '#e3c482' },
+  chili: { skin: ['#b8130c', '#cf1e13', '#8c0d08'], inner: '#e04224', seed: '#f6e2a2' },
+  green_chili: { skin: ['#2c8a28', '#469e34', '#1f621c'], inner: '#7dc254', seed: '#f5e4a8' },
+  garlic: { skin: ['#f5e8c8', '#e8cf94', '#faf2dc'], inner: '#dec07c' },
   shallot: { skin: ['#9c385a', '#c96f8e', '#ecd4df'], inner: '#f3e3ea' },
   lemongrass: { skin: ['#b6c674', '#d8e0a4', '#8ea352'], inner: '#eff2d4' },
   galangal: { skin: ['#d6b482', '#ebd4ae', '#b9925c'], inner: '#f5ead2' },
@@ -313,19 +313,35 @@ const CRUSH_TONES = {
   long_bean: { skin: ['#448a30', '#69ab4c', '#336c23'], inner: '#b9d88e' },
   tomato: { skin: ['#d92b1a', '#ed553a', '#b61e12'], inner: '#f48664', seed: '#f5d484' },
 };
-/** Crushed mortar pieces: stage 1 = coarse irregular chunks & torn skins, stage 2 = fine mashed moist paste flecks with scattered seeds. */
+/** Crushed mortar pieces: stage 1 = fleshy bruised chunks & torn curved skins, stage 2 = finely mashed moist paste + scattered round seeds. */
 export const crushedGeo = (id, stage = 1) => once(`crush_${id}_${stage}`, () => {
   const pal = CRUSH_TONES[id] ?? { skin: [ITEMS[id]?.[2] ?? '#c97a4a', ITEMS[id]?.[3] ?? '#e6b88a'], inner: ITEMS[id]?.[3] ?? '#e6b88a' };
-  const r = rng(`cr_${id}_${stage}`), fine = stage >= 2, parts = [], count = fine ? 7 : 4;
+  const r = rng(`cr2_${id}_${stage}`), fine = stage >= 2, parts = [], count = fine ? 8 : 5;
+  const isChili = id === 'chili' || id === 'green_chili';
   for (let k = 0; k < count; k++) {
-    const isSeed = !!pal.seed && (fine ? k >= count - 2 : k === count - 1);
-    const g = gritGeo().clone(); g.deleteAttribute('color'); g.computeVertexNormals();
-    const c = col(isSeed ? pal.seed : k === 0 ? pal.inner : pal.skin[k % pal.skin.length]);
-    tint(g, () => c);
-    if (isSeed) g.scale(0.14, 0.045, 0.11);
-    else if (fine) g.scale(0.26 + r() * 0.16, 0.08 + r() * 0.05, 0.2 + r() * 0.14);
-    else g.scale(0.42 + r() * 0.24, 0.13 + r() * 0.08, 0.26 + r() * 0.18);
-    parts.push(g.rotateX((r() - 0.5) * 1.4).rotateY(r() * TAU).rotateZ((r() - 0.5) * 0.9).translate((r() - 0.5) * (fine ? 0.62 : 0.45), (r() - 0.5) * (fine ? 0.14 : 0.16), (r() - 0.5) * (fine ? 0.62 : 0.45)));
+    const isSeed = !!pal.seed && (fine ? k >= count - 3 : k === count - 1);
+    let g;
+    if (isSeed) {
+      g = new THREE.CylinderGeometry(0.085, 0.085, 0.026, 8);
+      tint(g, () => col(pal.seed));
+    } else {
+      g = new THREE.SphereGeometry(0.5, 8, 6);
+      const p = g.attributes.position, ph = r() * TAU;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+        const w = 1 + 0.18 * Math.sin(x * 7 + ph) * Math.cos(z * 6 - ph);
+        const curl = isChili ? 0.14 * (x * x - 0.12) : 0;
+        p.setXYZ(i, x * w, y * w + curl, z * w);
+      }
+      g.computeVertexNormals();
+      const baseC = col(k === 0 && !isChili ? pal.inner : pal.skin[k % pal.skin.length]);
+      const altC = col(pal.inner);
+      tint(g, (x, y) => baseC.clone().lerp(altC, y < 0 ? 0.35 : 0.08));
+      if (fine) g.scale(0.24 + r() * 0.14, 0.08 + r() * 0.04, 0.18 + r() * 0.12);
+      else if (isChili) g.scale(0.42 + r() * 0.22, 0.09 + r() * 0.04, 0.22 + r() * 0.12);
+      else g.scale(0.36 + r() * 0.18, 0.16 + r() * 0.07, 0.26 + r() * 0.14);
+    }
+    parts.push(g.rotateX((r() - 0.5) * 0.8).rotateY(r() * TAU).rotateZ((r() - 0.5) * 0.6).translate((r() - 0.5) * (fine ? 0.58 : 0.44), (r() - 0.5) * (fine ? 0.1 : 0.14), (r() - 0.5) * (fine ? 0.58 : 0.44)));
   }
   return centred(join(parts));
 });
