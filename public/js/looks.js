@@ -1,0 +1,7 @@
+// Colours, light, table and background. Written by the studio (tools/studio, see docs/STUDIO.md), fine to edit by hand.
+// Only what differs from the game's own look is listed; empty = exactly the built-in one.
+//   a tone { pick: '#rrggbb', mix, mean, hue, sat, light, contrast, gloss }  see tone.js
+//   all    { items: { ingredient: tone }, tools: { tool: tone } }  everywhere in the game
+//   <dish> { light, back, table: tone, tones: { piece on the plate: tone }, props: { name: { x, z, turn, size, off } }, things: [{ model, x, z, turn, tip, roll, size, at }] }
+export const LOOKS = {
+};

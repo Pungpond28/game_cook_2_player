@@ -2,12 +2,14 @@
 // (see credits.js), split into two arms that swing about the spring: length 1 along +Z, opening along Y.
 import * as THREE from 'three';
 import { loadShapes, partsOf } from './assets.js';
+import { tagged } from './tone.js';
 
 const LONG = 3.5, JAW = 0.035, HAND = new THREE.Vector3(3.5, 1.75, 0.95), OUT = new THREE.Vector3(1.6, 0.9, 0.5); // LONG: hinge to tip; JAW: how far a jaw's teeth are from the middle as modelled
 const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1), end = new THREE.Vector3(), way = new THREE.Vector3(), q = new THREE.Quaternion();
 const clamp = (x) => Math.min(1, Math.max(0, x)), ease = (t) => t * t * (3 - 2 * t);
 export const loadTongs = () => loadShapes(['tongs']);
-export function makeTongs() {
+export function makeTongs(...a) { return tagged(makeTongsOf(...a), 'tool:tongs'); }
+function makeTongsOf() {
   const g = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ color: '#c3c7cb', metalness: 0.95, roughness: 0.27, side: THREE.DoubleSide }), arms = [];
   const fill = () => { const p = partsOf('tongs'); if (!p || arms.length) return; for (const n of ['up', 'down']) { const m = new THREE.Mesh(p[n], steel); m.castShadow = true; m.scale.setScalar(LONG); g.add(m); arms.push(m); } };
   fill(); if (!arms.length) loadTongs().then(fill);

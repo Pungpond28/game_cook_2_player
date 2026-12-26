@@ -6,6 +6,7 @@ import { cloveShape, garlicFlesh } from './peel.js';
 import { between, ripple } from './models.js';
 import { vegetables } from './sides.js';
 import { place } from './plating.js';
+import { tagged } from './tone.js';
 
 const TAU = Math.PI * 2, C = (h) => new THREE.Color(h), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, soft = (t) => t * t * (3 - 2 * t);
 const hash = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
@@ -123,7 +124,8 @@ let ahead = false;
 function sliceAhead(i = 0) { const rib = partsOf('ribeye')?.steak; if (!rib || (!i && ahead)) return; ahead = true; ribCut(rib, THIN_CUTS, 4, 0, true, i); if (i < THIN_CUTS.length) setTimeout(sliceAhead, 80, i + 1); }
 /** The wooden board a steak is seasoned, rested and served on: "Cutting Board Asset (ver.2)" by Kless (see credits.js). Its top lies at TRAY. */
 export const TRAY = 0.2;
-export function makeTray() {
+export function makeTray(...a) { return tagged(makeTrayOf(...a), 'tool:tray'); }
+function makeTrayOf() {
   const g = new THREE.Group(), fill = () => {
     const o = partsOf('tray')?.tray; if (!o) return false; for (const c of [...g.children]) { c.geometry.dispose(); c.removeFromParent(); }
     const m = new THREE.Mesh(o, kept('trayskin', () => new THREE.MeshStandardMaterial({ map: scan('s_tray', true), normalMap: scan('s_tray_n'), normalScale: new THREE.Vector2(1.25, 1.25), color: '#96604a', roughness: 0.56 }))); m.scale.setScalar(0.88); m.castShadow = m.receiveShadow = true; g.add(m); return true;
@@ -306,7 +308,8 @@ export function stone(own) {
   const [map, normalMap, roughnessMap] = [['rock', true], ['rock_n'], ['rock_r']].map((a) => { const t = scan(...a); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; }); if (!own) return null;
   return kept('stone', () => { const under = own.normalMap?.clone() ?? null; if (under) under.channel = 1; return new THREE.MeshPhysicalMaterial({ map, color: '#7f868f', normalMap, normalScale: new THREE.Vector2(0.7, 0.7), roughnessMap, roughness: 0.8, clearcoat: 0.45, clearcoatRoughness: 0.36, clearcoatNormalMap: under, envMapIntensity: 1.2 }); });
 }
-export function makeSlate() {
+export function makeSlate(...a) { return tagged(makeSlateOf(...a), 'tool:slate'); }
+function makeSlateOf() {
   const g = new THREE.Group(), p = pieceOf('slate');
   if (!p) return g; // it is drawn again when the scan is here
   const o = new THREE.Mesh(stoneGeo(p[0]), stone(p[1])), k = 4.55, b = p[0].boundingBox ?? (p[0].computeBoundingBox(), p[0].boundingBox); o.scale.setScalar(k); o.rotation.y = Math.PI / 2; o.position.y = SLATE - b.max.y * k; o.castShadow = o.receiveShadow = true; g.add(o); return g;
@@ -397,9 +400,10 @@ const pepperCornsGeo = () => kept('peppercorns', () => {
   g.setIndex(idx); g.computeVertexNormals(); return g;
 });
 /** The small black bowl of pepper sauce, `w` wide. */
-export function sauceCup(w) {
+export function sauceCup(...a) { return tagged(sauceCupOf(...a), 'item:pepper_sauce'); }
+function sauceCupOf(w) {
   const g = new THREE.Group(), bowl = pieceOf('ramekin'), add = (geo, m, y, k) => { const o = new THREE.Mesh(geo, m); o.scale.setScalar(k); o.position.y = y; o.castShadow = o.receiveShadow = true; g.add(o); return o; }; if (!bowl) return g;
-  const h = bowl[0].boundingBox ?? (bowl[0].computeBoundingBox(), bowl[0].boundingBox); add(bowl[0], bowl[1], -h.min.y * w, w);
+  const h = bowl[0].boundingBox ?? (bowl[0].computeBoundingBox(), bowl[0].boundingBox); tagged(add(bowl[0], bowl[1], -h.min.y * w, w), 'tool:ramekin');
   const [map, bumpMap] = pepperSauceMaps();
   const pool = add(saucePoolGeo(), kept('poolmat2', () => new THREE.MeshPhysicalMaterial({ map, bumpMap, bumpScale: 0.95, roughness: 0.13, clearcoat: 0.96, clearcoatRoughness: 0.07, envMapIntensity: 1.4 })), w * 0.305, w);
   pool.castShadow = false;
@@ -454,9 +458,9 @@ function drape(g, x, z, k, turn) {
 }
 /** On the middle of the slices: two halves of garlic, and the rosemary when that is what the cook chose. */
 export function crown(g, garnish) {
-  const lay = (o, x, z, name) => { o.castShadow = o.receiveShadow = true; o.name = name; o.userData.piece = 'garlic'; settle(g, o, x, z); };
+  const lay = (o, x, z, name) => { o.castShadow = o.receiveShadow = true; o.name = name; o.userData.piece = 'garlic'; o.userData.tone = 'item:garlic'; settle(g, o, x, z); };
   [[0.36, -0.6, 0.17, 0.5], [0.1, -0.42, 0.2, -0.5]].forEach((e, i) => { const key = `garlic${i + 1}`, { x, z, size: k, turn: a, off } = place(key, { x: e[0], z: e[1], turn: e[3], size: e[2] }); if (off) return; const o = new THREE.Mesh(half(), halfMat()); o.scale.set(k * 0.82, k * 1.05, k * 1.1); o.rotation.set(0, a, 0.12); o.userData.put = key; lay(o, x, z, 'side'); });
-  if (garnish === 'rosemary') { const at = place('rosemary', { x: -0.66, z: -0.38, turn: 0.2, size: 0.68 }), o = new THREE.Mesh(drape(g, at.x, at.z, at.size, at.turn), rosemaryMat()); o.userData.put = 'rosemary'; o.castShadow = o.receiveShadow = true; o.name = 'garnish'; o.userData.piece = 'rosemary'; o.position.set(at.x, 0, at.z); g.add(o); }
+  if (garnish === 'rosemary') { const at = place('rosemary', { x: -0.66, z: -0.38, turn: 0.2, size: 0.68 }), o = new THREE.Mesh(drape(g, at.x, at.z, at.size, at.turn), rosemaryMat()); o.userData.put = 'rosemary'; o.userData.tone = 'item:rosemary'; o.castShadow = o.receiveShadow = true; o.name = 'garnish'; o.userData.piece = 'rosemary'; o.position.set(at.x, 0, at.z); g.add(o); }
 }
 // The thin slices on the slate, whatever the cook's own cuts were: [cuts along the steak, size, lean from upright, one slice to the next].
 const THIN_CUTS = [0.14, 0.185, 0.23, 0.275, 0.32, 0.365, 0.41, 0.455, 0.5, 0.545, 0.59, 0.635, 0.68, 0.725, 0.8], FAN = { size: 0.61, pitch: 0.16 };
@@ -476,7 +480,8 @@ function clash(a, b) {
   return deep;
 }
 /** Served as in the photo: thin slices leaning on each other across the slate, the rest of the steak whole in front. `strip` runs from its left end to its right one: [x, z, x, z]. */
-export function served(id, sec, burn = 0) {
+export function served(...a) { return tagged(servedOf(...a), 'item:' + a[0]); }
+function servedOf(id, sec, burn = 0) {
   const g = new THREE.Group(), [geo, skin, k] = wholeCut(id), h = skin.userData.heat, strip = [-1.3, -0.3, 1.45, -0.62], at = place('slices', { x: (strip[0] + strip[2]) / 2, z: (strip[1] + strip[3]) / 2, turn: 0, size: 1 }), one = place('meat', { x: -1.14, z: 0.8, turn: 0.5, size: 0.8 }), yaw = Math.atan2(strip[1] - strip[3], strip[2] - strip[0]) + at.turn, pitch = FAN.pitch * at.size;
   h.uBrown.value = h.uUnder.value = 1; h.uBurn.value = burn; if (h.uSec) h.uSec.value = 1; juicy(skin);
   const whole = new THREE.Mesh(geo, skin); whole.scale.setScalar(k * one.size); whole.rotation.y = one.turn; whole.position.set(one.x, SLATE, one.z); whole.userData.put = 'meat'; whole.castShadow = whole.receiveShadow = true; whole.userData.piece = 'whole'; if (!one.off) g.add(whole);

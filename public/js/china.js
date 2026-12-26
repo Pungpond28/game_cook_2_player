@@ -1,4 +1,5 @@
 // Serving plates: wide painted rims with a gold edge, drawn here, one design per kind of dish.
+import { tagged } from './tone.js';
 import * as THREE from 'three';
 import { rng } from './textures.js';
 
@@ -39,7 +40,8 @@ const WELL = [[0.001, 0.09], [0.7, 0.09], [1.36, 0.09], [1.46, 0.098], [1.54, 0.
 /** Height of the plate's upper surface at a distance from its middle. */
 export function plateAt(d) { const r = d / FIT, p = [...WELL, ...RIM.slice(1)], i = p.findIndex(([q]) => q >= r); if (i < 0) return p.at(-1)[1]; if (!i) return p[0][1]; const [a, y] = p[i - 1], [b, z] = p[i]; return y + (z - y) * (r - a) / (b - a); }
 const add = (g, e, m) => { const o = new THREE.Mesh(e, m); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
-export function chinaPlate(id) {
+export function chinaPlate(...a) { return tagged(chinaPlateOf(...a), 'tool:plate'); }
+function chinaPlateOf(id) {
   const s = STYLES[id] ?? STYLES.cream, g = new THREE.Group(), f = wavy(s), rough = s.rough ?? 0.24;
   const e = once('g' + id, () => {
     const edge = new THREE.CatmullRomCurve3(Array.from({ length: 180 }, (_, i) => { const a = (i / 180) * TAU, r = f(R, a); return new THREE.Vector3(Math.cos(a) * r, 0.3, Math.sin(a) * r); }), true);

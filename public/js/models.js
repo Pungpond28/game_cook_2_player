@@ -14,6 +14,7 @@ import { peelBody } from './peel.js';
 import { plated, place, mark } from './plating.js';
 import { extras } from './extras.js';
 import { mince } from './mince.js';
+import { tagged } from './tone.js';
 import { served, clove, cloveMat, rosemary, rosemaryMat, makeTray, makeSlate, beside, crown, cookedCut, TRAY } from './steak.js';
 export { makeTray, makeSlate, TRAY };
 import { noodleGeo, nestGeo, noodleMat, leafGeo as greenGeo, leafMat, vegMat, wedgeGeo, petalGeo, sliceGeo, shredGeo, cutGeo, crumbGeo, crossMat, meatMat, barGeo, flat, made } from './food.js';
@@ -85,7 +86,8 @@ function pile(id) {
   k.castShadow = k.receiveShadow = true; g.add(k); return g;
 }
 /** A raw ingredient, about 1.5 wide, sitting on y = 0. */
-export function makeItem(id) {
+export function makeItem(...a) { return tagged(makeItemOf(...a), 'item:' + a[0]); }
+function makeItemOf(id) {
   const scan = real(id); if (scan) return scan;
   if (id === 'rosemary') { const g = new THREE.Group(); for (const [x, z, a] of [[-0.05, -0.16, 0.5], [0.05, 0.02, 0.85], [0, 0.2, 0.3]]) { const o = mesh(rosemary(), rosemaryMat(), x, 0.03, z, g); o.rotation.set(0, a, 0); } return g; }
   if (HEAP[id] || LAID[id]) return pile(id);
@@ -460,7 +462,8 @@ export function cutBody(id, cuts, old, prep, cross, fine, cooked) {
 }
 
 // ---- Tools and tableware ----
-export function dishOf(r, h, rim = true) { // enamel plate or bowl
+export function dishOf(...a) { return tagged(dishOfOf(...a), 'tool:bowl'); }
+function dishOfOf(r, h, rim = true) { // enamel plate or bowl
   const g = new THREE.Group();
   mesh(lathe([[0, 0.05], [r * 0.55, 0.05], [r * 0.62, 0], [r * 0.68, 0.03], [r * 0.9, h * 0.6], [r, h], [r * 0.95, h], [r * 0.86, h * 0.62], [r * 0.6, 0.1], [0, 0.09]], 56), enamel(), 0, 0, 0, g);
   if (rim) turn(mesh(new THREE.TorusGeometry(r * 0.98, 0.032, 8, 64), blue(), 0, h, 0, g), Math.PI / 2);
@@ -470,11 +473,13 @@ import { makeBottle, loadBottles, spoutOf } from './bottles.js';
 export { makeBottle, loadBottles, spoutOf };
 /** The chef's knife: "Clean Chef / Kitchen Knife" by JackofSpades261 (see credits.js). Edge along z at height 0, handle towards +z. */
 export const knifeSteel = () => geo('knifesteel', () => { const m = new THREE.MeshStandardMaterial({ color: '#dfe4ea', metalness: 1, roughness: 0.17, side: THREE.DoubleSide, envMapIntensity: 1 }); new THREE.TextureLoader().load('./models/knife_steel.webp', (t) => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; m.map = t; m.color.set('#ffffff'); m.needsUpdate = true; }); return m; });
-export function makeKnife() {
+export function makeKnife(...a) { return tagged(makeKnifeOf(...a), 'tool:knife'); }
+function makeKnifeOf() {
   const h = new THREE.Group(), fill = () => { const p = partsOf('chef'); if (!p || h.children.length) return; mesh(p.blade, knifeSteel(), 0, 0, 0, h); mesh(p.metal, knifeSteel(), 0, 0, 0, h); mesh(p.wood, mat('#17161a', { metalness: 0, roughness: 0.34 }), 0, 0, 0, h); };
   fill(); if (!h.children.length) loadShapes(['chef']).then(fill); return h;
 }
-export function makeBoard() {
+export function makeBoard(...a) { return tagged(makeBoardOf(...a), 'tool:board'); }
+function makeBoardOf() {
   const scan = real('board'); if (scan) { scan.children[0].scale.set(1, 0.84, 1.35); return scan; } // top at 0.42, like the built one
   const g = new THREE.Group(), c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d');
   x.fillStyle = '#d3a066'; x.fillRect(0, 0, 512, 512); // growth rings of a tamarind trunk
@@ -514,11 +519,14 @@ const turnWood = () => geo('turnWood', () => new THREE.MeshStandardMaterial({
 /** Low-VRAM scanned CC0 counter dressing along the far left/right back rail (hidden on plate/dish/pick). */
 export function makeCounterProps(dim) {
   const g = new THREE.Group(); g.name = 'counterProps';
-  const put = (o, x, y, z, ry = 0, s = 1) => { o.scale.setScalar(s); o.rotation.y = ry; o.position.set(x, y, z); o.traverse((c) => { if (c.isMesh) { c.castShadow = false; c.receiveShadow = true; } }); g.add(o); return o; };
+  const put = (o, x, y, z, ry = 0, s = 1) => { o.scale.setScalar(s); o.rotation.y = ry; o.position.set(x, y, z); o.traverse((c) => { if (c.isMesh) { c.castShadow = false; c.receiveShadow = true; } }); return o; };
+  // each thing stands in a holder of its own at its foot, which is what the owner's settings move
+  const stand = (key, x, z, to = g) => { const p = new THREE.Group(); p.userData.prop = key; p.userData.home = [x, z]; p.position.set(x, 0, z); to.add(p); return p; };
+  const into = (p, o, tag) => { const [x, z] = p.userData.home; o.position.x -= x; o.position.z -= z; p.add(tagged(o, tag)); return o; };
   // Dark unlabelled kitchen condiment bottles tucked against the far back rail (hidden during season steps so they never compete with tappable bottles)
   const bottles = new THREE.Group(); bottles.name = 'propBottles'; g.add(bottles);
   for (const [id, x, z, ry, s] of [['olive_oil', -4.45, 0.42, 0.45, 0.94], ['soy', -4.1, 0.28, -0.3, 0.88], ['pepper', 4.42, 0.44, -0.5, 0.94], ['salt', 3.1, 0.36, 0.35, 0.84]]) {
-    const o = put(makeBottle(id), x, 0, z, ry, s); bottles.add(o);
+    into(stand(id, x, z, bottles), put(makeBottle(id), x, 0, z, ry, s));
   }
   const crockMat = geo('crockMat', () => {
     const m = new THREE.MeshPhysicalMaterial({ map: pbr('s_crock', { srgb: true, flipY: false }), normalMap: pbr('s_crock_n', { flipY: false }), normalScale: new THREE.Vector2(0.9, 0.9), color: '#cfc4b6', roughness: 0.52, clearcoat: 0.35, clearcoatRoughness: 0.38 });
@@ -530,27 +538,29 @@ export function makeCounterProps(dim) {
   });
   const spoonPropMat = geo('spoonPropMat', () => { const m = spoonMat().clone(); dim?.(m); return m; });
   const ground = (o, y0 = 0) => { o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o); if (!b.isEmpty()) o.position.y += y0 - b.min.y; return o; };
+  const nest = stand('bowl', -3.55, 0.66), jar = stand('crock', 3.74, 0.56);
   loadShapes(['woodbowl', 'crock', 'spoon']).then(() => {
     const wb = partsOf('woodbowl')?.bowl;
     if (wb) {
       const dish = ground(put(new THREE.Mesh(wb, bowlMat), -3.55, 0, 0.66, 0.4, 4.6), 0.002);
       const topY = new THREE.Box3().setFromObject(dish).max.y - 0.08;
+      into(nest, dish, 'tool:wood_bowl');
       loadModels(['garlic', 'chili']).then(() => {
         const gp = pieceOf('garlic', true), cp = pieceOf('chili', true);
-        if (gp) ground(put(new THREE.Mesh(...gp), -3.68, 0, 0.62, 0.7, 0.44), topY);
+        if (gp) into(nest, ground(put(new THREE.Mesh(...gp), -3.68, 0, 0.62, 0.7, 0.44), topY), 'item:garlic');
         if (cp) {
           for (const [dx, dz, ry] of [[0.14, 0.08, 0.5], [0.06, -0.1, 1.35]]) {
-            const c = new THREE.Mesh(...cp); c.rotation.set(Math.PI / 2, ry, 0.12); c.scale.setScalar(0.5); c.position.set(-3.55 + dx, 0, 0.66 + dz); c.castShadow = false; c.receiveShadow = true; g.add(c); ground(c, topY);
+            const c = new THREE.Mesh(...cp); c.rotation.set(Math.PI / 2, ry, 0.12); c.scale.setScalar(0.5); c.position.set(-3.55 + dx, 0, 0.66 + dz); c.castShadow = false; c.receiveShadow = true; into(nest, ground(c, topY), 'item:chili');
           }
         }
       });
     }
     const cr = partsOf('crock')?.crock;
     if (cr) {
-      ground(put(new THREE.Mesh(cr, crockMat), 3.74, 0, 0.56, -0.7, 1.85), 0.002);
+      into(jar, ground(put(new THREE.Mesh(cr, crockMat), 3.74, 0, 0.56, -0.7, 1.85), 0.002), 'tool:crock');
       const sp = partsOf('spoon')?.spoon;
       if (sp) {
-        const s = new THREE.Mesh(sp, spoonPropMat); s.scale.setScalar(4.6); s.rotation.set(-Math.PI / 2 + 0.28, -0.5, 0.14); s.position.set(3.8, 0, 0.56); s.castShadow = false; s.receiveShadow = true; g.add(s); ground(s, 0.1);
+        const s = new THREE.Mesh(sp, spoonPropMat); s.scale.setScalar(4.6); s.rotation.set(-Math.PI / 2 + 0.28, -0.5, 0.14); s.position.set(3.8, 0, 0.56); s.castShadow = false; s.receiveShadow = true; into(jar, ground(s, 0.1), 'tool:spoon');
       }
     }
   });
@@ -562,17 +572,20 @@ const lip = (r, y, g) => turn(mesh(new THREE.TorusGeometry(r, 0.016, 8, 96), ste
 const blade = () => geo('blade', () => { const W = 128, H = 256, c = document.createElement('canvas'), x = c.getContext('2d'), r = seeded('blade'); c.width = W; c.height = H; const l = x.createLinearGradient(0, 0, W, H * 0.6); for (const [t, s] of [[0, '#5b5650'], [0.3, '#807a72'], [0.5, '#a8a299'], [0.65, '#8a847c'], [1, '#4e4a45']]) l.addColorStop(t, s); x.fillStyle = l; x.fillRect(0, 0, W, H); for (let i = 0; i < 260; i++) { x.fillStyle = r() < 0.5 ? 'rgba(255,255,255,.09)' : 'rgba(10,12,16,.13)'; x.fillRect(r() * W, r() * H * 0.6 - 20, 1, 40 + r() * 160); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return new THREE.MeshStandardMaterial({ map: t, color: '#d6d5d2', metalness: 0.35, roughness: 0.5 }); });
 /** The wok turner: a real one by epaskach (see credits.js), in our worn steel and dark wood. Handle along +Y, hollow side +Z, the middle of the blade at 0. */
 /** The wooden spatula of a pan sauce (a scan, see credits.js). */
-export function paddle(g) {
+export function paddle(...a) { return tagged(paddleOf(...a), 'tool:paddle'); }
+function paddleOf(g) {
   const t = new THREE.Group(), h = new THREE.Group(); h.position.set(0.72, 0.5, 0.35); h.rotation.order = 'YXZ'; h.rotation.set(-1.15, -1.25, 0); t.add(h); g.add(t);
   const fill = () => { const p = partsOf('paddle')?.paddle; if (p && !h.children.length) mesh(p, p.userData.mat, 0, 0, 0, h); };
   fill(); if (!h.children.length) loadShapes(['paddle']).then(fill); return t;
 }
-function spatula(g) {
+function spatula(...a) { return tagged(spatulaOf(...a), 'tool:spatula'); }
+function spatulaOf(g) {
   const t = new THREE.Group(), h = new THREE.Group(); h.position.set(0.72, 0.5, 0.35); h.rotation.order = 'YXZ'; h.rotation.set(-1.15, -1.25, 0); t.add(h); g.add(t);
   const fill = () => { const p = partsOf('turner'); if (!p || h.children.length) return; mesh(p.blade, blade(), 0, 0, 0, h); mesh(p.metal, steel('#a8a29a'), 0, 0, 0, h); mesh(p.wood, wood('#5a2f1a'), 0, 0, 0, h); };
   fill(); if (!h.children.length) loadShapes(['turner']).then(fill); return t;
 }
-export function makeVessel(kind) {
+export function makeVessel(...a) { const o = makeVesselOf(...a); tagged(o.group, 'tool:' + a[0]); return o; }
+function makeVesselOf(kind) {
   const g = new THREE.Group(), out = { group: g, floor: 0.2, r: 1.1, curve: 0, fire: true, liquid: null };
   const handle = (y, z, len = 1.5, m = turnWood()) => turn(mesh(new THREE.CapsuleGeometry(0.11, len, 6, 14), m, 0, y, z, g), Math.PI / 2 - 0.12);
   const ears = (r, y) => { for (const s of [-1, 1]) turn(mesh(new THREE.TorusGeometry(0.24, 0.06, 10, 20, Math.PI), blue(), s * r, y, 0, g), Math.PI / 2, 0, -s * Math.PI / 2); };
@@ -613,7 +626,8 @@ const PAN_SIDE = [[0, 0.033], [0.85, 0.033], [1, 0.038], [1.13, 0.05], [1.25, 0.
 const nonstick = () => mat('#1d1d20', { roughness: 0.4, metalness: 0.25, side: THREE.DoubleSide });
 export const loadPan = () => loadShapes(['pan']);
 export const loadGrill = () => { grillSkin(); return loadShapes(['grill']); };
-export function makeStove() {
+export function makeStove(...a) { return tagged(makeStoveOf(...a), 'tool:stove'); }
+function makeStoveOf() {
   const g = new THREE.Group();
   const black = mat('#1b1a1b', { metalness: 0.5, roughness: 0.42 }); // a round gas ring standing on the wood
   mesh(lathe([[1.68, 0], [1.66, 0.07], [1.6, 0.1], [1.45, 0.1], [1.36, 0.06], [0, 0.06]], 72), black, 0, 0, 0, g); turn(mesh(new THREE.TorusGeometry(1.7, 0.022, 8, 96), mat('#c9973f', { metalness: 0.9, roughness: 0.3 }), 0, 0.02, 0, g), Math.PI / 2); turn(mesh(new THREE.TorusGeometry(1.24, 0.075, 12, 64), black, 0, 0.62, 0, g), Math.PI / 2); mesh(new THREE.CylinderGeometry(0.62, 0.7, 0.34, 40), black, 0, 0.27, 0, g);
@@ -691,7 +705,8 @@ export const charTone = (k, out = new THREE.Color()) => out.set('#ffffff').lerp(
 const charred = (m, k) => { if (!m.color) return m; const key = m.uuid + 'char' + k; if (!TINTS.has(key)) { const c = m.clone(), t = charTone(k); if (Object.hasOwn(m, 'onBeforeCompile')) coated(c, m, t); else c.color.multiply(t); c.emissive?.multiply(t); TINTS.set(key, c); } return TINTS.get(key); };
 const tintAll = (o, color) => { o.traverse((c) => { if (c.isMesh) c.material = tinted(c.material, color); }); return o; };
 const reachOf = (ge, S) => { ge.computeBoundingBox(); const b = ge.boundingBox; return Math.max((b.max.x - b.min.x) * S[0], (b.max.y - b.min.y) * S[1], (b.max.z - b.min.z) * S[2]) / 2; }; // half the length of a piece: it must not hang over the rim
-function heap(g, id, n, R, y0, h, seed = 'x', big = 1, { at = [0, 0], float, over = false, tuck = 0, room: own } = {}) { // a pile of bits that lie on the plate, on the mound and on each other
+function heap(g, id, ...a) { const n = g.children.length, o = heapOf(g, id, ...a); for (const c of g.children.slice(n)) tagged(c, 'item:' + id); return o; }
+function heapOf(g, id, n, R, y0, h, seed = 'x', big = 1, { at = [0, 0], float, over = false, tuck = 0, room: own } = {}) { // a pile of bits that lie on the plate, on the mound and on each other
   const [ge, m, n0, s, lie0 = LIE(id)] = bitsOf(id), lie = { sink: sinkOf(id), ...lie0, ...(tuck && { tuck }), ...(float && { j: 0.35 }) }, c = Math.max(1, Math.round(n0 * n)), im = new THREE.InstancedMesh(ge, id === 'papaya' ? tinted(m, new THREE.Color(1.28, 1.1, 0.74)) : rawPlate && id !== 'shrimp' ? m : cooked(id, m), c), o = new THREE.Object3D(), r = seeded(id + seed), S = (Array.isArray(s) ? s : [s, s, s]).map((k) => k * big), G = groundOf(g), E = R + 0.22, edge = Math.min(1.72, 1.88 - reachOf(ge, S)), far = (x, z) => Math.hypot(x - at[0], z - at[1]);
   const room = { x: at[0], z: at[1], r: R, float, tries: over ? 3 : 5, even: over, inside: (x, z) => far(x, z) < E && Math.hypot(x, z) < edge && !(over && h > 1 && ledge(G, x, z)), lid: over ? () => y0 + h + 0.3 : (x, z) => y0 + 0.16 + (h + 0.12) * Math.max(0, 1 - (far(x, z) / E) ** 2), ...own }, got = [], tone = new THREE.Color();
   for (let i = 0; i < c; i++) { const p = drop(G, ge, S, lie, room, r, { keep: over && c <= 14 }); got.push(p); o.position.set(p.x, p.y, p.z); o.quaternion.copy(p.q); o.scale.set(...S).multiplyScalar(p.big); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }
@@ -721,7 +736,8 @@ const puddle = (g, color, r, x = 0, z = 0) => { const l = scaled(mesh(geo('puddl
 const cup = (g, color, x, z, r = 0.36, { y = 0.1, speckled = false } = {}) => { const c = new THREE.Group(), d = dishOf(1.75, 0.95); d.scale.setScalar(r / 1.75); c.add(d); const m = geo('cupM' + color + (speckled ? 'p' : ''), () => new THREE.MeshPhysicalMaterial({ color, ...(speckled ? { map: crust('cupPep', '#ffffff', [['#17100b', 220, 1, 3.2, 0.88], ['#3a2a1c', 140, 1, 2.2, 0.78]], {}).map } : {}), roughness: 0.14, clearcoat: 0.9, clearcoatRoughness: 0.1, bumpMap: ripple(), bumpScale: 0.8, envMapIntensity: 1.3 })); const l = mesh(new THREE.CircleGeometry(r * 0.9, 40), m, 0, 0.72 * r / 1.75, 0, c); l.rotation.x = -Math.PI / 2; l.castShadow = false; c.position.set(x, y, z); g.add(c); return c; };
 // Slices laid in a row beside the food, each one leaning on the one before it. Every slice lies on the real plate: where the plate
 // begins to rise it tips up with it, and it is let down (the far one first, so that the cut faces look at the cook) until its first point touches the china or the slice below.
-function row(g, id, a0, n, r = 1.17, size = 1) {
+function row(g, id, ...a) { const n = g.children.length, o = rowOf(g, id, ...a); for (const c of g.children.slice(n)) tagged(c, 'item:' + id); return o; }
+function rowOf(g, id, a0, n, r = 1.17, size = 1) {
   const [ge, m, , s] = bitsOf(id); ge.computeBoundingBox(); const q = ge.boundingBox.getSize(new THREE.Vector3()), S = (Array.isArray(s) ? s : [s, s, s]).map((k) => k * size), w = Math.max(q.x * S[0], q.z * S[2]), th = q.y * S[1], da = w * 0.52 / r;
   const lean = Math.min(0.5, th / (w * 0.4)) + 0.08, tip = Math.atan2(plateAt(r + w / 2) - plateAt(r - w / 2), w), v = new THREE.Vector3(), up = new THREE.Vector3(), ring = []; let last = null;
   for (const f of [0.35, 0.7, 1]) for (let k = 0; k < 40; k++) ring.push([Math.cos(k / 40 * TAU) * f * w / 2, Math.sin(k / 40 * TAU) * f * w / 2]);
@@ -735,7 +751,8 @@ function row(g, id, a0, n, r = 1.17, size = 1) {
 }
 // Rice turned out of a bowl: a round dome whose skin is real grains, with little pieces of `bits` pressed in among them.
 const domeAt = (R, h, u, a) => { const t = u ** 0.62 * Math.PI / 2, r = Math.sin(t) ** 0.88, y = Math.cos(t) ** 0.88; return [R * r * Math.cos(a), h * y, R * r * Math.sin(a)]; };
-function dome(g, id, R, h, shade, x = 0, z = 0, bits = [], y0 = 0.09, cuts = {}) {
+function dome(g, id, ...a) { const n = g.children.length, o = domeOf(g, id, ...a); for (const c of g.children.slice(n)) tagged(c, 'item:' + id); return o; }
+function domeOf(g, id, R, h, shade, x = 0, z = 0, bits = [], y0 = 0.09, cuts = {}) {
   const G = new THREE.Group(), r = seeded('dome' + id + R), col = new THREE.Color(shade), sticky = id === 'sticky_rice', o = new THREE.Object3D(), n = new THREE.Vector3(), X = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4(); G.position.set(x, y0, z); g.add(G);
   const under = geo('ricedome', () => { const p = []; for (let i = 0; i <= 20; i++) { const q = domeAt(1, 1, i / 20, 0); p.push([q[0], q[1]]); } p[0][0] = 0; p[20][1] = 0; return lathe(p.reverse(), 48); });
   scaled(mesh(under, mat('#' + col.clone().multiplyScalar(sticky ? 0.86 : 0.9).getHexString(), { roughness: 0.75, side: THREE.DoubleSide }), 0, 0, 0, G), R - 0.012, h - 0.012, R - 0.012);
@@ -747,7 +764,7 @@ function dome(g, id, R, h, shade, x = 0, z = 0, bits = [], y0 = 0.09, cuts = {})
   bits.forEach(([b, c0, wide, meat], q) => { const c = Math.round(c0 * manyOf(cuts[b] ?? 1)); // meat: `wide` is how wide a piece is on the plate, it lies proud of the rice and a little browned
     const [ge, mt, , s] = bitsOf(b); ge.computeBoundingBox(); const bb = ge.boundingBox.getSize(new THREE.Vector3()), s3 = Array.isArray(s) ? s : [s, s, s], size = (cuts[b] ?? 1) * (meat ? wide / Math.max(bb.x * s3[0], bb.z * s3[2]) : wide), S = s3.map((k) => k * size), skin = cooked(b, mt), B = new THREE.InstancedMesh(ge, meat && ['pork', 'chicken'].includes(b) ? tinted(skin, new THREE.Color(b === 'pork' ? '#c4c0b4' : '#a37f62')) : meat && b === 'egg' ? tinted(skin, new THREE.Color('#fff0b8')) : skin, c); const mid = ge.boundingBox.getCenter(new THREE.Vector3()), th = (ge.boundingBox.max.y - ge.boundingBox.min.y) * S[1]; B.name = 'grains'; B.castShadow = B.receiveShadow = true;
     for (let i = 0; i < c; i++) { place(0.02 + 0.9 * (i + r()) / c, i * 2.39996 + q * 1.7 + r(), meat && b !== 'egg' ? -th * 0.12 : th * (meat ? 0.05 : 0.12)); o.scale.set(...S).multiplyScalar(0.8 + r() * 0.4); o.updateMatrix(); X.copy(mid).negate().applyMatrix4(M.copy(o.matrix).setPosition(0, 0, 0)); o.position.add(X); o.updateMatrix(); B.setMatrixAt(i, o.matrix); }
-    G.add(B);
+    G.add(tagged(B, 'item:' + b));
   });
   return G;
 }
@@ -764,7 +781,8 @@ function drape(o, R, h, x, z, y0) {
   }); g.position.set(x, y0, z); return g;
 }
 // A lime is served cut: two halves lying on their skin, so that the skin is seen to touch the plate.
-function halves(id) {
+function halves(...a) { return tagged(halvesOf(...a), 'item:' + a[0]); }
+function halvesOf(id) {
   const g = new THREE.Group(), [, , a, b] = ITEMS[id], R = 0.62;
   for (const [x, z, tilt, turnY] of [[-0.5, 0.55, 0.1, 0.45], [0.3, -0.45, 0.2, -0.5]]) {
     const h = new THREE.Group(), q = new THREE.Group(); q.add(h); q.position.set(x, R, z); q.rotation.y = turnY; h.rotation.x = tilt; g.add(q);
@@ -787,8 +805,8 @@ const lacquer = (e) => geo('lacquer', () => { const g = e.clone(), p = g.attribu
 /** What lies on the table around a finished dish: chopsticks across the rim, two chillies out of focus behind. */
 export function makeSetting(sticks, thai) {
   const g = new THREE.Group();
-  if (sticks) loadModels(['chopsticks']).then(() => { const s = bareOf('chopsticks'); if (!s) return; const c = s.clone(); c.geometry = lacquer(s.geometry); c.scale.setScalar(3.6); c.position.set(-1.5, 0.36, 0.12); c.rotation.set(0, 1.42 + Math.PI, 0); g.add(c); });
-  if (thai) loadModels(['chili']).then(() => { for (const [x, z, a] of [[1.75, -2.2, 0.5], [2.15, -1.95, 0.9]]) { const s = bareOf('chili'); if (!s) return; const c = new THREE.Group(), p = s.clone(); p.material = geo('chiliDim', () => { const m = s.material.clone(); m.color.multiplyScalar(0.5); return m; }); p.rotation.set(Math.PI / 2, 0, 0); p.scale.setScalar(1.15); c.add(p); c.rotation.y = a; const b = new THREE.Box3().setFromObject(c); c.position.set(x, -b.min.y, z); g.add(c); } });
+  if (sticks) loadModels(['chopsticks']).then(() => { const s = bareOf('chopsticks'); if (!s) return; const c = s.clone(); c.geometry = lacquer(s.geometry); c.scale.setScalar(3.6); c.position.set(-1.5, 0.36, 0.12); c.rotation.set(0, 1.42 + Math.PI, 0); g.add(tagged(c, 'tool:chopsticks')); });
+  if (thai) loadModels(['chili']).then(() => { for (const [x, z, a] of [[1.75, -2.2, 0.5], [2.15, -1.95, 0.9]]) { const s = bareOf('chili'); if (!s) return; const c = new THREE.Group(), p = s.clone(); p.material = geo('chiliDim', () => { const m = s.material.clone(); m.color.multiplyScalar(0.5); return m; }); p.rotation.set(Math.PI / 2, 0, 0); p.scale.setScalar(1.15); c.add(p); c.rotation.y = a; const b = new THREE.Box3().setFromObject(c); c.position.set(x, -b.min.y, z); g.add(tagged(c, 'item:chili')); } });
   return g;
 }
 // Sauced noodles on the plate: stir-fried in tamarind they are amber, not pink.

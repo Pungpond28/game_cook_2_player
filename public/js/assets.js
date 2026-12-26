@@ -88,12 +88,12 @@ export function partsOf(name) {
 export const loadShapes = (names) => Promise.all(names.map((n) => (partsOf(n), shapes.get(n).wait)));
 /** Tells the listener which items just got their model. */
 export const onArrival = (f) => listeners.add(f);
+const TOOLS = ['chopsticks', 'board', 'slate', 'ramekin'];
 /** One mesh of the scan with this item's tint, or null while it is not here (and it is asked for). */
 export function scanOf(id, bit = false) {
   const s = SCANS[id]; if (!s) return null;
   const f = bit ? bitOf(id) : fileOf(id), m = ready.get(f); if (!m) { fetchFile(f); return null; }
-  if (!s.tint) return m;
-  s.mesh ??= {}; if (!s.mesh[f]) { const c = s.mesh[f] = m.clone(); c.material = m.material.clone(); if (Array.isArray(s.tint)) c.material.color.setRGB(...s.tint); else c.material.color.set(s.tint); }
+  s.mesh ??= {}; if (!s.mesh[f]) { const c = s.mesh[f] = m.clone(); c.material = m.material.clone(); c.material.userData.tone = (TOOLS.includes(id) ? 'tool:' : 'item:') + id; if (!s.tint) return c; if (Array.isArray(s.tint)) c.material.color.setRGB(...s.tint); else c.material.color.set(s.tint); }
   return s.mesh[f];
 }
 /** The ingredient as it lies on the table. Copies share geometry and material. */

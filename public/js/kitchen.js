@@ -22,6 +22,8 @@ import { tipOut, sprinkle as dropOn } from './serve.js';
 import { marketTexture, coverFit, lampRoom, bladeRoom } from './backdrop.js';
 import { ITEMS, SAUCES } from './dishes.js';
 import { wholeCut, half, halfMat } from './steak.js';
+import { tagged, withTones } from './tone.js';
+import { dishOfLook } from './plating.js';
 import { makeTongs } from './tongs.js';
 
 import { PLATE_R } from './china.js';
@@ -128,16 +130,16 @@ export class Kitchen {
     this.scene = new THREE.Scene(); this.market = this.scene.background = marketTexture();
     this.scene.environmentIntensity = 0.5;
     const sun = this.sun = new THREE.DirectionalLight('#ffe3bd', 3.6); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.radius = 4; sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.012;
-    this.scene.add(sun, sun.target, new THREE.HemisphereLight('#e2d2c4', '#3a2014', 0.24));
-    const rim = new THREE.DirectionalLight('#ffd9b0', 0.55); rim.position.set(-4, 7, 7); this.scene.add(rim);
+    this.scene.add(sun, sun.target, (this.sky = new THREE.HemisphereLight('#e2d2c4', '#3a2014', 0.24)));
+    const rim = this.rim = new THREE.DirectionalLight('#ffd9b0', 0.55); rim.position.set(-4, 7, 7); this.scene.add(rim);
     this.fire = new THREE.SpotLight('#ff9a52', 0, 2.6, 1.45, 1, 2); this.fire.position.set(0, 0.42, 0); this.scene.add(this.fire, this.fire.target); // glow of the burner: a light goes through metal, so on the stove it only shines down
     // The table: a thick top with a raised rail along the far side. `bench` stands at the far edge; aim() says where that is.
-    const bench = this.bench = new THREE.Group(); this.scene.add(bench); const wood = new THREE.MeshStandardMaterial({ ...counterMaps(), bumpScale: 1.2 }), planks = wood.clone(); planks.color.set('#6a5a50'); planks.roughness = 0.8; loadWood(wood); loadWood(planks, WOODS.planks); dimAway(wood); dimAway(planks, 1);
+    const bench = this.bench = new THREE.Group(); this.scene.add(bench); const wood = new THREE.MeshStandardMaterial({ ...counterMaps(), bumpScale: 1.2 }), planks = wood.clone(); planks.color.set('#6a5a50'); planks.roughness = 0.8; loadWood(wood); loadWood(planks, WOODS.planks); dimAway(wood); dimAway(planks, 1); wood.userData.tone = planks.userData.tone = 'table';
     const slab = new THREE.PlaneGeometry(78, 40); slab.translate(0, -20, 0); slab.attributes.uv.array.forEach((v, i, a) => (a[i] = v * 3)); { const top = mesh(slab, wood, 0, 0, 0, bench); top.rotation.x = -Math.PI / 2; top.castShadow = false; top.renderOrder = -1; this.top = top; }
     { const w = 0.34, h = 0.3, c = 0.09, s = new THREE.Shape(); s.moveTo(0, -0.5); s.lineTo(w, -0.5); s.lineTo(w, h - c); s.quadraticCurveTo(w, h, w - c, h); s.lineTo(c, h); s.quadraticCurveTo(0, h, 0, h - c); s.lineTo(0, -0.5); // w points to the cook
       const g = new THREE.ExtrudeGeometry(s, { depth: 78, bevelEnabled: false, curveSegments: 6 }), P = g.attributes.position, U = g.attributes.uv; for (let i = 0; i < P.count; i++) U.setXY(i, P.getZ(i) / 26, (P.getX(i) + P.getY(i)) / 13 + 0.37); g.translate(0, 0, -39); g.rotateY(-Math.PI / 2); // its x becomes depth
       const rail = mesh(g, wood, 0, 0, -w, bench); rail.castShadow = true; this.rail = rail; } this.woods = { wood, planks };
-    { const brass = new THREE.MeshStandardMaterial({ color: '#c79a4a', metalness: 0.85, roughness: 0.34 }), line = mesh(new THREE.PlaneGeometry(78, 0.035), brass, 0, 0.004, 0.42, bench); line.rotation.x = -Math.PI / 2; line.castShadow = false; this.brass = line; }
+    { const brass = new THREE.MeshStandardMaterial({ color: '#c79a4a', metalness: 0.85, roughness: 0.34 }), line = mesh(new THREE.PlaneGeometry(78, 0.035), brass, 0, 0.004, 0.42, bench); line.rotation.x = -Math.PI / 2; line.castShadow = false; this.brass = tagged(line, 'tool:brass'); }
     this.props = makeCounterProps(dimAway); bench.add(this.props);
     onArrival((ids) => this.arrived(ids)); this.warmth = 1; this.paused = false; this.faces = [0, 0]; this.turned = 0;
     this.cam = new THREE.PerspectiveCamera(27, 1, 1, 90);
@@ -152,7 +154,7 @@ export class Kitchen {
     { const map = flameMap();
       this.licks = [...Array(22)].map((_, i) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); s.center.set(0.5, 0.06); s.visible = false; s.userData.low = i >= 11; s.userData.a = i < 11 ? Math.PI + 0.3 + i / 10 * (Math.PI - 0.6) : (i - 10.5) / 11 * Math.PI; this.scene.add(s); return s; }); } // tongues of fire: 11 round the far side of the pan, 11 under its near side
     // The dark line where a thing meets the table: sunlight's shadow alone leaves it hovering.
-    this.touch = new THREE.MeshBasicMaterial({ color: '#0a0300', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8, transparent: true, depthWrite: false, map: canvasTexture(128, 128, (x) => { const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); for (const [t, a] of [[0, 0.8], [0.6, 0.72], [0.74, 0.4], [0.87, 0.12], [1, 0]]) g.addColorStop(t, `rgba(255,255,255,${a})`); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }) });
+    this.touch = new THREE.MeshBasicMaterial({ userData: { tone: 'none' }, color: '#0a0300', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8, transparent: true, depthWrite: false, map: canvasTexture(128, 128, (x) => { const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); for (const [t, a] of [[0, 0.8], [0.6, 0.72], [0.74, 0.4], [0.87, 0.12], [1, 0]]) g.addColorStop(t, `rgba(255,255,255,${a})`); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }) });
     this.flare = [...Array(7)].map((_, i) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: i % 2 ? '#ff7a1e' : '#ffc04a', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); s.visible = false; this.scene.add(s); return s; });
     this.flareT = 1;
     // A thread of sauce falling from a tipped bottle, and grains for jars and tins.
@@ -163,11 +165,11 @@ export class Kitchen {
 
   // ---- Building a station ----
   show(desc) {
-    this.clear(); this.desc = desc; this.burn = this.burnTo = desc.burn ?? 0; const s = this.stage, k = desc.kind; this.top.material = this.rail.material = this.woods[k === 'dish' || k === 'plate' ? 'planks' : 'wood']; this.rail.visible = this.brass.visible = k !== 'dish' && k !== 'plate'; this.props.visible = !['dish', 'plate', 'pick'].includes(k); const pb = this.props.getObjectByName('propBottles'); if (pb) pb.visible = k !== 'season'; this.hero = new THREE.Group(); s.add(this.hero); this.box = null; this.steamAt = null; this.spinning = false;
+    this.clear(); this.desc = desc; this.dish = desc.dish ?? dishOfLook(desc.look)?.id; this.burn = this.burnTo = desc.burn ?? 0; const s = this.stage, k = desc.kind; this.top.material = this.rail.material = this.woods[k === 'dish' || k === 'plate' ? 'planks' : 'wood']; this.rail.visible = this.brass.visible = k !== 'dish' && k !== 'plate'; this.props.visible = !['dish', 'plate', 'pick'].includes(k); const pb = this.props.getObjectByName('propBottles'); if (pb) pb.visible = k !== 'season'; this.hero = new THREE.Group(); s.add(this.hero); this.box = null; this.steamAt = null; this.spinning = false;
     if (k === 'chop') {
-      this.board = makeBoard(); this.hero.add(this.board); this.contact(this.board); this.box = [2.3, 1.5, 2.15]; this.food = null; this.cutting = new THREE.Group(); this.cutting.position.y = 0.42; this.cutting.rotation.y = SLANT; this.hero.add(this.cutting);
+      this.board = makeBoard(); this.hero.add(this.board); this.contact(this.board); this.box = [2.3, 1.5, 2.15]; this.food = null; this.cutting = tagged(new THREE.Group(), 'item:' + desc.item); this.cutting.position.y = 0.42; this.cutting.rotation.y = SLANT; this.hero.add(this.cutting);
       this.bowls = [-1, 1].map((k) => { const b = dishOf(BOWL.r, BOWL.h); b.position.set(k * BOWL.x, 0, BOWL.z); this.hero.add(b); this.contact(b); return b; }); // on the left what goes into the pan, on the right the peel
-      this.waste = new THREE.Group(); this.hero.add(this.waste); this.refill(); this.setCuts(desc.item, desc.cuts, null, desc.prep);
+      this.waste = tagged(new THREE.Group(), 'item:' + desc.item); this.hero.add(this.waste); this.refill(); this.setCuts(desc.item, desc.cuts, null, desc.prep);
       this.knife = makeKnife(); this.knife.scale.setScalar(1.25); this.hold = new THREE.Group(); this.hold.add(this.knife); this.cutting.add(this.hold); this.knifeQ = 0; this.knifeT = this.knifeT0 = 0; this.knifeDown = 0; this.knifeFree = 1; this.knifeX = null; this.toCut = false; this.sawn = 0; this.sway = 0; this.press = 0;
     }
     if (k === 'egg') {
@@ -418,7 +420,7 @@ export class Kitchen {
     const id = this.desc.item, past = this.desc.past ?? []; if (!past.length) return;
     const block = blockShape(id), [, , n0, s, lie0 = LIE(id)] = bitsOf(id), [geo, m] = block ?? bitsOf(id), lie = block ? { rx: 0, j: 0.24 } : lie0, near = { shrimp: 1.35, garlic: 2.6 }[id] ?? 1.75, S = (Array.isArray(s) ? s : [s, s, s]).map((v) => v * near), /* seen closer than in the pan */ sizes = past.flatMap((w) => { const b = blocksOf(id, w); if (b) return Array(b.n).fill(b.size); const k = id === 'shrimp' ? 1 : chopScale(chops(w)); return Array(id === 'shrimp' ? 1 : Math.max(2, Math.round(Math.min(n0, 30) * manyOf(k) * 0.8))).fill(k); });
     const im = this.heap = new THREE.InstancedMesh(geo, living(m, id, false, this.soy), sizes.length), N = 24, R = BOWL.r * 0.86, cell = 2 * R / N, H = new Float32Array(N * N), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), c = new THREE.Color();
-    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    tagged(im, 'item:' + id); let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (let j = 0; j < N * N; j++) { const r = Math.hypot((j % N + 0.5) * cell - R, (Math.floor(j / N) + 0.5) * cell - R) / BOWL.r; H[j] = r < 0.6 ? 0.1 : 0.1 + (BOWL.h * 0.62 - 0.1) * Math.min(1.6, (r - 0.6) / 0.26); }
     const under = (x, z, w, set) => { let h = 0; for (let j = Math.max(0, Math.floor((z - w + R) / cell)); j <= Math.min(N - 1, Math.floor((z + w + R) / cell)); j++) for (let i = Math.max(0, Math.floor((x - w + R) / cell)); i <= Math.min(N - 1, Math.floor((x + w + R) / cell)); i++) { const o = j * N + i; if (set) H[o] = Math.max(H[o], set); else h = Math.max(h, H[o]); } return h; };
     let put = 0; sizes.forEach((k, n) => {
@@ -494,13 +496,13 @@ export class Kitchen {
   }
   /** The raw piece on the board, waiting to be patted dry and rubbed. */
   layMeat(id) {
-    const [geo, m, k] = wholeCut(id), o = this.meat = mesh(geo, m, 0, TRAY, 0, this.hero); o.scale.setScalar(k * 1.12); o.rotation.y = 0.5; o.castShadow = true; geo.computeBoundingBox(); this.sauce.position.y = TRAY + geo.boundingBox.max.y * k * 1.12; this.wet();
+    const [geo, m, k] = wholeCut(id), o = this.meat = tagged(mesh(geo, m, 0, TRAY, 0, this.hero), 'item:' + id); o.scale.setScalar(k * 1.12); o.rotation.y = 0.5; o.castShadow = true; geo.computeBoundingBox(); this.sauce.position.y = TRAY + geo.boundingBox.max.y * k * 1.12; this.wet();
   }
   wet() { const m = this.meat?.material; if (!m || m.clearcoat === undefined) return; m.clearcoat = this.oiled ? 0.75 : this.desc.dry ? 0.12 : 0.6; m.clearcoatRoughness = this.oiled ? 0.22 : this.desc.dry ? 0.6 : 0.28; }
   /** Grains lie where they fall on the meat; oil only makes it shine. */
   rub(id) {
     const [, kind, inside] = SAUCES[id], o = this.meat; if (!o) return; if (kind === 'bottle' || kind === 'can') { this.oiled = true; this.wet(); return; }
-    const n = 90, ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), from = new THREE.Vector3(), g = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1), new THREE.MeshStandardMaterial({ color: inside, roughness: 0.55 }), n); let c = 0; this.hero.updateMatrixWorld(true);
+    const n = 90, ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), from = new THREE.Vector3(), g = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1), new THREE.MeshStandardMaterial({ color: inside, roughness: 0.55 }), n); tagged(g, 'item:' + id); let c = 0; this.hero.updateMatrixWorld(true);
     for (let i = 0; i < n * 3 && c < n; i++) { const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * 1.1; from.set(Math.cos(a) * r, 3, Math.sin(a) * r); this.hero.localToWorld(from); ray.set(from, down); const hit = ray.intersectObject(o, false)[0]; if (!hit) continue; tmp.position.copy(o.worldToLocal(hit.point)); tmp.rotation.set(a, r * 9, i); tmp.scale.setScalar(0.008 + 0.009 * Math.random()); tmp.updateMatrix(); g.setMatrixAt(c++, tmp.matrix); }
     g.count = c; g.receiveShadow = true; o.add(g);
   }
@@ -869,7 +871,7 @@ export class Kitchen {
     this.steamT += gap * (this.running ? 1.15 : 0.62); this.steamK += ((hot ? 1 : 0) - this.steamK) * Math.min(1, gap * 1.6); // it comes and goes slowly
     this.steam.forEach((s, i) => { s.visible = this.effects && this.steamK > 0.02 && !!this.steamAt && (this.quality > 0.7 || i < 2); if (!s.visible) return; const a = i * 2.4 + 0.5, r = served ? 0.45 : 0.72, u = s.material.uniforms; s.position.set(this.steamAt[0] + Math.sin(a) * r, this.steamAt[1] + foot, this.steamAt[2] + Math.cos(a) * r * 0.55);
       u.time.value = this.steamT + i * 3.1; u.near.value = d?.vessel === 'grill' || SLAB.includes(d?.verb) ? 1.6 : 0; u.tall.value = (served ? 3.3 : 2.7) * (1 - 0.13 * (i % 3)); u.wide.value = served ? 1.7 : 1.35; u.dense.value = this.steamK * (served ? 1.15 : 0.75 + power * 0.25) * [1, 0.8, 0.6, 0.5][i]; u.tint.value.lerpColors(WARM, WHITE, served ? 1 : 0.8); if (!served && this.burn) { u.dense.value *= 1 + this.burn * 1.3; u.tint.value.lerp(SMOKE, Math.min(1, this.burn * 1.1)); } });
-    if (this.view) { coverFit(this.market, this.w / this.h); this.renderer.render(this.scene, this.cam); }
+    if (this.view) { coverFit(this.market, this.w / this.h); withTones(this.scene, this.dish, () => this.renderer.render(this.scene, this.cam)); }
   }
 
   /** The steak browns while the clock runs: turned over once, and from then on its seared side is up. */
@@ -943,7 +945,7 @@ export class Kitchen {
     if (this.thumbs.has(key)) return this.thumbs.get(key);
     const r = this.renderer, pr = r.getPixelRatio(), px = Math.min(size, this.canvas.width, this.canvas.height), g = make(), box = new THREE.Box3().setFromObject(g), sp = box.getBoundingSphere(new THREE.Sphere());
     this.pic.add(g); const c = this.picCam, d = sp.radius / Math.sin(12 * Math.PI / 180) * 0.88; const low = key[0] === "s"; c.position.set(sp.center.x, sp.center.y + d * (low ? 0.24 : 0.66), sp.center.z + d * (low ? 0.97 : 0.75)); c.lookAt(sp.center); // a bottle is seen from the front, so it stands tall
-    r.setViewport(0, 0, px / pr, px / pr); r.setScissor(0, 0, px / pr, px / pr); r.setScissorTest(true); r.clear(); const ex = r.toneMappingExposure; r.toneMappingExposure = 1.12; r.render(this.pic, c); r.toneMappingExposure = ex;
+    r.setViewport(0, 0, px / pr, px / pr); r.setScissor(0, 0, px / pr, px / pr); r.setScissorTest(true); r.clear(); const ex = r.toneMappingExposure; r.toneMappingExposure = 1.12; withTones(this.pic, undefined, () => r.render(this.pic, c)); r.toneMappingExposure = ex;
     const out = document.createElement('canvas'); out.width = out.height = px; out.getContext('2d').drawImage(this.canvas, 0, this.canvas.height - px, px, px, 0, 0, px, px);
     r.setScissorTest(false); r.setViewport(0, 0, this.w, this.h); this.pic.remove(g); g.traverse((o) => o.isInstancedMesh && o.dispose());
     { const keep = this.kept(); for (const o of drawnWith(g)) if (!keep.has(o)) o.dispose(); } // only the small picture is wanted

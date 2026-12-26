@@ -5,6 +5,7 @@ import { crossMat } from './food.js';
 import { between } from './models.js';
 import { scan, settle } from './steak.js';
 import { place } from './plating.js';
+import { tagged } from './tone.js';
 
 const store = new Map(), kept = (k, fn) => { if (!store.has(k)) store.set(k, fn()); return store.get(k); };
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), soft = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -86,12 +87,13 @@ function cutlery(g) {
   const steel = kept('steel', () => new THREE.MeshStandardMaterial({ color: '#d5dadf', metalness: 1, roughness: 0.2, envMapIntensity: 1.25 }));
   for (const [k, x, z, turn] of [['fork', -1.79, -0.36, -0.33], ['knife', -1.5, -0.44, -0.33]]) {
     const geo = kept('c_' + k, () => { const e = p[k].clone(); e.computeBoundingBox(); const c = e.boundingBox.getCenter(new THREE.Vector3()); e.translate(-c.x, -e.boundingBox.min.y, -c.z); e.computeBoundingBox(); return e; });
-    const o = new THREE.Mesh(geo, steel); const at = place(k, { x, z, turn, size: 4 }); if (at.off) continue; o.scale.setScalar(at.size); o.rotation.y = at.turn; o.userData.put = k; o.castShadow = o.receiveShadow = true; o.name = 'side'; o.userData.piece = k; settle(g, o, at.x, at.z, 0.12);
+    const o = new THREE.Mesh(geo, steel); const at = place(k, { x, z, turn, size: 4 }); if (at.off) continue; o.scale.setScalar(at.size); o.rotation.y = at.turn; o.userData.put = k; o.userData.tone = 'tool:' + (k === 'knife' ? 'table_knife' : k); o.castShadow = o.receiveShadow = true; o.name = 'side'; o.userData.piece = k; settle(g, o, at.x, at.z, 0.12);
   }
 }
 /** The vegetables: always the same ones and always there together, so they never say which garnish is right. */
+const FOOD = { cherry: 'tomato', spears: 'asparagus' }; // which ingredient a piece is
 export function vegetables(g) {
-  const lay = (geo, m, k, turn, tip, roll, x, z, most, name, key) => { const o = new THREE.Mesh(geo, m); o.scale.setScalar(k); o.rotation.set(tip, turn, roll, 'YXZ'); o.castShadow = o.receiveShadow = true; o.name = 'side'; o.userData.piece = name; o.userData.put = key; settle(g, o, x, z, most); };
+  const lay = (geo, m, k, turn, tip, roll, x, z, most, name, key) => { const o = new THREE.Mesh(geo, m); o.scale.setScalar(k); o.rotation.set(tip, turn, roll, 'YXZ'); o.castShadow = o.receiveShadow = true; o.name = 'side'; o.userData.piece = name; o.userData.put = key; o.userData.tone = 'item:' + (FOOD[name] ?? name); settle(g, o, x, z, most); };
   const count = {};
   for (const [id, way, x, z, size, turn = 0, tip = 0, roll = 0] of LAID) {
     const key = id.replace(/\d+$/, '') + (count[id] = (count[id] ?? 0) + 1), at = place(key, { x, z, turn, tip, roll, size }), p = at.off ? null : way === 2 ? pieceOf(id, true) : halfOf(id, way);

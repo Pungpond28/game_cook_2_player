@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { SAUCES } from './dishes.js';
 import { mat } from './textures.js';
+import { tagged } from './tone.js';
 import { partsOf, loadShapes } from './assets.js';
 
 const TAU = Math.PI * 2, G = {}, geo = (key, make) => (G[key] ??= make());
@@ -184,7 +185,8 @@ export const loadBottles = () => loadShapes(Object.keys(MODELS));
 /** How high the mouth of this container is. */
 export const spoutOf = (id) => (TURNED[LOOK[id].shape] ?? MODELS[LOOK[id].shape]).spout;
 /** `userData.lid` is the cap, `userData.spout` how high the mouth is. */
-export function makeBottle(id) {
+export function makeBottle(...a) { return tagged(makeBottleOf(...a), 'tool:bottle_' + a[0]); }
+function makeBottleOf(id) {
   const [, kind, inside] = BOTTLES[id], L = LOOK[id], s = L.shape, T = TURNED[s], g = new THREE.Group(), lid = new THREE.Group(); g.userData = { lid, kind, inside, spout: spoutOf(id) }; g.add(lid);
   const fill = () => (L.in.deep ? liquidMat(id, L.in.deep, L.in.thin) : stuffMat(id, L.in)), glass = (shape) => { const m = put(shape, glassMat(), g); m.castShadow = false; m.renderOrder = 2; };
   if (T) {
