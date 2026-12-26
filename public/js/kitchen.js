@@ -301,7 +301,11 @@ export class Kitchen {
       const rows = Math.ceil(n / c), pos = [], pts = []; if (this.desc.kind === 'season' && rows > 3) continue;
       const gridW = (c - 1) * gapX, gridD = (rows - 1) * gapZ, ox = side ? b[0] + 0.45 + SPOT + gridW / 2 : 0, oz = side ? -gridD / 2 + 0.2 : b ? b[2] + 0.35 + SPOT : 0;
       for (let i = 0; i < n; i++) { const row = Math.floor(i / c), inRow = row === rows - 1 ? n - row * c : c; pos.push([ox + ((i % c) - (inRow - 1) / 2) * gapX, oz + row * gapZ]); }
-      if (b && !n && this.desc.kind === 'dish') for (let i = 0; i < 28; i++) { const a = i / 28 * TAU, x = Math.cos(a), z = Math.sin(a); pts.push([x * b[0], 0.31, z * b[2]], [x * 0.62, b[1], z * 0.62]); } // round, so it can fill the view
+      if (b && !n && this.desc.kind === 'dish') { // round, so it can fill the view; the slate is longer than it is deep, and its asparagus reaches past the edge
+        const long = this.desc.look[0] === 'steak', r = !long ? b[0] : 2.62;
+        if (long && !this.spinning) for (const x of [-2.32, 2.42]) for (const z of [-1.52, 1.52]) pts.push([x, 0, z], [x, 0.31, z]);
+        for (let i = 0; i < 28; i++) { const a = i / 28 * TAU, x = Math.cos(a), z = Math.sin(a); if (!long || this.spinning) pts.push([x * r, 0.31, z * r]); pts.push([x * 0.62, b[1], z * 0.62]); }
+      }
       else if (b) for (const x of [-b[0], b[0]]) for (const y of [0, b[1]]) for (const z of [-b[2], b[2]]) pts.push([x, y, z]);
       const half = gapX / 2 - 0.1, hi = this.desc.kind === 'season' ? 1.9 : 1;
       for (const [x, z] of pos) for (const dx of [-half, half]) pts.push([x + dx, 0, z + SPOT + 0.6], [x + dx, hi, z - (hi > 1 ? 0.3 : SPOT)]);
