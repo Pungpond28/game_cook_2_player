@@ -822,7 +822,7 @@ function krapao(g, foods, main, garnish) {
   const put = (key, base, make) => { const at = place(key, base), from = g.children.length; if (!at.off) make(at); mark(g, from, key); }, coat = (im, c) => { const l = [im.material].flat().map((m) => tinted(m, c)); im.material = l.length === 1 ? l[0] : l; };
   put('rice', KRAPAO_RICE, (at) => dome(g, 'rice', 0.86 * at.size, 0.58 * at.size, RICE.rice, at.x, at.z));
   put('stirfry', { x: 0.72, z: 0.4, size: 1.05 }, (at) => {
-    const k = at.size, o = { at: [at.x, at.z] }, R = 0.7 * k; puddle(g, '#3a1a0a', 0.8 * k, at.x, at.z).scale.y = 0.35;
+    const k = at.size, o = { at: [at.x, at.z] }, R = 0.7 * k; tagged(puddle(g, '#3a1a0a', 0.8 * k, at.x, at.z), 'item:sauce_mix').scale.y = 0.35;
     for (const id of main.filter((x) => x !== 'basil')) { const mince = ITEMS[id][1] === 'mince', meat = mince || id === 'shrimp';
       if (mince) { coat(heap(g, id, 1.5, R, 0.1, 0.62, 'k0', 0.9 * k, { ...o, tuck: 0.42 }), '#8f7650'); coat(heap(g, id, 1.3, R * 0.9, 0.2, 0.62, 'k1', 0.58 * k, { ...o, over: true, tuck: 0.3 }), '#75603f'); }
       else coat(heap(g, id, meat ? 1.8 : 0.7, meat ? R : R * 0.95, 0.12, 0.44, 'k' + id, (meat ? 0.9 : 0.62) * k, { ...o, over: true, tuck: 0.3 }), meat ? '#e2b48c' : id === 'garlic' ? '#c98f55' : '#e8c0b0'); }
