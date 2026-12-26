@@ -3,7 +3,6 @@
 import * as THREE from 'three';
 import { loadShapes, partsOf, pieceOf } from './assets.js';
 import { cloveShape, garlicFlesh } from './peel.js';
-import { groundOf, restOn } from './settle.js';
 import { between, ripple } from './models.js';
 
 const TAU = Math.PI * 2, C = (h) => new THREE.Color(h), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, soft = (t) => t * t * (3 - 2 * t);
@@ -290,7 +289,7 @@ export function sauceCup(w) {
 export function beside(g) {
   const cup = sauceCup(0.8); cup.position.set(0.32, SLATE - 0.004, 0.42); cup.name = 'side'; g.add(cup);
   for (const [id, x, z, k, turn = 0, tip = 0, roll = 0] of ROUND) {
-    const p = pieceOf(id, true); if (!p) continue; const o = new THREE.Mesh(...p); o.scale.setScalar(k); o.rotation.set(tip, turn, roll, 'YXZ'); o.castShadow = o.receiveShadow = true; o.name = 'side';
+    const p = pieceOf(id, true); if (!p) continue; const o = new THREE.Mesh(...p); o.scale.setScalar(k); o.rotation.set(tip, turn, roll, 'YXZ'); o.castShadow = o.receiveShadow = true; o.name = 'side'; o.userData.piece = id;
     const low = new THREE.Box3().setFromObject(o, true).min.y; o.position.set(x, SLATE - low - 0.008, z); g.add(o);
   }
 }
@@ -301,25 +300,72 @@ export const half = () => kept('half', () => {
   g.translate(0, -at, 0); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeBoundingBox(); return g;
 });
 export const halfMat = () => kept('halfmat', () => { const m = garlicFlesh().clone(); m.vertexColors = true; m.color.set('#ffffff'); m.roughness = 0.32; m.clearcoat = 0.8; m.clearcoatRoughness = 0.2; return m; });
+const FINE = 0.0125, HOLE = -9;
+/** Exact heights of everything solid in `g` in a square round (x, z), read off its triangles. */
+function relief(g, x, z, r) {
+  const N = Math.ceil(r * 2 / FINE) + 1, H = new Float32Array(N * N).fill(HOLE), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), X = x - r, Z = z - r; g.updateWorldMatrix(true, true); const inv = g.matrixWorld.clone().invert(), m = new THREE.Matrix4();
+  g.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.name === 'jus') return; const p = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : p.count; m.multiplyMatrices(inv, o.matrixWorld);
+    for (let i = 0; i < n; i += 3) {
+      a.fromBufferAttribute(p, ix ? ix.getX(i) : i).applyMatrix4(m); b.fromBufferAttribute(p, ix ? ix.getX(i + 1) : i + 1).applyMatrix4(m); c.fromBufferAttribute(p, ix ? ix.getX(i + 2) : i + 2).applyMatrix4(m);
+      const i1 = Math.max(0, Math.ceil((Math.min(a.x, b.x, c.x) - X) / FINE)), i2 = Math.min(N - 1, Math.floor((Math.max(a.x, b.x, c.x) - X) / FINE)), k1 = Math.max(0, Math.ceil((Math.min(a.z, b.z, c.z) - Z) / FINE)), k2 = Math.min(N - 1, Math.floor((Math.max(a.z, b.z, c.z) - Z) / FINE)); if (i1 > i2 || k1 > k2) continue;
+      const D = (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z); if (Math.abs(D) < 1e-12) continue;
+      for (let k = k1; k <= k2; k++) for (let j = i1; j <= i2; j++) { const px = X + j * FINE - a.x, pz = Z + k * FINE - a.z, u = (px * (c.z - a.z) - (c.x - a.x) * pz) / D, v = ((b.x - a.x) * pz - px * (b.z - a.z)) / D; if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) continue; const y = a.y + u * (b.y - a.y) + v * (c.y - a.y), q = k * N + j; if (y > H[q]) H[q] = y; }
+    }
+  });
+  return (px, pz) => { const j = Math.round((px - X) / FINE), k = Math.round((pz - Z) / FINE); return j < 0 || k < 0 || j >= N || k >= N ? HOLE : H[k * N + j]; };
+}
+/** Lets a loose thing come to rest at (x, z): of all the ways it can lean there, the one with its weight lowest, really touching what is under it. */
+export function settle(g, o, x, z, most = 0.7) {
+  o.position.set(0, 0, 0); o.updateMatrixWorld(true); const p = o.geometry.attributes.position, step = Math.max(1, Math.floor(p.count / 1200)), pts = [], mid = new THREE.Vector3(); let r = 0;
+  for (let i = 0; i < p.count; i += step) { const v = new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); pts.push(v); mid.add(v); } mid.divideScalar(pts.length); for (const v of pts) { v.sub(mid); r = Math.max(r, v.length()); }
+  const top = relief(g, x, z, r + 0.03), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), best = { y: 9, a: 0, b: 0 };
+  const sit = (a, b) => { q.setFromEuler(e.set(a, 0, b)); let y = HOLE; for (const c of pts) { v.copy(c).applyQuaternion(q); y = Math.max(y, top(x + v.x, z + v.z) - v.y); } return y; };
+  for (let w = most, n = 5; w > 0.008; w /= n === 5 ? 5 : 2.5, n = 3) { const { a, b } = best; for (let i = -n; i <= n; i++) for (let k = -n; k <= n; k++) { const A = clamp(a + w * i / n, -most, most), B = clamp(b + w * k / n, -most, most), y = sit(A, B); if (y < best.y - 1e-5) Object.assign(best, { y, a: A, b: B }); } }
+  q.setFromEuler(e.set(best.a, 0, best.b)); o.quaternion.premultiply(q); v.copy(mid).applyQuaternion(q); o.position.set(x - v.x, best.y - v.y - 0.006, z - v.z); g.add(o); o.updateMatrixWorld(true); return o;
+}
 /** On the middle of the slices: two halves of garlic, and the rosemary when that is what the cook chose. */
 export function crown(g, garnish) {
-  const lay = (o, x, z, name) => { o.castShadow = o.receiveShadow = true; o.name = name; o.position.set(x, restOn(groundOf(g), o, x, z), z); g.add(o); };
+  const lay = (o, x, z, name) => { o.castShadow = o.receiveShadow = true; o.name = name; o.userData.piece = name === 'garnish' ? 'rosemary' : 'garlic'; settle(g, o, x, z); };
   if (garnish === 'rosemary') { const p = pieceOf('rosemary'); if (p) { const o = new THREE.Mesh(...p); o.scale.setScalar(1.05); o.rotation.set(0, 0.75, 0); lay(o, -0.22, -0.46, 'garnish'); } }
-  for (const [x, z, k, a] of [[0.26, -0.68, 0.17, 0.5], [0.02, -0.3, 0.2, -0.5]]) { const o = new THREE.Mesh(half(), halfMat()); o.scale.set(k * 0.82, k * 1.05, k * 1.1); o.rotation.set(0, a, 0.12); lay(o, x, z, 'side'); }
+  for (const [x, z, k, a] of [[0.36, -0.6, 0.17, 0.5], [0.1, -0.42, 0.2, -0.5]]) { const o = new THREE.Mesh(half(), halfMat()); o.scale.set(k * 0.82, k * 1.05, k * 1.1); o.rotation.set(0, a, 0.12); lay(o, x, z, 'side'); }
 }
 // The thin slices on the slate, whatever the cook's own cuts were: [cuts along the steak, size, lean from upright, one slice to the next].
-const THIN_CUTS = [0.14, 0.185, 0.23, 0.275, 0.32, 0.365, 0.41, 0.455, 0.5, 0.545, 0.59, 0.635, 0.68, 0.725, 0.8], FAN = { size: 0.58, lean: 0.98 };
+const THIN_CUTS = [0.14, 0.185, 0.23, 0.275, 0.32, 0.365, 0.41, 0.455, 0.5, 0.545, 0.59, 0.635, 0.68, 0.725, 0.8], FAN = { size: 0.58, pitch: 0.155 };
+const v4 = new THREE.Matrix4(), TURNS = 96;
+/** A slice as a slab between its two cut faces: half its thickness, how far it reaches in each direction, and the points of both rims. */
+function sliceSlab(p) {
+  p.updateMatrixWorld(true); const q = new THREE.Vector3(), pts = []; let h = 0, y = 0, z = 0; p.traverse((m) => { if (m.isMesh) { const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) { pts.push(q.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld).clone()); } } });
+  const box = new THREE.Box3().setFromPoints(pts); y = (box.min.y + box.max.y) / 2; z = (box.min.z + box.max.z) / 2; h = Math.max(-box.min.x, box.max.x); const reach = new Float32Array(TURNS), far = [];
+  for (const c of pts) { const r = Math.hypot(c.y - y, c.z - z), t = turnOf(c.y - y, c.z - z), k = t + (c.x > 0 ? TURNS : 0); reach[t] = Math.max(reach[t], r); if (!far[k] || far[k][0] < r) far[k] = [r, c]; }
+  return { h, y, z, reach, rim: far.filter(Boolean).map((e) => e[1]), at: new THREE.Matrix4() };
+}
+const turnOf = (y, z) => Math.min(TURNS - 1, Math.floor((Math.atan2(y, z) / TAU + 0.5) * TURNS));
+/** How deep slab `a` sits in slab `b` on its left; below zero they do not touch. */
+function clash(a, b) {
+  const q = new THREE.Vector3(), inv = new THREE.Matrix4(); let deep = -9;
+  for (const [from, to, side] of [[a, b, 1], [b, a, -1]]) { inv.copy(to.at).invert().multiply(from.at); for (const c of from.rim) { q.copy(c).applyMatrix4(inv); const y = q.y - to.y, z = q.z - to.z; if (Math.hypot(y, z) < to.reach[turnOf(y, z)] * 0.98) deep = Math.max(deep, to.h - side * q.x); } }
+  return deep;
+}
 /** Served as in the photo: thin slices leaning on each other across the slate, the rest of the steak whole in front. `strip` runs from its left end to its right one: [x, z, x, z]. */
 export function served(id, sec, burn = 0) {
   const g = new THREE.Group(), [geo, skin, k] = wholeCut(id), h = skin.userData.heat, strip = [-1.3, -0.3, 1.45, -0.62], yaw = Math.atan2(strip[1] - strip[3], strip[2] - strip[0]);
   h.uBrown.value = h.uUnder.value = 1; h.uBurn.value = burn; if (h.uSec) h.uSec.value = 1; juicy(skin);
-  const whole = new THREE.Mesh(geo, skin); whole.scale.setScalar(k * 0.8); whole.rotation.y = 0.5; whole.position.set(-1.12, SLATE, 0.72); whole.castShadow = whole.receiveShadow = true; g.add(whole);
+  const whole = new THREE.Mesh(geo, skin); whole.scale.setScalar(k * 0.8); whole.rotation.y = 0.5; whole.position.set(-1.14, SLATE, 0.8); whole.castShadow = whole.receiveShadow = true; whole.userData.piece = 'whole'; g.add(whole);
   const cut = cookedCut(THIN_CUTS, sec, burn), n = cut.g.children.length, v = new THREE.Vector3(); for (const p of [...cut.g.children]) p.children.forEach((o) => { juicy(o.material); });
-  [...cut.g.children].forEach((p, i) => {
-    const last = i === n - 1, u = i / (n - 1), o = new THREE.Group(); p.position.set(0, 0, 0); o.add(p); p.rotation.z = last ? 0.35 : FAN.lean + 0.1 * Math.sin(i * 2.3); p.rotation.y = 0; p.scale.setScalar(FAN.size); o.rotation.y = yaw + 0.07 * Math.sin(i * 1.7 + 1);
-    o.updateMatrixWorld(true); let low = 9; o.traverse((q) => { if (!q.isMesh) return; const at = q.geometry.attributes.position; for (let j = 0; j < at.count; j += 3) low = Math.min(low, v.fromBufferAttribute(at, j).applyMatrix4(q.matrixWorld).y); });
-    o.position.set(mix(strip[0], strip[2], u), SLATE - low - 0.006, mix(strip[1], strip[3], u) + 0.03 * Math.sin(i * 2.9)); g.add(o);
+  // Each one stands on its lower edge and falls to the left until it meets the one before; only the first lies flat.
+  const all = [...cut.g.children].slice(1, -1), along = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), low = new THREE.Vector3(); let foot = 0, from = 0, prev = null;
+  const row = all.map((p, i) => {
+    const o = new THREE.Group(); p.position.set(0, 0, 0); p.rotation.set(0, 0, 0); p.scale.setScalar(FAN.size); const s = sliceSlab(p); o.add(p); o.rotation.y = yaw + 0.05 * Math.sin(i * 1.7 + 1);
+    const lay = (lean) => {
+      p.rotation.z = lean; o.position.set(0, 0, 0); o.updateMatrixWorld(true); s.at.makeRotationZ(lean).premultiply(v4.makeRotationY(o.rotation.y)); low.set(0, 9, 0); let right = -9, left = 9;
+      for (const q of s.rim) { v.copy(q).applyMatrix4(s.at); if (v.y < low.y) low.copy(v); right = Math.max(right, v.dot(along)); left = Math.min(left, v.dot(along)); }
+      const u = prev ? foot - low.dot(along) : 0, w = 0.02 * Math.sin(i * 2.9); o.position.set(along.x * u - along.z * w, SLATE - low.y - 0.004, along.z * u + along.x * w); s.at.setPosition(o.position); return [left, right];
+    };
+    if (!prev) { const [left, right] = lay(Math.PI / 2); from = left; foot = right; } else { let a = 0.2, b = 1.5; for (let t = 0; t < 14; t++) { const m = (a + b) / 2; lay(m); if (clash(s, prev) > 0.002) b = m; else a = m; } lay(a); }
+    foot += FAN.pitch; prev = s; o.userData.piece = 'slice'; o.updateMatrixWorld(true); g.add(o); return o;
   });
+  const mid = (from + foot - FAN.pitch) / 2; for (const o of row) { o.position.x += (strip[0] + strip[2]) / 2 - along.x * mid; o.position.z += (strip[1] + strip[3]) / 2 - along.z * mid; }
   // The juice that ran out while it rested: rosier the rarer it is. It lies flat on the slate under the slices.
   const done = clamp((sec - 4) / 6, 0, 1), jus = new THREE.Mesh(kept('jusgeo', () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), new THREE.MeshPhysicalMaterial({ color: C('#3c0f07').lerp(C('#2e1509'), done), alphaMap: jusTex(), transparent: true, opacity: mix(0.8, 0.5, done), roughness: 0.14, clearcoat: 0.92, clearcoatRoughness: 0.1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }));
   jus.scale.set(3.5, 1, 1.25); jus.rotation.y = yaw; jus.position.set(0.05, SLATE + 0.004, -0.36); jus.receiveShadow = true; jus.renderOrder = 1; jus.name = 'jus'; g.add(jus);
