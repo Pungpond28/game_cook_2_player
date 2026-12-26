@@ -6,7 +6,7 @@ import { Net, createRoom } from './net.js';
 import { Solo } from './solo.js';
 import { Echo } from './echo.js';
 import { loadModels, loadShapes } from './assets.js';
-import { loadBeef } from './steak.js';
+import { loadBeef, scan, stone } from './steak.js';
 import { loadBottles, loadGrill, loadPan, loadPrawn } from './models.js';
 import { loadPeel } from './peel.js';
 import { CREDITS } from './credits.js';
@@ -54,7 +54,7 @@ function message(m) {
 const idsIn = (o, out = new Set()) => { if (typeof o === 'string') out.add(o); else if (o && typeof o === 'object') Object.values(o).forEach((x) => idsIn(x, out)); return out; };
 const ALSO = { rice: ['rice'], side: ['rice'], noodle: ['thin_noodle'], sushi: ['rice'], dessert: ['sticky_rice'], burger: ['bun', 'tomato', 'lettuce'], skewer: ['cucumber'], pakbung: ['garlic', 'chili'], steak: ['rosemary', 'garlic', 'slate', 'ramekin', 'pepper_sauce', 'cherry', 'broccoli3', 'spears', 'mushroom', 'carrot'] }; // on the plate without being in the recipe
 let preloaded = null; loadModels(['board']); loadShapes(['turner', 'chef']); loadBottles();
-function preload(v) { const d = playing() && v.dish; if (d && d !== preloaded) { preloaded = d; const x = dishById(d); loadModels([...idsIn(x), ...(ALSO[x.look[0]] ?? []), ...(x.look[2] ?? [])]); if (idsIn(x).has('shrimp')) loadPrawn(); if (x.steps.some((t) => t[1] === 'grill')) loadGrill(); if (x.steps.some((t) => t[1] === 'pan')) { loadPan(); loadShapes(['paddle', 'cutlery']); } if (x.steps.some((t) => t[3] === 'sear')) loadBeef(); for (const id of ['garlic', 'onion']) if (idsIn(x).has(id)) loadPeel(id); } if (v.task) loadModels([...idsIn(v.task)]); }
+function preload(v) { const d = playing() && v.dish; if (d && d !== preloaded) { preloaded = d; const x = dishById(d); loadModels([...idsIn(x), ...(ALSO[x.look[0]] ?? []), ...(x.look[2] ?? [])]); if (idsIn(x).has('shrimp')) loadPrawn(); if (x.steps.some((t) => t[1] === 'grill')) loadGrill(); if (x.steps.some((t) => t[1] === 'pan')) { loadPan(); loadShapes(['paddle', 'cutlery']); scan('carrot_cut', true); stone(); } if (x.steps.some((t) => t[3] === 'sear')) loadBeef(); for (const id of ['garlic', 'onion']) if (idsIn(x).has(id)) loadPeel(id); } if (v.task) loadModels([...idsIn(v.task)]); }
 function onView(v) {
   const old = S.v, now = performance.now(), fresh = !old || old.n !== v.n || old.phase !== v.phase;
   if (!old || old.n !== v.n) { kitchen.forget(); station.key = null; }

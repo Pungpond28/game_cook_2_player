@@ -188,6 +188,8 @@
 | Cashew | ScanSource 3D | https://sketchfab.com/3d-models/886580e057f442de8d662c57e8aab76d | CC BY 4.0 |
 | Asparago | ale5sia | https://sketchfab.com/3d-models/fa24dafc04ef4d8a81e0f3fe22512264 | CC BY 4.0 |
 | LeafSet005, 018, 022, 023, 025 | ambientCG | https://ambientcg.com/list?q=LeafSet | CC0 |
+| FoodCrossSectionSet001, 002 | ambientCG | https://ambientcg.com/list?q=FoodCrossSection | CC0 |
+| Rock035 (ผิวจานหิน rock*.webp) | ambientCG | https://ambientcg.com/view?id=Rock035 | CC0 |
 | Chopsticks | IronEqual | https://sketchfab.com/3d-models/68c4352aba1c4301ab409c15ce41ac66 | CC BY 4.0 |
 | PB121 Butter Mid | SCANIMAT | https://sketchfab.com/3d-models/291b81868a8d4f97beffc64cb9eed6d3 | CC BY 4.0 |
 | Corn | tsutomu.saito | https://sketchfab.com/3d-models/2cb1ab1a393448e1ace72808c5b1d505 | CC BY 4.0 |

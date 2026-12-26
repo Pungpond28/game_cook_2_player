@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { loadShapes, partsOf, pieceOf } from './assets.js';
 import { cloveShape, garlicFlesh } from './peel.js';
 import { between, ripple } from './models.js';
+import { vegetables } from './sides.js';
 
 const TAU = Math.PI * 2, C = (h) => new THREE.Color(h), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, soft = (t) => t * t * (3 - 2 * t);
 const hash = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
@@ -114,7 +115,7 @@ float mH, mGloss, mCoat, mCoatR;
 }
 
 // Beef is a real rib steak, scanned: raw, its colour is the scan's and nothing else. Heat only darkens it, and keeps every fibre and fat seam.
-const scan = (file, srgb) => { if (!pics.has(file)) pics.set(file, new THREE.TextureLoader().load(`./models/${file}.webp`, (t) => { t.needsUpdate = true; })); const t = pics.get(file); t.flipY = false; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+export const scan = (file, srgb) => { if (!pics.has(file)) pics.set(file, new THREE.TextureLoader().load(`./models/${file}.webp`, (t) => { t.needsUpdate = true; })); const t = pics.get(file); t.flipY = false; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
 export const loadBeef = () => { scan('s_ribeye', true); scan('s_ribeye_n'); scan('s_tray', true); scan('s_tray_n'); scan('s_slices', true); return loadShapes(['ribeye', 'tray', 'tongs']); };
 /** The wooden board a steak is seasoned, rested and served on: "Cutting Board Asset (ver.2)" by Kless (see credits.js). Its top lies at TRAY. */
 export const TRAY = 0.2;
@@ -266,32 +267,29 @@ const jusTex = () => kept('justex', () => {
 });
 /** The black slate a steak is served on. Its top lies at SLATE. */
 export const SLATE = 0.1;
+/** Dark veined stone laid flat over the scanned slate; the scan keeps its shape, its edge and its own relief under the polish. */
+const stoneGeo = (e) => kept('stonegeo', () => { const g = e.clone(), P = g.attributes.position, uv = new Float32Array(P.count * 2); g.setAttribute('uv1', g.attributes.uv); g.deleteAttribute('tangent'); for (let i = 0; i < P.count; i++) { uv[i * 2] = P.getX(i) * 1.5 + P.getY(i) * 2; uv[i * 2 + 1] = P.getZ(i) * 1.5 + P.getY(i) * 2; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g; });
+export function stone(own) {
+  const [map, normalMap, roughnessMap] = [['rock', true], ['rock_n'], ['rock_r']].map((a) => { const t = scan(...a); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; }); if (!own) return null;
+  return kept('stone', () => { const under = own.normalMap?.clone() ?? null; if (under) under.channel = 1; return new THREE.MeshPhysicalMaterial({ map, color: '#7f868f', normalMap, normalScale: new THREE.Vector2(0.7, 0.7), roughnessMap, roughness: 0.8, clearcoat: 0.45, clearcoatRoughness: 0.36, clearcoatNormalMap: under, envMapIntensity: 1.2 }); });
+}
 export function makeSlate() {
   const g = new THREE.Group(), p = pieceOf('slate');
   if (!p) return g; // it is drawn again when the scan is here
-  const o = new THREE.Mesh(...p), k = 4.55, b = p[0].boundingBox ?? (p[0].computeBoundingBox(), p[0].boundingBox); o.scale.setScalar(k); o.rotation.y = Math.PI / 2; o.position.y = SLATE - b.max.y * k; o.castShadow = o.receiveShadow = true; g.add(o); return g;
+  const o = new THREE.Mesh(stoneGeo(p[0]), stone(p[1])), k = 4.55, b = p[0].boundingBox ?? (p[0].computeBoundingBox(), p[0].boundingBox); o.scale.setScalar(k); o.rotation.y = Math.PI / 2; o.position.y = SLATE - b.max.y * k; o.castShadow = o.receiveShadow = true; g.add(o); return g;
 }
-// What lies round the steak: [scan, x, z, longest side, turn, tip, roll].
-const ROUND = [
-  ['cherry', 1.76, 0.02, 0.32, 0.6], ['cherry', 1.5, 0.74, 0.31, 2.4], ['cherry', 0.62, 1.0, 0.3, 4.1], ['broccoli3', 1.6, 0.38, 0.56, 0.4], ['broccoli3', 0.98, 1.02, 0.52, 2.2],
-  ['mushroom', 1.24, 0.06, 0.36, 0.5], ['spears', 1.42, 1.08, 0.85, 1.25], ['carrot', 1.08, 0.46, 0.62, 0.9],
-];
 /** The small black bowl of pepper sauce, `w` wide. */
 export function sauceCup(w) {
   const g = new THREE.Group(), bowl = pieceOf('ramekin'), top = pieceOf('pepper_sauce'), add = (geo, m, y, k) => { const o = new THREE.Mesh(geo, m); o.scale.setScalar(k); o.position.y = y; o.castShadow = o.receiveShadow = true; g.add(o); return o; }; if (!bowl || !top) return g;
   const h = bowl[0].boundingBox ?? (bowl[0].computeBoundingBox(), bowl[0].boundingBox), at = w * 0.33; add(bowl[0], bowl[1], -h.min.y * w, w);
-  const topMat = kept('saucegloss', () => { const m = new THREE.MeshPhysicalMaterial({ map: top[1].map ?? null, normalMap: top[1].normalMap ?? null, color: '#a08a78', roughness: 0.2, clearcoat: 0.85, clearcoatRoughness: 0.14, envMapIntensity: 1.25 }); return m; });
+  const topMat = kept('saucegloss', () => { const m = new THREE.MeshPhysicalMaterial({ map: top[1].map ?? null, normalMap: top[1].normalMap ?? null, color: '#5a5752', roughness: 0.2, clearcoat: 0.85, clearcoatRoughness: 0.14, envMapIntensity: 1.25 }); return m; });
   add(top[0], topMat, at, w * 0.78).castShadow = false;
-  const pool = add(kept('pool', () => new THREE.CircleGeometry(0.403, 64).rotateX(-Math.PI / 2)), kept('poolmat', () => new THREE.MeshPhysicalMaterial({ color: '#6e4c30', roughness: 0.14, clearcoat: 0.92, clearcoatRoughness: 0.1, bumpMap: ripple(), bumpScale: 0.9, envMapIntensity: 1.3 })), w * 0.285, w);
+  const pool = add(kept('pool', () => new THREE.CircleGeometry(0.403, 64).rotateX(-Math.PI / 2)), kept('poolmat', () => new THREE.MeshPhysicalMaterial({ color: '#40301f', roughness: 0.14, clearcoat: 0.92, clearcoatRoughness: 0.1, bumpMap: ripple(), bumpScale: 0.9, envMapIntensity: 1.3 })), w * 0.285, w);
   pool.castShadow = false; return g;
 }
 /** The vegetables and the pepper sauce, always the same ones and always there together, so they never say which garnish is right. */
 export function beside(g) {
-  const cup = sauceCup(0.8); cup.position.set(0.32, SLATE - 0.004, 0.42); cup.name = 'side'; g.add(cup);
-  for (const [id, x, z, k, turn = 0, tip = 0, roll = 0] of ROUND) {
-    const p = pieceOf(id, true); if (!p) continue; const o = new THREE.Mesh(...p); o.scale.setScalar(k); o.rotation.set(tip, turn, roll, 'YXZ'); o.castShadow = o.receiveShadow = true; o.name = 'side'; o.userData.piece = id;
-    const low = new THREE.Box3().setFromObject(o, true).min.y; o.position.set(x, SLATE - low - 0.008, z); g.add(o);
-  }
+  const cup = sauceCup(0.8); cup.position.set(0.32, SLATE - 0.004, 0.42); cup.name = 'side'; g.add(cup); vegetables(g);
 }
 /** One peeled clove cut in two and roasted: the photographed flesh, golden, with toasted patches. */
 export const half = () => kept('half', () => {

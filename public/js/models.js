@@ -783,9 +783,8 @@ const bananaMat = () => geo('bananaM', () => { const c = document.createElement(
 // Dark lacquered chopsticks with a gold band and pale gold ends.
 const lacquer = (e) => geo('lacquer', () => { const g = e.clone(), p = g.attributes.position, c = new Float32Array(p.count * 3), q = new THREE.Color(); for (let i = 0; i < p.count; i++) { const x = p.getX(i); q.set(x > 0.4 ? '#b8904e' : x > 0.372 ? '#e0b250' : '#2c1710'); q.toArray(c, i * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; });
 /** What lies on the table around a finished dish: chopsticks across the rim, two chillies out of focus behind. */
-export function makeSetting(sticks, thai, cutlery) {
+export function makeSetting(sticks, thai) {
   const g = new THREE.Group();
-  if (cutlery) loadShapes(['cutlery']).then(() => { const p = partsOf('cutlery'), m = mat('#d5dadf', { metalness: 1, roughness: 0.2, envMapIntensity: 1.15 }); if (p) for (const [k, z, a] of [['fork', 2.2, 0.1], ['knife', 2.52, 0.06]]) { const e = p[k]; e.computeBoundingBox(); const c = e.boundingBox.getCenter(new THREE.Vector3()), o = new THREE.Group(); mesh(e, m, -c.x, -e.boundingBox.min.y, -c.z, o); o.scale.setScalar(5.4); o.position.set(0.1, 0.004, z); o.rotation.y = -Math.PI / 2 + a; g.add(o); } }); // a fork and a knife, laid in front of the plate
   if (sticks) loadModels(['chopsticks']).then(() => { const s = bareOf('chopsticks'); if (!s) return; const c = s.clone(); c.geometry = lacquer(s.geometry); c.scale.setScalar(3.6); c.position.set(-1.5, 0.36, 0.12); c.rotation.set(0, 1.42 + Math.PI, 0); g.add(c); });
   if (thai) loadModels(['chili']).then(() => { for (const [x, z, a] of [[1.75, -2.2, 0.5], [2.15, -1.95, 0.9]]) { const s = bareOf('chili'); if (!s) return; const c = new THREE.Group(), p = s.clone(); p.material = geo('chiliDim', () => { const m = s.material.clone(); m.color.multiplyScalar(0.5); return m; }); p.rotation.set(Math.PI / 2, 0, 0); p.scale.setScalar(1.15); c.add(p); c.rotation.y = a; const b = new THREE.Box3().setFromObject(c); c.position.set(x, -b.min.y, z); g.add(c); } });
   return g;
