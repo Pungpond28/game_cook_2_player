@@ -15,3 +15,4 @@ dialog{background:#26201b;color:inherit;border:1px solid #54483d;border-radius:1
 /* the game keeps its size behind the models page: it draws that page's pictures, and a frame of no size draws nothing */
 main#plate[hidden] { display: grid !important; visibility: hidden; position: fixed; inset: 54px 0 0; z-index: -1; pointer-events: none; }
 #look{max-height:150px;object-fit:contain}
+#bringform > :has(#dobring) { position: sticky; bottom: -18px; padding: 12px 0 18px; margin-bottom: -18px; background: #26201b; }
