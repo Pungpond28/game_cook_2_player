@@ -4,12 +4,14 @@ import { rng } from './textures.js';
 
 const W = 1024, H = 640;
 
-export function marketTexture() {
+/** `o`: the owner's sky and lamp colours, how dark, how bright, how many and how big the lights are (see BACK in dress.js). */
+export function marketTexture({ sky: top = null, lamp = null, dark = 1, glow: shine = 1, many = 1, big: wide = 1 } = {}) {
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const g = c.getContext('2d'), r = rng('market');
   const sky = g.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0, '#2b2526'); sky.addColorStop(0.3, '#44291f'); sky.addColorStop(0.62, '#4a2718'); sky.addColorStop(1, '#24140d');
+  const q = new THREE.Color(), tone = (hex, k) => (top || dark !== 1 ? '#' + (top ? q.set(top).multiplyScalar(k * dark) : q.set(hex).multiplyScalar(dark)).getHexString() : hex);
+  sky.addColorStop(0, tone('#2b2526', 0.5)); sky.addColorStop(0.3, tone('#44291f', 0.85)); sky.addColorStop(0.62, tone('#4a2718', 1)); sky.addColorStop(1, tone('#24140d', 0.35));
   g.fillStyle = sky; g.fillRect(0, 0, W, H);
   g.globalCompositeOperation = 'lighter';
   const glow = (x, y, R, rgb, a) => {
@@ -24,9 +26,10 @@ export function marketTexture() {
     g.fillStyle = q; g.fillRect(x - R, y - R, R * 2, R * 2);
   };
   const warm = ['255,150,62', '255,124,44', '255,190,92', '236,170,70'], odd = ['206,196,96', '150,110,190', '110,130,200'];
-  for (const [x, y, R, rgb, a] of [[180, 260, 360, '190,84,40', 0.34], [520, 40, 300, '84,96,140', 0.2], [860, 280, 360, '190,90,44', 0.34]]) glow(x, y, R, rgb, a);
+  if (lamp) { const [R, G, B] = [1, 3, 5].map((i) => parseInt(lamp.slice(i, i + 2), 16)), shade = (k, w) => [R, G, B].map((v) => Math.round(Math.min(255, v * k + (255 - v) * w))).join(','); warm.splice(0, 4, shade(1, 0), shade(0.85, 0), shade(1, 0.3), shade(0.92, 0.12)); odd.splice(0, 3, shade(0.8, 0.2), shade(0.6, 0.1), shade(0.7, 0.35)); }
+  for (const [x, y, R, rgb, a] of [[180, 260, 360, '190,84,40', 0.34], [520, 40, 300, '84,96,140', 0.2], [860, 280, 360, '190,90,44', 0.34]]) glow(x, y, R, lamp && rgb !== '84,96,140' ? warm[1] : rgb, (top && !lamp ? a * 0.35 : lamp ? a * 0.6 : a) * Math.min(2, shine));
   // Few, large and soft: the street is far behind the plate.
-  for (let i = 0; i < 130; i++) { const big = r() ** 1.6, R = 9 + big * 27; disc(r() * W, 6 + r() * 340, R, r() < 0.86 ? warm[(r() * 4) | 0] : odd[(r() * 3) | 0], (0.2 + r() * 0.42) * (1 - big * 0.4)); }
+  for (let i = 0; i < 130 * many; i++) { const big = r() ** 1.6, R = (9 + big * 27) * wide; disc(r() * W, 6 + r() * 340, R, r() < 0.86 ? warm[(r() * 4) | 0] : odd[(r() * 3) | 0], Math.min(1, (0.2 + r() * 0.42) * (1 - big * 0.4) * shine)); }
   g.globalCompositeOperation = 'source-over';
   const low = g.createLinearGradient(0, H * 0.55, 0, H);
   low.addColorStop(0, 'rgba(20,10,8,0)'); low.addColorStop(1, 'rgba(20,10,8,.6)');
@@ -39,9 +42,10 @@ export function marketTexture() {
 
 // Fill the view without stretching, keeping the lights at the top.
 export function coverFit(t, aspect) {
-  const a = t.userData.aspect;
+  const a = t.userData.aspect, [x = 0, y = 0, zoom = 1] = t.userData.at ?? [];
   if (aspect > a) { t.repeat.set(1, a / aspect); t.offset.set(0, 1 - a / aspect); }
   else { t.repeat.set(aspect / a, 1); t.offset.set((1 - aspect / a) / 2, 0); }
+  if (x || y || zoom !== 1) { const w = t.repeat.x / zoom, h = t.repeat.y / zoom, in1 = (v, room) => Math.min(room, Math.max(0, v)); t.offset.set(in1(t.offset.x + (t.repeat.x - w) / 2 - x, 1 - w), in1(t.offset.y + t.repeat.y - h + y, 1 - h)); t.repeat.set(w, h); } // never past the picture's edge
 }
 
 // What the knife's blade mirrors: a dim room with tall narrow lights all round, so that wherever it turns a streak runs along the steel.

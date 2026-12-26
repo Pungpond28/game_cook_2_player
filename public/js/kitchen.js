@@ -19,6 +19,7 @@ import { counterMaps } from './textures.js';
 import { flameMap, makeSteam } from './air.js';
 import { Oil } from './oil.js';
 import { tipOut, sprinkle as dropOn } from './serve.js';
+import { dress } from './dress.js';
 import { marketTexture, coverFit, lampRoom, bladeRoom } from './backdrop.js';
 import { ITEMS, SAUCES } from './dishes.js';
 import { wholeCut, half, halfMat } from './steak.js';
@@ -165,7 +166,7 @@ export class Kitchen {
 
   // ---- Building a station ----
   show(desc) {
-    this.clear(); this.desc = desc; this.dish = desc.dish ?? dishOfLook(desc.look)?.id; this.burn = this.burnTo = desc.burn ?? 0; const s = this.stage, k = desc.kind; this.top.material = this.rail.material = this.woods[k === 'dish' || k === 'plate' ? 'planks' : 'wood']; this.rail.visible = this.brass.visible = k !== 'dish' && k !== 'plate'; this.props.visible = !['dish', 'plate', 'pick'].includes(k); const pb = this.props.getObjectByName('propBottles'); if (pb) pb.visible = k !== 'season'; this.hero = new THREE.Group(); s.add(this.hero); this.box = null; this.steamAt = null; this.spinning = false;
+    this.clear(); this.desc = desc; this.dish = desc.dish ?? dishOfLook(desc.look)?.id; dress(this); this.burn = this.burnTo = desc.burn ?? 0; const s = this.stage, k = desc.kind; this.top.material = this.rail.material = this.woods[k === 'dish' || k === 'plate' ? 'planks' : 'wood']; this.rail.visible = this.brass.visible = k !== 'dish' && k !== 'plate'; this.props.visible = !['dish', 'plate', 'pick'].includes(k); const pb = this.props.getObjectByName('propBottles'); if (pb) pb.visible = k !== 'season'; this.hero = new THREE.Group(); s.add(this.hero); this.box = null; this.steamAt = null; this.spinning = false;
     if (k === 'chop') {
       this.board = makeBoard(); this.hero.add(this.board); this.contact(this.board); this.box = [2.3, 1.5, 2.15]; this.food = null; this.cutting = tagged(new THREE.Group(), 'item:' + desc.item); this.cutting.position.y = 0.42; this.cutting.rotation.y = SLANT; this.hero.add(this.cutting);
       this.bowls = [-1, 1].map((k) => { const b = dishOf(BOWL.r, BOWL.h); b.position.set(k * BOWL.x, 0, BOWL.z); this.hero.add(b); this.contact(b); return b; }); // on the left what goes into the pan, on the right the peel
@@ -353,7 +354,7 @@ export class Kitchen {
   aim() {
     const m = this.tipView ? this.near : 0, a = this.view, b = this.tipView, mix = (x, y) => x + (y - x) * m, { d, t, ox, oy, pts } = m ? { d: mix(a.d, b.d), t: a.t.clone().lerp(b.t, m), ox: mix(a.ox, b.ox), oy: mix(a.oy, b.oy), pts: a.pts } : a;
     this.aimAt(t, d * this.viewDist, this.camYaw, (m ? mix(this.pitch, b.pitch) : this.pitch) + this.viewPitch); this.cam.setViewOffset(this.w, this.h, ox, oy, this.w, this.h); this.cam.updateProjectionMatrix();
-    const s = this.sun, c = s.shadow.camera, R = Math.max(this.tray && this.desc.kind === 'cook' ? 2.6 : 4, ...pts.map((p) => Math.hypot(p[0] - t.x, p[2] - t.z) + 0.6)); s.position.set(t.x + 3.2, 10.5, t.z - 2.6); s.target.position.copy(t); c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 30; c.updateProjectionMatrix();
+    const s = this.sun, c = s.shadow.camera, R = Math.max(this.tray && this.desc.kind === 'cook' ? 2.6 : 4, ...pts.map((p) => Math.hypot(p[0] - t.x, p[2] - t.z) + 0.6)); s.position.set(t.x + this.sunAt[0], this.sunAt[1], t.z + this.sunAt[2]); s.target.position.copy(t); c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 30; c.updateProjectionMatrix();
     { const ray = new THREE.Raycaster(), at = (y) => { ray.setFromCamera({ x: 0, y: 1 - y / this.h * 2 }, this.cam); const o = ray.ray.origin, k = ray.ray.direction; return k.y < -0.02 ? o.z - o.y / k.y * k.z : -99; }; // the edge shows a little under the top line, but always behind what stands on the table
       const back = Math.min(this.bowls ? BOWL.z - BOWL.r : 9, ...pts.map((p) => p[2])); this.bench.position.z = Math.min(back - 0.35, Math.max(at(this.rect.y + (this.desc.kind === 'dish' ? this.rect.h * 0.3 : this.desc.kind === 'cook' && this.h > this.w ? this.rect.h * 0.2 : Math.min(46, this.rect.h * 0.09) * (1 - m) + this.h * 0.3 * m)), -14)); }
     if (this.desc.kind === 'cook') {
