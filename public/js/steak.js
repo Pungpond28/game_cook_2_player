@@ -116,7 +116,10 @@ float mH, mGloss, mCoat, mCoatR;
 
 // Beef is a real rib steak, scanned: raw, its colour is the scan's and nothing else. Heat only darkens it, and keeps every fibre and fat seam.
 export const scan = (file, srgb) => { if (!pics.has(file)) pics.set(file, new THREE.TextureLoader().load(`./models/${file}.webp`, (t) => { t.needsUpdate = true; })); const t = pics.get(file); t.flipY = false; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
-export const loadBeef = () => { scan('s_ribeye', true); scan('s_ribeye_n'); scan('s_tray', true); scan('s_tray_n'); scan('s_slices', true); return loadShapes(['ribeye', 'tray', 'tongs']); };
+export const loadBeef = () => { scan('s_ribeye', true); scan('s_ribeye_n'); scan('s_tray', true); scan('s_tray_n'); scan('s_slices', true); return loadShapes(['ribeye', 'tray', 'tongs']).then((r) => { sliceAhead(); return r; }); };
+/** Cuts the plate's slices beforehand, one at a time with a breath between, so serving never has to wait for them. */
+let ahead = false;
+function sliceAhead(i = 0) { const rib = partsOf('ribeye')?.steak; if (!rib || (!i && ahead)) return; ahead = true; ribCut(rib, THIN_CUTS, 4, 0, true, i); if (i < THIN_CUTS.length) setTimeout(sliceAhead, 80, i + 1); }
 /** The wooden board a steak is seasoned, rested and served on: "Cutting Board Asset (ver.2)" by Kless (see credits.js). Its top lies at TRAY. */
 export const TRAY = 0.2;
 export function makeTray() {
@@ -128,8 +131,8 @@ export function makeTray() {
   return g;
 }
 /** A cooked steak on the board, sliced at `cuts` (0..1 along it): the crust outside, the doneness inside. */
-export function cookedCut(cuts, sec, burn = 0) {
-  const rib = partsOf('ribeye')?.steak; if (rib) return ribCut(rib, cuts, sec, burn);
+export function cookedCut(cuts, sec, burn = 0, torn = false) {
+  const rib = partsOf('ribeye')?.steak; if (rib) return ribCut(rib, cuts, sec, burn, torn);
   const g = new THREE.Group(), k = 1.34, L = SHAPE.beef.long * 2 * k, edges = [0, ...cuts, 1], m = meatSkin('beef', { sec });
   for (let i = 0; i < edges.length - 1; i++) {
     const a = edges[i] * 2 - 1, b = edges[i + 1] * 2 - 1, geo = meatGeo('beef', a, b).clone().scale(k, k, k); geo.computeBoundingBox();
@@ -206,22 +209,44 @@ const face = (i) => kept('face' + i, () => {
   for (let q = 0; q < 72; q++) if (!far[q]) far[q] = far[(q + 71) % 72] || 0.6;
   return (ang, k) => { const r = far[Math.floor(((ang / TAU + 1) % 1) * 72) % 72] * k, a = Math.cos(ang) * r * W, b = Math.sin(ang) * r * H; return [(mid.x + a * co - b * si) / 1024, (mid.z + a * si + b * co) / 1024]; };
 });
+/** Normals shared by the corners with the same number in `ids`. */
+function smooth(geo, ids) {
+  geo.computeVertexNormals(); const M = geo.attributes.normal.array, sum = new Float32Array((ids.reduce((a, b) => Math.max(a, b), 0) + 1) * 3);
+  ids.forEach((q, i) => { for (let c = 0; c < 3; c++) sum[q * 3 + c] += M[i * 3 + c]; });
+  ids.forEach((q, i) => { const x = sum[q * 3], y = sum[q * 3 + 1], z = sum[q * 3 + 2], l = Math.hypot(x, y, z) || 1; M[i * 3] = x / l; M[i * 3 + 1] = y / l; M[i * 3 + 2] = z / l; });
+}
+/** Real meat gives under the knife: slice `i` draws in unevenly round its outline and its cut edges pull back, so no two rims match. Works on a point of the slab (x from `a` to `b`); only ever inwards, so slices still lie against each other. */
+function tear(i, a, b, cy, cz) {
+  const w = b - a, s = i * 7.31;
+  return (v, f) => {
+    const y = v.y - cy, z = v.z - cz, r = Math.hypot(y, z) || 1, cu = y / r, cv = z / r, t = clamp((v.x - a) / w, 0, 1), f3 = f * f * f;
+    const wave = 0.5 + 0.5 * noise(cu * 1.7 + s, cv * 1.7, 3.1), nick = noise(cu * 5 + s, cv * 5, t * 1.4), fine = noise(cu * 13, cv * 13 + s, t * 2.5), d = f3 * (0.05 * wave + 0.05 * Math.max(0, nick) + 0.014 * (0.5 + 0.5 * fine));
+    v.y -= cu * Math.min(d, r * 0.3); v.z -= cv * Math.min(d, r * 0.3);
+    const pull = (end) => 0.05 * (0.5 + 0.5 * noise(y * 9 + s, z * 9, end * 5)) + f3 * f3 * (0.1 + 0.26 * (0.5 + 0.5 * noise(cu * 4 + s, cv * 4, 9 + end * 5)) + 0.1 * Math.max(0, noise(cu * 11 + s, cv * 11, 2 + end * 5)));
+    v.x += w * (pull(0) * (1 - t) - pull(1) * t); return v;
+  };
+}
 /** The scanned steak itself, cut at `cuts`: its own crust outside, the picture of a real cut inside. */
-function ribCut(rib, cuts, sec, burn) {
-  const g = new THREE.Group(), k = 1.3, N = 72, edges = [0, ...cuts, 1], whole = kept('ribflat', () => (rib.index ? rib.toNonIndexed() : rib)), out = ribSkin({ brown: 1 }), m = sliceSkin(sec);
+function ribCut(rib, cuts, sec, burn, torn, only = -1) {
+  const g = new THREE.Group(), k = 1.3, N = torn ? 144 : 72, edges = [0, ...cuts, 1], whole = kept('ribflat', () => (rib.index ? rib.toNonIndexed() : rib)), out = ribSkin({ brown: 1 }), m = sliceSkin(sec);
   out.userData.heat.uBurn.value = m.userData.heat.uBurn.value = burn;
   for (let i = 0; i < edges.length - 1; i++) {
-    const a = edges[i] * 2 - 1, b = edges[i + 1] * 2 - 1, seg = [[], []], [crust] = between([whole], i ? a : -9, i < edges.length - 2 ? b : 9, false, seg), p = new THREE.Group(), pos = [], uv = [], nor = [], side = [], deep = [];
+    if (only >= 0 && i !== only) continue;
+    const a = edges[i] * 2 - 1, b = edges[i + 1] * 2 - 1, p = new THREE.Group(), make = () => {
+    const seg = [[], []], [crust] = between([whole], i ? a : -9, i < edges.length - 2 ? b : 9, false, seg), pos = [], uv = [], nor = [], side = [], deep = [], ids = [], bb = new THREE.Box3().setFromBufferAttribute(crust.attributes.position), give = torn && tear(i, Math.max(a, bb.min.x), Math.min(b, bb.max.x), (bb.min.y + bb.max.y) / 2, (bb.min.z + bb.max.z) / 2), v = new THREE.Vector3();
+    if (give) { const P = crust.attributes.position, met = new Map(); for (let q = 0; q < P.count; q++) { v.fromBufferAttribute(P, q); const key = `${v.x},${v.y},${v.z}`; let w = met.get(key); if (!w) met.set(key, w = give(v, 1).clone()); P.setXYZ(q, w.x, w.y, w.z); } } // corners shared by triangles are worked out once
     seg.forEach((s, end) => {
       if (s.length < 6) return; const x = end ? b : a, ys = s.map((q) => q[1]), zs = s.map((q) => q[2]), cy = (Math.min(...ys) + Math.max(...ys)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2, hy = Math.max(...ys) - cy || 1, hz = Math.max(...zs) - cz || 1, far = new Float32Array(N), at = face((i + end) % 2 ? 2 : 3);
       for (let j = 0; j + 1 < s.length; j += 2) for (const t of [0, 0.25, 0.5, 0.75, 1]) { const y = (mix(s[j][1], s[j + 1][1], t) - cy) / hy, z = (mix(s[j][2], s[j + 1][2], t) - cz) / hz, q = Math.round(((Math.atan2(y, z) / TAU + 1) % 1) * N) % N; far[q] = Math.max(far[q], Math.hypot(y, z)); }
       for (let q = 0; q < N; q++) if (!far[q]) { let l = 1, r = 1; while (l < N && !far[(q + N - l) % N]) l++; while (r < N && !far[(q + r) % N]) r++; far[q] = mix(far[(q + N - l) % N], far[(q + r) % N], l / (l + r)) || 0.9; }
-      const rings = [0, 0.35, 0.65, 0.85, 0.96, 1], put = (r, q) => { const f = rings[r], n = (q % N) / N * TAU, R = far[q % N] * f; pos.push(x, cy + Math.sin(n) * R * hy, cz + Math.cos(n) * R * hz); uv.push(...at(n, f * 0.985)); nor.push(end ? 1 : -1, 0, 0); side.push(r === 5 ? 0.7 : 0); deep.push(1 - f); };
-      for (let r = 0; r < 5; r++) for (let q = 0; q < N; q++) { const quad = [[r, q], [r + 1, q], [r + 1, q + 1], [r, q], [r + 1, q + 1], [r, q + 1]]; for (const [rr, qq] of end ? quad.slice().reverse() : quad) put(rr, qq); }
+      const rings = torn ? [0, 0.2, 0.38, 0.54, 0.68, 0.78, 0.86, 0.92, 0.96, 1] : [0, 0.35, 0.65, 0.85, 0.96, 1], last = rings.length - 1, dots = [], dot = (r, q) => { const f = rings[r], n = (q % N) / N * TAU, R = far[q % N] * f; v.set(x, cy + Math.sin(n) * R * hy, cz + Math.cos(n) * R * hz); if (give) give(v, f); const [s1, t1] = at(n, f * 0.985); return [v.x, v.y, v.z, s1, t1, r === last ? 0.7 : give ? 0.7 * soft(clamp((f - 1) / (0.05 + 0.13 * (0.5 + 0.5 * noise(Math.cos(n) * 3 + i * 3.7, Math.sin(n) * 3, end * 4))) + 1, 0, 1)) : 0]; },
+        put = (r, q) => { const id = r * N + q % N, d = dots[id] ??= dot(r, q); pos.push(d[0], d[1], d[2]); ids.push((end * rings.length + r) * N + (r ? q % N : 0)); uv.push(d[3], d[4]); nor.push(end ? 1 : -1, 0, 0); side.push(d[5]); deep.push(1 - rings[r]); };
+      for (let r = 0; r < last; r++) for (let q = 0; q < N; q++) { const quad = [[r, q], [r + 1, q], [r + 1, q + 1], [r, q], [r + 1, q + 1], [r, q + 1]]; for (const [rr, qq] of end ? quad.slice().reverse() : quad) put(rr, qq); }
     });
-    const add = (geo, skin) => { geo.translate(-(a + b) / 2, 0, 0).scale(k, k, k); const o = new THREE.Mesh(geo, skin); o.castShadow = o.receiveShadow = true; p.add(o); };
-    add(crust, out);
-    if (pos.length) { const c = new THREE.BufferGeometry(); for (const [n, v, s] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['aSide', side, 1], ['aDeep', deep, 1]]) c.setAttribute(n, new THREE.Float32BufferAttribute(v, s)); add(c, m); }
+    const done = [crust]; if (pos.length) { const c = new THREE.BufferGeometry(); for (const [n, v, s] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['aSide', side, 1], ['aDeep', deep, 1]]) c.setAttribute(n, new THREE.Float32BufferAttribute(v, s)); if (give) smooth(c, ids); done.push(c); }
+    return done.map((geo) => geo.translate(-(a + b) / 2, 0, 0).scale(k, k, k)); };
+    // The slices on the plate never change shape, only colour: cut once, kept for the next plate.
+    (torn ? kept(`torn${i}:${a}:${b}`, make) : make()).forEach((geo, q) => { const o = new THREE.Mesh(geo, q ? m : out); o.castShadow = o.receiveShadow = true; p.add(o); });
     g.add(p);
   }
   const at = face(3), o = at(0, 0), way = (a) => { const p = at(a, 0.62), q = at(a + Math.PI, 0.62); return [(p[0] - q[0]) / 2, (p[1] - q[1]) / 2]; }, X = way(0), Y = way(Math.PI / 2); // a cut across the slices shows the same meat, side on
@@ -415,20 +440,31 @@ export function settle(g, o, x, z, most = 0.7) {
   for (let w = most, n = 5; w > 0.008; w /= n === 5 ? 5 : 2.5, n = 3) { const { a, b } = best; for (let i = -n; i <= n; i++) for (let k = -n; k <= n; k++) { const A = clamp(a + w * i / n, -most, most), B = clamp(b + w * k / n, -most, most), y = sit(A, B); if (y < best.y - 1e-5) Object.assign(best, { y, a: A, b: B }); } }
   q.setFromEuler(e.set(best.a, 0, best.b)); o.quaternion.premultiply(q); v.copy(mid).applyQuaternion(q); o.position.set(x - v.x, best.y - v.y - 0.006, z - v.z); g.add(o); o.updateMatrixWorld(true); return o;
 }
+/** The sprig bent to what it lies on, so stem and needles follow the slices instead of bridging them like a stick. */
+function drape(g, x, z, k, turn) {
+  const src = rosemary(), R = 1.1, top = relief(g, x, z, R), STEP = 0.05, N = Math.ceil(R * 2 / STEP) + 1, cs = Math.cos(turn), sn = Math.sin(turn);
+  const spread = (from, r, f) => { const out = new Float32Array(N * N), n = Math.round(r / STEP); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let v = f ? 0 : HOLE, w = 0; for (let b = -n; b <= n; b++) for (let a = -n; a <= n; a++) if (a * a + b * b <= n * n + 0.5) { const h = from(clamp(i + a, 0, N - 1), clamp(j + b, 0, N - 1)); if (f) { v += h; w++; } else v = Math.max(v, h); } out[j * N + i] = f ? v / w : v; } return (i, j) => out[j * N + i]; };
+  const soft = spread(spread((i, j) => Math.max(SLATE, top(x - R + i * STEP, z - R + j * STEP)), 0.05), 0.1, true);
+  const over = (px, pz) => { const u = clamp((px + R) / STEP, 0, N - 1.001), v = clamp((pz + R) / STEP, 0, N - 1.001), i = Math.floor(u), j = Math.floor(v); return mix(mix(soft(i, j), soft(i + 1, j), u - i), mix(soft(i, j + 1), soft(i + 1, j + 1), u - i), v - j); };
+  return kept(`draped${[0, 0.3, -0.3].map((d) => Math.round(over(d, 0) * 500))}`, () => {
+    const geo = src.clone(), p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getX(i) * k, b = p.getZ(i) * k, y = p.getY(i) * k, px = a * cs + b * sn, pz = b * cs - a * sn; p.setXYZ(i, px, over(px, pz) + (y < 0 ? y * 0.15 : y) - 0.012, pz); }
+    geo.computeVertexNormals(); geo.computeBoundingBox(); geo.computeBoundingSphere(); return geo;
+  });
+}
 /** On the middle of the slices: two halves of garlic, and the rosemary when that is what the cook chose. */
 export function crown(g, garnish) {
-  const lay = (o, x, z, name) => { o.castShadow = o.receiveShadow = true; o.name = name; o.userData.piece = name === 'garnish' ? 'rosemary' : 'garlic'; settle(g, o, x, z); };
-  if (garnish === 'rosemary') { const p = pieceOf('rosemary'); if (p) { const o = new THREE.Mesh(...p); o.scale.setScalar(1.05); o.rotation.set(0, 0.75, 0); lay(o, -0.22, -0.46, 'garnish'); } }
+  const lay = (o, x, z, name) => { o.castShadow = o.receiveShadow = true; o.name = name; o.userData.piece = 'garlic'; settle(g, o, x, z); };
   for (const [x, z, k, a] of [[0.36, -0.6, 0.17, 0.5], [0.1, -0.42, 0.2, -0.5]]) { const o = new THREE.Mesh(half(), halfMat()); o.scale.set(k * 0.82, k * 1.05, k * 1.1); o.rotation.set(0, a, 0.12); lay(o, x, z, 'side'); }
+  if (garnish === 'rosemary') { const o = new THREE.Mesh(drape(g, -0.4, -0.38, 1.35, 0.2), rosemaryMat()); o.castShadow = o.receiveShadow = true; o.name = 'garnish'; o.userData.piece = 'rosemary'; o.position.set(-0.4, 0, -0.38); g.add(o); }
 }
 // The thin slices on the slate, whatever the cook's own cuts were: [cuts along the steak, size, lean from upright, one slice to the next].
-const THIN_CUTS = [0.14, 0.185, 0.23, 0.275, 0.32, 0.365, 0.41, 0.455, 0.5, 0.545, 0.59, 0.635, 0.68, 0.725, 0.8], FAN = { size: 0.58, pitch: 0.155 };
+const THIN_CUTS = [0.14, 0.185, 0.23, 0.275, 0.32, 0.365, 0.41, 0.455, 0.5, 0.545, 0.59, 0.635, 0.68, 0.725, 0.8], FAN = { size: 0.61, pitch: 0.16 };
 const v4 = new THREE.Matrix4(), TURNS = 96;
 /** A slice as a slab between its two cut faces: half its thickness, how far it reaches in each direction, and the points of both rims. */
 function sliceSlab(p) {
-  p.updateMatrixWorld(true); const q = new THREE.Vector3(), pts = []; let h = 0, y = 0, z = 0; p.traverse((m) => { if (m.isMesh) { const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) { pts.push(q.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld).clone()); } } });
-  const box = new THREE.Box3().setFromPoints(pts); y = (box.min.y + box.max.y) / 2; z = (box.min.z + box.max.z) / 2; h = Math.max(-box.min.x, box.max.x); const reach = new Float32Array(TURNS), far = [];
-  for (const c of pts) { const r = Math.hypot(c.y - y, c.z - z), t = turnOf(c.y - y, c.z - z), k = t + (c.x > 0 ? TURNS : 0); reach[t] = Math.max(reach[t], r); if (!far[k] || far[k][0] < r) far[k] = [r, c]; }
+  p.updateMatrixWorld(true); const c = new THREE.Vector3(), box = new THREE.Box3(), each = (f) => p.traverse((m) => { if (m.isMesh) { const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) f(c.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld)); } });
+  each((c) => box.expandByPoint(c)); const y = (box.min.y + box.max.y) / 2, z = (box.min.z + box.max.z) / 2, h = Math.max(-box.min.x, box.max.x), reach = new Float32Array(TURNS), far = [];
+  each((c) => { const r = Math.hypot(c.y - y, c.z - z), t = turnOf(c.y - y, c.z - z), k = t + (c.x > 0 ? TURNS : 0); reach[t] = Math.max(reach[t], r); if (!far[k] || far[k][0] < r) far[k] = [r, c.clone()]; });
   return { h, y, z, reach, rim: far.filter(Boolean).map((e) => e[1]), at: new THREE.Matrix4() };
 }
 const turnOf = (y, z) => Math.min(TURNS - 1, Math.floor((Math.atan2(y, z) / TAU + 0.5) * TURNS));
@@ -443,7 +479,7 @@ export function served(id, sec, burn = 0) {
   const g = new THREE.Group(), [geo, skin, k] = wholeCut(id), h = skin.userData.heat, strip = [-1.3, -0.3, 1.45, -0.62], yaw = Math.atan2(strip[1] - strip[3], strip[2] - strip[0]);
   h.uBrown.value = h.uUnder.value = 1; h.uBurn.value = burn; if (h.uSec) h.uSec.value = 1; juicy(skin);
   const whole = new THREE.Mesh(geo, skin); whole.scale.setScalar(k * 0.8); whole.rotation.y = 0.5; whole.position.set(-1.14, SLATE, 0.8); whole.castShadow = whole.receiveShadow = true; whole.userData.piece = 'whole'; g.add(whole);
-  const cut = cookedCut(THIN_CUTS, sec, burn), n = cut.g.children.length, v = new THREE.Vector3(); for (const p of [...cut.g.children]) p.children.forEach((o) => { juicy(o.material); });
+  const cut = cookedCut(THIN_CUTS, sec, burn, true), n = cut.g.children.length, v = new THREE.Vector3(); for (const p of [...cut.g.children]) p.children.forEach((o) => { juicy(o.material); });
   // Each one stands on its lower edge and falls to the left until it meets the one before; only the first lies flat.
   const all = [...cut.g.children].slice(1, -1), along = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), low = new THREE.Vector3(); let foot = 0, from = 0, prev = null;
   const row = all.map((p, i) => {
@@ -465,21 +501,28 @@ export function served(id, sec, burn = 0) {
 /** Fresh from resting: its own fat and juice lie on it as a thin film. Only the shine; the colours stay the scan's. */
 const juicy = (m) => { m.clearcoat = 1; m.clearcoatRoughness = 0.08; m.envMapIntensity = 1.45; return m; };
 
-/** A sprig of rosemary: a woody stem with long narrow needles pointing forward, dark above and pale below. One mesh. */
+/** A forked sprig of rosemary as in the owner's photo: crowded narrow needles that all sweep forward to the tip, deep green above and greyer below. One mesh. */
 export const rosemary = () => kept('rosemary', () => {
-  const pos = [], col = [], idx = [], dark = C('#2f5423'), mid = C('#4b7434'), pale = C('#93a684'), bark = C('#6d5a35'), green = C('#7d8c4c'), c = new THREE.Color();
-  const curve = new THREE.CatmullRomCurve3([[-0.62, 0.03, 0.05], [-0.25, 0.05, -0.04], [0.15, 0.06, -0.03], [0.5, 0.07, 0.07]].map((p) => new THREE.Vector3(...p))), tube = new THREE.TubeGeometry(curve, 26, 0.013, 6), tp = tube.attributes.position;
-  for (let i = 0; i < tp.count; i++) { pos.push(tp.getX(i), tp.getY(i), tp.getZ(i)); c.copy(bark).lerp(green, clamp((tp.getX(i) + 0.6) * 1.1, 0, 1)); col.push(c.r, c.g, c.b); } idx.push(...tube.index.array);
-  const T = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), P = new THREE.Vector3(), D = new THREE.Vector3(), W = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), Q = new THREE.Vector3(), M = 96;
-  for (let i = 0; i < M; i++) {
-    const t = 0.14 + 0.86 * (i / M), a = i * 2.4, long = (0.2 + 0.07 * hash(i, 1, 2)) * (t > 0.86 ? mix(1, 0.55, (t - 0.86) / 0.14) : 1) * (t < 0.3 ? 0.8 : 1), open = mix(0.95, 0.3, t ** 2) + 0.25 * (hash(i, 4, 1) - 0.5);
-    curve.getPoint(t, P); curve.getTangent(t, T); A.crossVectors(T, up).normalize(); B.crossVectors(A, T); D.copy(A).multiplyScalar(Math.cos(a)).addScaledVector(B, Math.max(-0.12, Math.sin(a)) * 0.75).normalize();
-    const base = pos.length / 3; Q.copy(P); const dir = T.clone().multiplyScalar(Math.cos(open)).addScaledVector(D, Math.sin(open)).normalize(); W.crossVectors(dir, up).normalize(); const top = W.clone().cross(dir).normalize();
-    for (let k = 0; k <= 5; k++) { const u = k / 5, half = 0.0125 * Math.sin(Math.PI * Math.min(1, 0.22 + u * 0.78)) ** 0.7, y = 0.03 * u * u;
-      for (const [x, h, shade] of [[-1, 0, mid], [0, 0.55, dark], [1, 0, mid], [0, -0.35, pale]]) { v3(Q.copy(P).addScaledVector(dir, u * long).addScaledVector(W, x * half).addScaledVector(top, h * half - y)); c.copy(shade).multiplyScalar(0.85 + 0.35 * hash(i, 7, 7)); col.push(c.r, c.g, c.b); }
-      if (k) for (let e = 0; e < 4; e++) { const p = base + (k - 1) * 4 + e, q = base + (k - 1) * 4 + (e + 1) % 4; idx.push(p, q, p + 4, q, q + 4, p + 4); } }
-  }
-  function v3(p) { pos.push(p.x, Math.max(0.004, p.y), p.z); }
+  const pos = [], col = [], idx = [], dark = C('#1c3a14'), mid = C('#2f5a20'), pale = C('#6b8259'), bark = C('#5a4226'), green = C('#4c6a2c'), c = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
+  const [T, A, B, P, D, F, S, N, Q] = Array.from({ length: 9 }, () => new THREE.Vector3()), put = (p, k) => { pos.push(p.x, p.y, p.z); col.push(c.r * k, c.g * k, c.b * k); };
+  const branch = (points, thick, pairs, bare, seed) => {
+    const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), tube = new THREE.TubeGeometry(curve, 24, thick, 6), tp = tube.attributes.position, at = pos.length / 3;
+    for (let i = 0; i < tp.count; i++) { const u = Math.floor(i / 7) / 24; curve.getPointAt(u, P); Q.fromBufferAttribute(tp, i).sub(P).multiplyScalar(mix(1, 0.45, u)).add(P); c.copy(bark).lerp(green, clamp(u * 1.7 - 0.1, 0, 1)); put(Q, 1); } for (const i of tube.index.array) idx.push(at + i);
+    // Needles sit in pairs, each pair turned a quarter from the last; the nearer the tip, the shorter and the more closed.
+    for (let i = 0; i < pairs * 2; i++) {
+      const t = bare + (1 - bare) * (Math.floor(i / 2) + 0.5 * hash(i, 2, seed)) / pairs, r = hash(i, 5, seed), a = (i % 2) * Math.PI + (Math.floor(i / 2) % 2) * 1.35 + 0.35 + (r - 0.5) * 0.7;
+      const long = (0.21 + 0.06 * hash(i, 1, seed)) * mix(1, 0.5, clamp((t - 0.7) / 0.3, 0, 1)) * mix(0.7, 1, clamp((t - bare) / 0.15, 0, 1)), open = mix(0.78, 0.2, t ** 1.6) + 0.22 * (hash(i, 4, seed) - 0.5);
+      curve.getPointAt(Math.min(t, 1), P); curve.getTangentAt(Math.min(t, 1), T); A.crossVectors(T, up).normalize(); B.crossVectors(A, T); D.copy(A).multiplyScalar(Math.cos(a)).addScaledVector(B, Math.sin(a) * 0.6).normalize();
+      const base = pos.length / 3, tone = 0.75 + 0.6 * hash(i, 7, seed);
+      for (let k = 0; k <= 5; k++) {
+        const u = k / 5, lean = open * mix(1.12, 0.72, u), half = 0.0105 * Math.min(1, 0.55 + u * 2) * (1 - u ** 4 * 0.85); // it leaves the stem and bends back along it
+        F.copy(T).multiplyScalar(Math.cos(lean)).addScaledVector(D, Math.sin(lean)); S.crossVectors(F, up).normalize(); N.crossVectors(S, F).normalize();
+        for (const [x, h, shade, k2] of [[-1, 0, mid, 1], [0, 0.5, dark, 1], [1, 0, mid, 1], [0, -0.4, pale, 0.8]]) { c.copy(shade); put(Q.copy(P).addScaledVector(F, u * long).addScaledVector(S, x * half).addScaledVector(N, h * half), tone * k2 * mix(0.75, 1.15, u)); }
+        if (k) for (let e = 0; e < 4; e++) { const p = base + (k - 1) * 4 + e, q = base + (k - 1) * 4 + (e + 1) % 4; idx.push(p, q, p + 4, q, q + 4, p + 4); }
+      }
+    }
+  };
+  branch([[-0.66, 0, 0.02], [-0.3, 0.02, 0.03], [0.1, 0.03, 0.1], [0.5, 0.02, 0.24]], 0.0125, 58, 0.16, 3); branch([[-0.4, 0.015, 0.025], [-0.2, 0.03, -0.05], [0.08, 0.04, -0.15], [0.36, 0.02, -0.2]], 0.009, 42, 0.12, 11);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 });
 export const rosemaryMat = () => kept('rosemat', () => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.44, clearcoat: 0.24, clearcoatRoughness: 0.36, side: THREE.DoubleSide }));

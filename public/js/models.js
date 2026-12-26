@@ -175,7 +175,7 @@ function oneLeaf(g) {
   const o = g.clone(); o.setIndex(keep); const c = o.toNonIndexed(); c.computeBoundingBox(); const b = c.boundingBox.getSize(new THREE.Vector3()); c.center(); c.scale(...Array(3).fill(1 / Math.max(b.x, b.y, b.z))); leaf1 = { from: g, geo: c }; return c;
 }
 function wholeBits(id) {
-  if (id === 'rosemary') { const p = pieceOf(id); return p ? [...p, 3, 1.15, lying(0, 0.12)] : [rosemary(), rosemaryMat(), 3, 0.95, lying(0, 0.12)]; }
+  if (id === 'rosemary') return [rosemary(), rosemaryMat(), 3, 0.95, lying(0, 0.12)];
   const w = WHOLE[id], scan = w && pieceOf(id), flat = id === 'fried_chili' || id === 'kaffir'; if (scan) return [id === 'kaffir' ? oneLeaf(scan[0]) : scan[0], scan[1], w[0], w[1], { ...lying(flat ? Math.PI / 2 : 0, flat ? 0.5 : w[2]), soft: w[3], ...(flat && { sink: id === 'kaffir' ? 0.12 : 0.4 }) }];
   const own = { pork_mince: [34, 0.3], chicken_mince: [34, 0.3], beef_mince: [34, 0.3], pounded: [26, 0.24], satay_paste: [26, 0.24], sour_paste: [26, 0.24], cashew: [18, 0.26], sesame: [130, 0.055], toasted_rice: [110, 0.075], macaroni: [30, 0.3], penne: [24, 0.36], pork_rind: [10, 0.42], fried_shallot: [24, 0.24], fried_garlic: [44, 0.13], olive: [12, 0.22], squid: [9, 0.5], fried_chili: [6, 0.6] }[id];
   if (own) return [made(id), painted(id), own[0], own[1], id === 'squid' ? lying(0, 0.4) : lying(0, 1.6)];

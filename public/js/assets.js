@@ -28,7 +28,7 @@ export const SCANS = {
   ...clump('rice_mound', { rice: '#ffffff', sticky_rice: '#fffaf0', brown_rice: '#d9b48c', black_rice: '#5a4152', pandan_rice: '#c4dc96', pea_rice: '#f0ecd0' }, 1.6, 'rice'),
   ...clump('thin_mound', { thin_noodle: '#fffaf0', egg_noodle: '#ffd678', glass_noodle: '#eef0ea', spaghetti: '#ffdc8c' }, 1.65, 'noodle_thin'), ...clump('flat_mound', { wide_noodle: '#ffffff' }, 1.65, 'noodle_flat'), ...clump('udon_mound', { fettuccine: '#ffdf98' }, 1.3, 'noodle_flat'),
   ...clump('mince', { pork_mince: '#ffd2c8', chicken_mince: '#ffe6d2', beef_mince: '#e08a78' }, 1.4), ...clump('paste', { pounded: '#d9d690', satay_paste: '#e8a050', sour_paste: '#e06a38' }, 1.3),
-  slate: { tint: '#8b95a6', at: one }, ramekin: { at: one }, pepper_sauce: { at: one }, broccoli3: { at: one }, cherry: { at: one }, spears: { at: one }, rosemary: { file: 'rosemary_cut', at: [[-0.3, 0, 1.15, 0.5], [0.1, 0.04, 1.2, 0.85], [0.38, 0.1, 1.05, 0.3]] },
+  slate: { tint: '#8b95a6', at: one }, ramekin: { at: one }, pepper_sauce: { at: one }, broccoli3: { at: one }, cherry: { at: one }, spears: { at: one },
   sweet_potato: { at: one }, pumpkin: { at: [[0, 0, 0.9, 0]] }, roll: { at: [[-0.35, -0.2, 0.46, 0], [0.36, -0.12, 0.46, 1], [0, 0.4, 0.46, 2]] }, board: { at: one },
   // Modelled and baked in Blender, grain by grain or leaf by leaf (E: library, scripts/pieces.py and leaves.py), and a few more scans.
   tofu: { at: [[0, 0, 0.85, 0.35]] }, crab: { at: [[-0.02, -0.34, 0.9, 0.15], [0.05, 0, 0.92, 0.1], [0, 0.34, 0.9, 0.2]] }, baby_corn: { bit: 'baby_corn_bit', at: [[0, -0.3, 0.8, 0.25], [0.06, 0.02, 0.82, 0.15], [-0.03, 0.34, 0.8, 0.3]] }, corn: { at: [[0, 0, 1, 0.35]] },
