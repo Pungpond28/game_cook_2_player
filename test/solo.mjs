@@ -5,7 +5,7 @@ import { mkdirSync } from 'node:fs';
 const [out = 'shots', dish = 'krapao', size = '390x844'] = process.argv.slice(2), URL_ = process.env.URL_ ?? 'http://127.0.0.1:8160/';
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11'] }), errors = [];
-setTimeout(() => { console.log('took too long', errors.join('\n')); process.exit(1); }, 115000);
+setTimeout(() => { console.log('took too long', errors.join('\n')); process.exit(1); }, +(process.env.LIMIT ?? 115000));
 for (const e of ['unhandledRejection', 'uncaughtException']) process.on(e, (x) => { console.log('FAILED', x.message, errors.join('\n')); process.exit(1); });
 const [width, height] = size.split('x').map(Number), p = await (await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true })).newPage(); p.setDefaultTimeout(+(process.env.WAIT ?? 8000));
 let calls = 0; await p.route('**/api/**', (r) => { calls++; r.abort(); }); p.on('websocket', () => calls++); p.on('pageerror', (e) => errors.push(e.stack));
