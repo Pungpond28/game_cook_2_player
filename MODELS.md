@@ -26,6 +26,7 @@
 | [b_square.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/b_square.glb) | 103 KB |
 | [b_squeeze.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/b_squeeze.glb) | 65 KB |
 | [b_turner.glb](https://github.com/Pungpond28/game_cook_2_player/blob/feat/wok-hei-v2/public/models/b_turner.glb) | 244 KB |
+| [b_paddle.glb](https://github.com/Pungpond28/game_cook_2_player/blob/feat/wok-hei-v2/public/models/b_paddle.glb) | 104 KB |
 | [baby_corn.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/baby_corn.glb) | 467 KB |
 | [baby_corn_bit.glb](https://github.com/Pungpond28/game_cook_2_player/blob/feat/wok-hei-v2/public/models/baby_corn_bit.glb) | 76 KB |
 | [bacon.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/bacon.glb) | 69 KB |
@@ -203,6 +204,7 @@
 | Milk Bottle | Rasyinggan 3D | https://sketchfab.com/3d-models/4ccf0fa531124ac29b4c8173471f8e1b | CC BY 4.0 |
 | Dark Wooden Planks | Poly Haven | https://polyhaven.com/a/dark_wooden_planks | CC0 |
 | Wok Turner: Class Kitchenware | epaskach | https://sketchfab.com/3d-models/b7e62bde286047c0a769a3ea6bd3f19b | CC BY 4.0 |
+| SUDIP | eeelabvisual | https://sketchfab.com/3d-models/89038877d06448f398c066b1b93228c2 | CC BY 4.0 |
 | Chef's knife | Davide Specchi | https://sketchfab.com/3d-models/85ededce157545e68e51fa87768a08cb | CC BY 4.0 |
 | CC0 クマエビ Green Tiger Prawn, P. semisulcatus | ffish.asia / floraZia.com | https://sketchfab.com/3d-models/af273265e0324bc4a645ebad96c254df | CC0 |
 | tomato | B.F.C | https://sketchfab.com/3d-models/e1b22565fc6942a2866bdf8b51cf567a | CC BY 4.0 |

@@ -79,7 +79,7 @@ const shapes = new Map();
 export function partsOf(name) {
   if (!shapes.has(name)) {
     const s = { parts: null }; shapes.set(name, s);
-    s.wait = patient(() => loader.loadAsync(`./models/b_${name}.glb`)).then(({ scene }) => { const p = {}; scene.updateMatrixWorld(true); scene.traverse((o) => { if (o.isMesh) p[o.name] = o.geometry.applyMatrix4(o.matrixWorld); }); s.parts = p; for (const f of listeners) f(['b_' + name]); }).catch((e) => console.warn('shape', name, e?.message));
+    s.wait = patient(() => loader.loadAsync(`./models/b_${name}.glb`)).then(({ scene }) => { const p = {}; scene.updateMatrixWorld(true); scene.traverse((o) => { if (!o.isMesh) return; p[o.name] = o.geometry.applyMatrix4(o.matrixWorld); if (o.material.map) p[o.name].userData.mat = o.material; }); s.parts = p; for (const f of listeners) f(['b_' + name]); }).catch((e) => console.warn('shape', name, e?.message));
   }
   return shapes.get(name).parts;
 }

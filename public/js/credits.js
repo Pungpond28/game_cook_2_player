@@ -63,6 +63,7 @@ export const CREDITS = [
   ["Oatmilk - Simple Paper Drink Carton", "Marc Sawyer", "https://sketchfab.com/3d-models/fc0079078ca74c919b803ae4bace6fdc", "CC BY 4.0"],
   ["Milk Bottle", "Rasyinggan 3D", "https://sketchfab.com/3d-models/4ccf0fa531124ac29b4c8173471f8e1b", "CC BY 4.0"],
   ["Wok Turner: Class Kitchenware", "epaskach", "https://sketchfab.com/3d-models/b7e62bde286047c0a769a3ea6bd3f19b", "CC BY 4.0"],
+  ["SUDIP","eeelabvisual","https://sketchfab.com/3d-models/89038877d06448f398c066b1b93228c2","CC BY 4.0"],
   ["Clean Chef / Kitchen Knife", "JackofSpades261", "https://sketchfab.com/3d-models/clean-chef-kitchen-knife-8706b77d20cf44169371de9e36fc6cda", "CC BY 4.0"],
   ["Chef's knife", "Davide Specchi", "https://sketchfab.com/3d-models/85ededce157545e68e51fa87768a08cb", "CC BY 4.0"],
   ["CC0 クマエビ Green Tiger Prawn, P. semisulcatus", "ffish.asia / floraZia.com", "https://sketchfab.com/3d-models/af273265e0324bc4a645ebad96c254df", "CC0"],

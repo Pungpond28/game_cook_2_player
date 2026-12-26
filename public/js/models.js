@@ -208,6 +208,8 @@ export function poolOf(id, vessel) {
 }
 /** A sauce being made in the pan: smooth, velvety clearcoat glaze, and cracked pepper shows once it is in. */
 export const panSauce = (color) => { const p = crust('panSauce', '#ffffff', [['#17100b', 260, 1, 3.4, 0.9], ['#3a2a1c', 160, 1, 2.4, 0.8]], {}).map, m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.14, clearcoat: 0.88, clearcoatRoughness: 0.12, bumpMap: ripple(), bumpScale: 2.2, envMapIntensity: 1.35, transparent: true, opacity: 0.54 }); m.userData.speckled = () => { if (!m.map) { m.map = p; m.needsUpdate = true; } }; return [geo('panSauce', () => topUV(poolGeo(false).clone(), 2.6)), m]; };
+/** The same sauce as a surface that moves: its colour and its thickness come with every point. */
+export const broth = () => new THREE.MeshPhysicalMaterial({ vertexColors: true, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -40, roughness: 0.2, clearcoat: 0.9, clearcoatRoughness: 0.1, bumpMap: ripple(), bumpScale: 0.9, envMapIntensity: 1.25 });
 // A soft curd of scrambled egg: folded and rounded, never faceted.
 const curd = () => geo('curd', () => { const g = topUV(new THREE.SphereGeometry(1, 22, 16)), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.2 * Math.sin(x * 4 + z * 3 + 1) * Math.cos(z * 4 - y * 2) + 0.1 * Math.sin(x * 9 - z * 6) * Math.cos(y * 7 + z * 5); p.setXYZ(i, x * k, y * k + 0.35 * Math.sin(x * 2.6 + 0.6) * Math.cos(z * 2.2), z * k); } g.computeVertexNormals(); return g; });
 function shapeOf(id) {
@@ -557,6 +559,12 @@ const lip = (r, y, g) => turn(mesh(new THREE.TorusGeometry(r, 0.016, 8, 96), ste
 // Steel worn by the wok: brushed lines along it, darker at the edge, one soft light band.
 const blade = () => geo('blade', () => { const W = 128, H = 256, c = document.createElement('canvas'), x = c.getContext('2d'), r = seeded('blade'); c.width = W; c.height = H; const l = x.createLinearGradient(0, 0, W, H * 0.6); for (const [t, s] of [[0, '#5b5650'], [0.3, '#807a72'], [0.5, '#a8a299'], [0.65, '#8a847c'], [1, '#4e4a45']]) l.addColorStop(t, s); x.fillStyle = l; x.fillRect(0, 0, W, H); for (let i = 0; i < 260; i++) { x.fillStyle = r() < 0.5 ? 'rgba(255,255,255,.09)' : 'rgba(10,12,16,.13)'; x.fillRect(r() * W, r() * H * 0.6 - 20, 1, 40 + r() * 160); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return new THREE.MeshStandardMaterial({ map: t, color: '#d6d5d2', metalness: 0.35, roughness: 0.5 }); });
 /** The wok turner: a real one by epaskach (see credits.js), in our worn steel and dark wood. Handle along +Y, hollow side +Z, the middle of the blade at 0. */
+/** The wooden spatula of a pan sauce (a scan, see credits.js). */
+export function paddle(g) {
+  const t = new THREE.Group(), h = new THREE.Group(); h.position.set(0.72, 0.5, 0.35); h.rotation.order = 'YXZ'; h.rotation.set(-1.15, -1.25, 0); t.add(h); g.add(t);
+  const fill = () => { const p = partsOf('paddle')?.paddle; if (p && !h.children.length) mesh(p, p.userData.mat, 0, 0, 0, h); };
+  fill(); if (!h.children.length) loadShapes(['paddle']).then(fill); return t;
+}
 function spatula(g) {
   const t = new THREE.Group(), h = new THREE.Group(); h.position.set(0.72, 0.5, 0.35); h.rotation.order = 'YXZ'; h.rotation.set(-1.15, -1.25, 0); t.add(h); g.add(t);
   const fill = () => { const p = partsOf('turner'); if (!p || h.children.length) return; mesh(p.blade, blade(), 0, 0, 0, h); mesh(p.metal, steel('#a8a29a'), 0, 0, 0, h); mesh(p.wood, wood('#5a2f1a'), 0, 0, 0, h); };
