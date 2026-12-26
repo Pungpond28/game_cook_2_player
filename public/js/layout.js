@@ -5,6 +5,16 @@
 //   more   [{ model, x, z, turn, tip, roll, size }]  extra models: an item id, or 'shape/part' for a file b_shape.glb
 //   bare   true = nothing but the plate, the garnish and `more`
 export const LAYOUT = {
+  steak: {
+    pieces: {
+      rosemary: { x: -0.36 },
+      fork: { z: -0.6 },
+      knife: { x: -1.55, z: -0.21, turn: -0.541 },
+      spears1: { x: 1.65, z: 1.01 },
+      cherry3: { x: 0.91, z: 0.66 },
+      cherry2: { x: 0.97, z: 1.06 },
+    },
+  },
 };
 // Models brought in through the studio: item id -> { file, at }, the same rows as SCANS in assets.js.
 export const IMPORTED = {
