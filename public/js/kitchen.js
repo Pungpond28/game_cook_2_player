@@ -14,7 +14,7 @@ import { Sauce } from './sauce.js';
 const BLEND = '#7a3f18', BLENDED = new THREE.Color(BLEND); // oyster, soy and fish sauce run together in a wok
 const PAN_SAUCE = '#5e3c1a'; // reads as the plate's sauce cup does, under the hob's warmer light
 import { BOWL, bin } from './cutting.js';
-import { RAW, nugget } from './ground.js';
+import { RAW, lumpSize, nugget } from './ground.js';
 import { chops, chopScale, cutSpot, FINEST, SAWN } from './rules.js';
 import { living, soak, flakes, eggSheet, yolkAt, SHEET } from './live.js';
 import { counterMaps } from './textures.js';
@@ -427,7 +427,7 @@ export class Kitchen {
     for (let j = 0; j < N * N; j++) { const r = Math.hypot((j % N + 0.5) * cell - R, (Math.floor(j / N) + 0.5) * cell - R) / BOWL.r; H[j] = r < 0.6 ? 0.1 : 0.1 + (BOWL.h * 0.62 - 0.1) * Math.min(1.6, (r - 0.6) / 0.26); }
     const under = (x, z, w, set) => { let h = 0; for (let j = Math.max(0, Math.floor((z - w + R) / cell)); j <= Math.min(N - 1, Math.floor((z + w + R) / cell)); j++) for (let i = Math.max(0, Math.floor((x - w + R) / cell)); i <= Math.min(N - 1, Math.floor((x + w + R) / cell)); i++) { const o = j * N + i; if (set) H[o] = Math.max(H[o], set); else h = Math.max(h, H[o]); } return h; };
     let put = 0; sizes.forEach((k, n) => {
-      const B = Array.isArray(k) ? k.map((v) => v * (0.9 + 0.2 * rnd())) : S.map((v) => v * k), rad = block ? B[1] + 0.1 * B[0] : girth(geo, B), w = block ? Math.min(0.6, Math.hypot(B[0], B[2])) : Math.min(0.45, reachOf(geo, B) * 0.6); /* a block's corners must stay inside the bowl */ let best = 9, bx = 0, bz = 0;
+      const B = Array.isArray(k) ? k.map((v) => v * (0.9 + 0.2 * rnd())) : S.map((v) => v * k * (RAW[id] ? lumpSize(rnd()) : 1)), rad = block ? B[1] + 0.1 * B[0] : girth(geo, B), w = block ? Math.min(0.6, Math.hypot(B[0], B[2])) : Math.min(0.45, reachOf(geo, B) * 0.6); /* a block's corners must stay inside the bowl */ let best = 9, bx = 0, bz = 0;
       for (let t = 0; t < 9; t++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * Math.max(0.05, R - w - 0.1), x = Math.cos(a) * r, z = Math.sin(a) * r, h = under(x, z, w * 0.7) + r * 0.12; if (h < best) { best = h; bx = x; bz = z; } }
       best = under(bx, bz, w * 0.7); if (block && best > 0.8) return; /* the bowl is full */ best = Math.min(best, 0.95); under(bx, bz, w * (block ? 0.5 : 0.7), best + (block ? B[1] * 1.35 : rad * 1.5)); n = put++;
       q.setFromEuler(e.set(lie.rx + (rnd() - 0.5) * lie.j, 0, (rnd() - 0.5) * lie.j)).premultiply(new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, rnd() * 6.283));
@@ -638,7 +638,7 @@ export class Kitchen {
     Object.assign(b, { im, lie, S: Array.isArray(s) ? s : [s, s, s], rad: rice ? 0.024 : girth(geo, s) * (ITEMS[b.id]?.[1] === 'noodle' && b.id !== 'sprout' ? 0.5 : 1), reach: egg ? 0 : reachOf(geo, Array.isArray(s) ? s : [s, s, s]), soak: soak(b.id) });
     if (cs !== 1 && !b.pool && !egg && !rice && !strands(b)) { b.S = b.S.map((x) => x * cs); b.rad *= cs; b.reach *= cs; }
     if (this.desc.vessel === 'wok' && !b.pool && !egg && b.reach > 0.13 && n0 < 60 && !strands(b)) { b.S = b.S.map((x) => x * 0.8); b.rad *= 0.8; b.reach *= 0.8; } this.flowing = null; const old = b.heat === 1, sauced = old && this.desc.done.some((r) => r === 'sauce_mix');
-    const had = b.list; b.list = [...Array(n)].map(() => ({ wait: Math.random() * 0.25, ph: Math.random() * 6, size: 0.84 + Math.random() * 0.32, long: rice ? lengthOf(Math.random()) : 1, hue: (Math.random() - 0.5) * 0.12, light: 0.8 + Math.random() * 0.3, up: 1, s: Math.random(), lag: Math.random(), sauce: sauced ? 1 : 0, fly: 0, roll: ITEMS[b.id]?.[1] === 'noodle' ? (b.id === 'sprout' ? 0.3 : 0.06) : lie.soft ? 0.3 : 1 }));
+    const had = b.list; b.list = [...Array(n)].map(() => ({ wait: Math.random() * 0.25, ph: Math.random() * 6, size: RAW[b.id] ? lumpSize(Math.random()) : 0.84 + Math.random() * 0.32, long: rice ? lengthOf(Math.random()) : 1, hue: (Math.random() - 0.5) * 0.12, light: 0.8 + Math.random() * 0.3, up: 1, s: Math.random(), lag: Math.random(), sauce: sauced ? 1 : 0, fly: 0, roll: ITEMS[b.id]?.[1] === 'noodle' ? (b.id === 'sprout' ? 0.3 : 0.06) : lie.soft ? 0.3 : 1 }));
     if (had?.length) b.list.forEach((p, i) => { const q = had[i % had.length]; p.sauce = q.sauce; p.soak = q.soak; });
     if (egg) for (const p of b.list) { p.yolk = Math.random() < 0.62 ? 0.75 + Math.random() * 0.25 : Math.random() * 0.12; p.size *= old ? 0.66 : 1; }
   }

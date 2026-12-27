@@ -24,6 +24,18 @@ export const nugget = (kind, detail = 1, craggy = 0.5) => once([kind, detail, cr
   for (let i = 0; i < n; i++) { v.fromBufferAttribute(A, i).normalize().multiplyScalar(out[i]); A.setXYZ(i, v.x, v.y, v.z); }
   g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.computeBoundingBox(); const s = g.boundingBox.getSize(v), k = 1 / Math.max(s.x, s.y, s.z); g.center(); g.scale(k, k, k); g.computeVertexNormals(); return g;
 });
+/** One torn crumb of mince, longest side 1: no round parts, only ragged lobes and pits out of noise, dark in the pits. */
+export const crumb = (kind) => once('crumb' + kind, () => {
+  const r = seeded(kind * 613 + 7), g = ball(7), A = g.attributes.position, n = A.count, C = new Float32Array(n * 3), v = new THREE.Vector3(), [ox, oy, oz] = [r() * 40, r() * 40, r() * 40];
+  const at = (x, y, z) => { const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return h - Math.floor(h); }, ease = (t) => t * t * (3 - 2 * t);
+  const noise = (x, y, z) => { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), a = ease(x - i), b = ease(y - j), c = ease(z - k), row = (q, w) => mix(at(i, j + q, k + w), at(i + 1, j + q, k + w), a); return mix(mix(row(0, 0), row(1, 0), b), mix(row(0, 1), row(1, 1), b), c); };
+  for (let i = 0; i < n; i++) {
+    v.fromBufferAttribute(A, i).normalize(); const f = (k) => noise(v.x * k + ox, v.y * k + oy, v.z * k + oz), big = f(1.5), mid = 1 - Math.abs(2 * f(3.1) - 1), fine = f(7.5); // mid: sharp creases, as where the meat tore
+    const out = 0.36 + 0.95 * big * big + 0.34 * mid * mid + 0.2 * fine, c = 0.42 + 0.42 * mid + 0.34 * fine;
+    A.setXYZ(i, v.x * out, v.y * out * 0.74, v.z * out * 0.84); C[i * 3] = c; C[i * 3 + 1] = c * 0.97; C[i * 3 + 2] = c * 0.95;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.computeBoundingBox(); const s = g.boundingBox.getSize(v), k = 1 / Math.max(s.x, s.y, s.z); g.center(); g.scale(k, k, k); g.computeVertexNormals(); return g;
+});
 /** Fried mince close up: a crumbly, browned skin. The roughness is worked out per pixel, so that a small lump is not a smooth bead. */
 export const friedMeat = () => once('fried', () => {
   const m = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.46, clearcoat: 0.35, clearcoatRoughness: 0.3, envMapIntensity: 1.1 });
@@ -40,6 +52,24 @@ float bitSkin(vec3 p) { return bitNoise(p * 5.0) * 0.6 + bitNoise(p * 11.0) * 0.
   return m;
 });
 export const rawMeat = () => once('raw', () => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.42, clearcoat: 0.4, clearcoatRoughness: 0.35 }));
+
+/** Loose raw mince of one kind, for the bowl and the pan: its colour in the material, its folds in the corners. */
+export const looseMeat = (id) => once('loose' + id, () => new THREE.MeshPhysicalMaterial({ color: new THREE.Color(RAW[id][0]).lerp(new THREE.Color(RAW[id][1]), 0.35), vertexColors: true, roughness: 0.44, clearcoat: 0.35, clearcoatRoughness: 0.35 }));
+/** How large one loose piece is beside the next: many crumbs, a few big lumps. */
+export const lumpSize = (r) => 0.6 + 1.15 * r ** 2.4;
+
+/** A handful of raw mince on a plate, about 1.5 wide: soft pieces stuck together, flecked with fat. */
+export function rawPile(id) {
+  const g = new THREE.Group(), r = seeded(id.length * 131), [lean, deep, fat, much] = RAW[id], N = 3, n = 80, o = new THREE.Object3D(), a = new THREE.Color(lean), b = new THREE.Color(deep), w = new THREE.Color(fat), c = new THREE.Color();
+  for (let k = 0; k < N; k++) {
+    const im = new THREE.InstancedMesh(nugget(k + 5, 5, 0.6), rawMeat(), n); im.castShadow = im.receiveShadow = true; g.add(im);
+    for (let i = 0; i < n; i++) { // laid out as a sunflower's seeds, highest in the middle, the edge ragged
+      const j = i * N + k, t = j * 2.4, d = Math.sqrt((j + 0.5) / (n * N)), white = r() < much, s = white ? 0.1 + 0.1 * r() : 0.2 + 0.24 * r(), h = 0.4 * (1 - d * d) ** 0.7 * (0.85 + 0.3 * wave(d * Math.cos(t), d * Math.sin(t)));
+      o.position.set(Math.cos(t) * d * 0.66 * (0.94 + 0.12 * r()), Math.max(s * 0.3, h + (white ? 0.07 : 0)), Math.sin(t) * d * 0.62 * (0.94 + 0.12 * r())); o.rotation.set(r() * 6, r() * 6, r() * 6); o.scale.set(s, s * 0.7, s * 0.85); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, white ? w : c.copy(a).lerp(b, r() * 0.8));
+    }
+  }
+  return g;
+}
 
 const EACH = 190, STEP = 0.05, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color(), box = new THREE.Box3();
 const wave = (x, z) => 0.5 * Math.sin(x * 5.1 + 1.3 * Math.sin(z * 3.7)) * Math.sin(z * 4.6 + 1.1 * Math.sin(x * 2.9 + 1)) + 0.5 * Math.sin(x * 11.3 + 2 + Math.sin(z * 9.1)) * Math.sin(z * 12.7 + Math.sin(x * 8.3));

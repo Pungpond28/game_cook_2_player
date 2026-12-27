@@ -14,7 +14,7 @@ import { peelBody } from './peel.js';
 import { plated, place, mark } from './plating.js';
 import { extras } from './extras.js';
 import { mince } from './mince.js';
-import { RAW, friedMeat, groundUp, nugget, worked } from './ground.js';
+import { RAW, friedMeat, groundUp, crumb, looseMeat, nugget, rawPile, worked } from './ground.js';
 import { tagged } from './tone.js';
 import { served, clove, cloveMat, rosemary, rosemaryMat, makeTray, makeSlate, beside, crown, cookedCut, TRAY } from './steak.js';
 export { makeTray, makeSlate, TRAY };
@@ -90,6 +90,7 @@ function pile(id) {
 /** A raw ingredient, about 1.5 wide, sitting on y = 0. */
 export function makeItem(...a) { return tagged(makeItemOf(...a), 'item:' + a[0]); }
 function makeItemOf(id) {
+  if (RAW[id]) return rawPile(id);
   const scan = real(id); if (scan) return scan;
   if (id === 'rosemary') { const g = new THREE.Group(); for (const [x, z, a] of [[-0.05, -0.16, 0.5], [0.05, 0.02, 0.85], [0, 0.2, 0.3]]) { const o = mesh(rosemary(), rosemaryMat(), x, 0.03, z, g); o.rotation.set(0, a, 0); } return g; }
   if (HEAP[id] || LAID[id]) return pile(id);
@@ -211,6 +212,7 @@ function oneLeaf(g) {
 }
 function wholeBits(id) {
   if (id === 'rosemary') return [rosemary(), rosemaryMat(), 3, 0.95, lying(0, 0.12)];
+  if (RAW[id]) { const [n, s, j, soft] = WHOLE[id]; return [crumb(1), looseMeat(id), n, s, { ...lying(0, j), soft }]; }
   const w = WHOLE[id], scan = w && pieceOf(id), flat = id === 'fried_chili' || id === 'kaffir'; if (scan) return [id === 'kaffir' ? oneLeaf(scan[0]) : scan[0], scan[1], w[0], w[1], { ...lying(flat ? Math.PI / 2 : 0, flat ? 0.5 : w[2]), soft: w[3], ...(flat && { sink: id === 'kaffir' ? 0.12 : 0.4 }) }];
   const own = { pork_mince: [34, 0.3], chicken_mince: [34, 0.3], beef_mince: [34, 0.3], pounded: [38, 0.22], satay_paste: [26, 0.24], sour_paste: [26, 0.24], cashew: [18, 0.26], sesame: [130, 0.055], toasted_rice: [110, 0.075], macaroni: [30, 0.3], penne: [24, 0.36], pork_rind: [10, 0.42], fried_shallot: [24, 0.24], fried_garlic: [44, 0.13], olive: [12, 0.22], squid: [9, 0.5], fried_chili: [6, 0.6] }[id];
   if (own) return [made(id), painted(id), own[0], own[1], id === 'squid' ? lying(0, 0.4) : lying(0, 1.6)];
@@ -738,7 +740,8 @@ export const spin = (o, a) => o.quaternion.premultiply(QY.setFromAxisAngle(UP, a
 const DONE = { slab: '#b98a62', mince: new THREE.Color(0.8, 1.55, 1.7), leaf: '#b9c47c', stalk: '#d3dc9c', shrimp: '#ffd2b0', squid: '#fff0d8', shroom: '#c9a886', noodle: '#f0d9ae' };
 // Meat goes from red to brown or pale, which no multiplied tint can do: keep the scan's light and dark, move its hue by `heat`.
 const MEAT = { beef: ['#6e4026', '#80593f'], pork: ['#cf9c6c', '#dcbc9a'], chicken: ['#e2ae70', '#e8c69c'], duck: ['#b06a38', '#b98a66'], salmon: ['#e58d62', '#f0986e'], tuna: ['#a56f58', '#b98f7c'] }; // [fried, boiled]
-const meatOf = (id) => ['slab', 'mince'].includes(ITEMS[id][1]) && MEAT[id.split('_')[0]];
+const MINCED = { pork_mince: ['#a87650', '#c4a283'], chicken_mince: ['#bd8f5e', '#d6b48a'], beef_mince: ['#5f3823', '#745140'] }; // small pieces brown all over
+const meatOf = (id) => ['slab', 'mince'].includes(ITEMS[id][1]) && (MINCED[id] ?? MEAT[id.split('_')[0]]);
 export const meatTone = (id, wet) => { const t = meatOf(id); return t ? t[wet ? 1 : 0] : null; };
 // Grill marks and a rough char over seared meat, worked out from where each point sits on the piece.
 function grilled(m, ge) {
@@ -802,8 +805,8 @@ function crumbled(g, id, at, cut, dark, turn) {
   const m = friedMeat(), kinds = [0, 1, 2, 3].map((i) => nugget(i + 11, turn ? 3 : 5, 0.85)), sets = kinds.map((q) => new THREE.InstancedMesh(q, m, Math.ceil(many / 4)));
   const sizes = Array.from({ length: many }, () => (turn ? 0.06 + 0.075 * r() ** 1.6 : 0.115 + 0.27 * r() ** 3) * k * cut).sort((a, b) => b - a), far = (x, z) => Math.hypot(x - at.x, z - at.z) / k;
   sizes.forEach((s, i) => {
-    const S = [s, s * (0.72 + 0.26 * r()), s * (0.78 + 0.22 * r())], ge = kinds[i % 4], p = drop(G, ge, S, { rx: 0, j: 1.4, tuck: turn ? 0.3 : 0.28 }, { x: at.x, z: at.z, r: (turn ? 0.74 : 0.7) * k, tries: turn ? 3 : 6, even: true, inside: (x, z) => far(x, z) < (turn ? 0.84 : 0.76), lid: (x, z) => 0.14 + (turn ? 0.5 : 0.42) * k * Math.max(0, 1 - (far(x, z) / 0.9) ** 2) }, r, { big: 1 });
-    o.position.set(p.x, p.y, p.z); o.quaternion.copy(p.q); o.scale.set(...S).multiplyScalar(p.big); o.updateMatrix(); sets[i % 4].setMatrixAt(i >> 2, o.matrix);
+    const S = [s, s * (0.72 + 0.26 * r()), s * (0.78 + 0.22 * r())], ge = kinds[i % 4], p = drop(G, ge, S, { rx: 0, j: 1.4, tuck: turn ? 0.5 : 0.28 }, { x: at.x, z: at.z, r: (turn ? 0.74 : 0.7) * k, tries: turn ? 3 : 6, even: true, inside: (x, z) => far(x, z) < (turn ? 0.84 : 0.76), lid: (x, z) => 0.14 + (turn ? 0.5 : 0.42) * k * Math.max(0, 1 - (far(x, z) / 0.9) ** 2) }, r, { big: 1 });
+    o.position.set(p.x, p.y - (turn ? 0.035 : 0), p.z); o.quaternion.copy(p.q); o.scale.set(...S).multiplyScalar(p.big); o.updateMatrix(); sets[i % 4].setMatrixAt(i >> 2, o.matrix);
     const u = r(); tone.copy(tones[0]).lerp(tones[u < 0.7 ? 1 : 2], u < 0.7 ? r() * 0.8 : r() * 0.7).multiplyScalar((0.7 + 0.3 * lightAt(G, p)) * (0.92 + 0.2 * r())); sets[i % 4].setColorAt(i >> 2, tone);
   });
   for (const q of sets) { q.castShadow = q.receiveShadow = true; g.add(tagged(q, 'item:' + id)); }
@@ -969,7 +972,7 @@ function plateOf(look, foods, garnish, extra, layout) {
         o.position.set(p.x, p.y, p.z); o.quaternion.copy(p.q); o.scale.set(0.115 * mAt.size, 0.095 * mAt.size, 0.115 * mAt.size).multiplyScalar(p.big); o.updateMatrix(); ci.setMatrixAt(i, o.matrix);
       }
       ci.castShadow = ci.receiveShadow = true; g.add(tagged(ci, 'item:chili'));
-      const gm = heap(g, 'garlic', 0.55 * mAt.size, 0.56 * mAt.size, 0.2, 0.52 * mAt.size, 'kg', 0.76 * mAt.size, { at: [mAt.x, mAt.z], over: true, tuck: 0.16 });
+      const gm = heap(g, 'garlic', 0.55 * mAt.size, 0.56 * mAt.size, 0.2, 0.52 * mAt.size, 'kg', 0.76 * mAt.size, { at: [mAt.x, mAt.z], over: true, tuck: 0.3 }); gm.position.y -= 0.03; // the flakes are finer than the height map they are laid on
       gm.material = [gm.material].flat().map((mt) => tinted(mt, new THREE.Color('#f4d68c'))); if (gm.material.length === 1) gm.material = gm.material[0];
     }
     mark(g, mFrom, 'krapao');
