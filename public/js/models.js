@@ -17,7 +17,7 @@ import { mince } from './mince.js';
 import { tagged } from './tone.js';
 import { served, clove, cloveMat, rosemary, rosemaryMat, makeTray, makeSlate, beside, crown, cookedCut, TRAY } from './steak.js';
 export { makeTray, makeSlate, TRAY };
-import { thaiFriedEgg, krapaoMound, krapaoSides } from './krapao.js';
+import { thaiFriedEgg, krapaoSides } from './krapao.js';
 import { noodleGeo, nestGeo, noodleMat, leafGeo as greenGeo, leafMat, vegMat, wedgeGeo, petalGeo, sliceGeo, shredGeo, cutGeo, crumbGeo, crossMat, meatMat, barGeo, flat, made, cloveGeo, crushedGeo } from './food.js';
 export { mat };
 
@@ -939,28 +939,26 @@ function plateOf(look, foods, garnish, extra, layout) {
       const glaze = new THREE.Color('#4a210c').lerp(new THREE.Color('#280e04'), darkK * 0.6).getStyle();
       tagged(puddle(g, glaze, 0.66 * mAt.size, mAt.x, mAt.z), 'item:sauce_mix').scale.y = 0.36;
       const meat = main.find((id) => !['basil', 'chili', 'garlic'].includes(id)) ?? 'pork_mince';
-      const minced = ITEMS[meat]?.[1] === 'mince', cutS = extra.cuts?.[meat] ?? 1;
-      if (minced) {
-        const mound = krapaoMound(meat, cutS, soy, mAt.size);
-        mound.position.set(mAt.x, 0, mAt.z);
-        g.add(mound);
-      } else {
-        const glazeTone = (hex) => (mt) => { const c = tinted(mt, new THREE.Color(hex)).clone(); c.roughness = Math.min(c.roughness ?? 0.45, 0.24); c.envMapIntensity = 1.25; return c; };
-        const im = heap(g, meat, 1.45 * manyOf(cutS) * mAt.size, 0.68 * mAt.size, 0.12, 0.56 * mAt.size, 'km', 0.94 * cutS * mAt.size, { at: [mAt.x, mAt.z], over: true, tuck: 0.32 });
-        im.material = [im.material].flat().map(glazeTone('#d8a87e')); if (im.material.length === 1) im.material = im.material[0];
-        const basilMat = (mt) => { const c = tinted(mt, new THREE.Color('#468e2e')).clone(); c.roughness = 0.24; return c; };
-        const bm = heap(g, 'basil', 1.25 * mAt.size, 0.62 * mAt.size, 0.22, 0.56 * mAt.size, 'kb', 0.94 * mAt.size, { at: [mAt.x, mAt.z], over: true, tuck: 0.14 });
-        bm.material = [bm.material].flat().map(basilMat); if (bm.material.length === 1) bm.material = bm.material[0];
-        const chiliGeo = crushedGeo('chili', 1), chiliM = mat('#ffffff', { vertexColors: true, side: THREE.DoubleSide, roughness: 0.18 });
-        const r = seeded('kpc'), G = groundOf(g), ci = new THREE.InstancedMesh(chiliGeo, chiliM, 20), o = new THREE.Object3D();
-        for (let i = 0; i < 20; i++) {
-          const p = drop(G, chiliGeo, [0.115 * mAt.size, 0.095 * mAt.size, 0.115 * mAt.size], { rx: 0, j: 1.2, tuck: 0.16 }, { x: mAt.x, z: mAt.z, r: 0.58 * mAt.size, tries: 3, even: true, inside: (x, z) => Math.hypot(x - mAt.x, z - mAt.z) < 0.68 * mAt.size, lid: () => 0.72 }, r);
-          o.position.set(p.x, p.y, p.z); o.quaternion.copy(p.q); o.scale.set(0.115 * mAt.size, 0.095 * mAt.size, 0.115 * mAt.size).multiplyScalar(p.big); o.updateMatrix(); ci.setMatrixAt(i, o.matrix);
-        }
-        ci.castShadow = ci.receiveShadow = true; g.add(tagged(ci, 'item:chili'));
-        const gm = heap(g, 'garlic', 0.55 * mAt.size, 0.56 * mAt.size, 0.2, 0.52 * mAt.size, 'kg', 0.76 * mAt.size, { at: [mAt.x, mAt.z], over: true, tuck: 0.16 });
-        gm.material = [gm.material].flat().map((mt) => tinted(mt, new THREE.Color('#f4d68c'))); if (gm.material.length === 1) gm.material = gm.material[0];
+      const minced = ITEMS[meat]?.[1] === 'mince', cutS = extra.cuts?.[meat] ?? 1, k = mAt.size, o0 = { at: [mAt.x, mAt.z] };
+      const coat = (im, hex, rough = 0.34) => { const l = [im.material].flat().map((mt) => { const c = tinted(mt, new THREE.Color(hex)); c.roughness = Math.min(c.roughness ?? 0.45, rough); c.envMapIntensity = 1.2; return c; }); im.material = l.length === 1 ? l[0] : l; };
+      if (minced) { // the scanned crumbs of mince, big ones first and the small ones in the gaps, each lying on what is under it
+        const b = Math.min(1.25, Math.max(0.6, cutS)) * k, many = 1 / Math.max(0.7, cutS), dark = (hex) => new THREE.Color(hex).multiplyScalar(1.06 - darkK * 0.26).getStyle();
+        coat(heap(g, meat, 2.6, 0.62 * k, 0.1, 0.86 * k, 'k0', 0.92 * b, { ...o0, tuck: 0.4 }), dark('#a89474'));
+        coat(heap(g, meat, 1.7 * many, 0.64 * k, 0.16, 0.84 * k, 'k1', 0.66 * b, { ...o0, over: true, tuck: 0.32 }), dark('#74603f'));
+        coat(heap(g, meat, 1.5 * many, 0.68 * k, 0.2, 0.8 * k, 'k2', 0.44 * b, { ...o0, over: true, tuck: 0.28 }), dark('#c4b08a'));
+      } else coat(heap(g, meat, 1.45 * manyOf(cutS) * k, 0.68 * k, 0.12, 0.56 * k, 'km', 0.94 * cutS * k, { ...o0, over: true, tuck: 0.32 }), '#d8a87e', 0.24);
+      const basilMat = (mt) => { const c = tinted(mt, new THREE.Color('#d8f0b0')); c.roughness = 0.3; return c; };
+      const bm = heap(g, 'basil', 1.25 * mAt.size, 0.62 * mAt.size, 0.22, 0.56 * mAt.size, 'kb', 0.94 * mAt.size, { at: [mAt.x, mAt.z], over: true, tuck: 0.14 });
+      bm.material = [bm.material].flat().map(basilMat); if (bm.material.length === 1) bm.material = bm.material[0];
+      const chiliGeo = crushedGeo('chili', 1), chiliM = mat('#ffffff', { vertexColors: true, side: THREE.DoubleSide, roughness: 0.18 });
+      const r = seeded('kpc'), G = groundOf(g), ci = new THREE.InstancedMesh(chiliGeo, chiliM, 20), o = new THREE.Object3D();
+      for (let i = 0; i < 20; i++) {
+        const p = drop(G, chiliGeo, [0.115 * mAt.size, 0.095 * mAt.size, 0.115 * mAt.size], { rx: 0, j: 1.2, tuck: 0.16 }, { x: mAt.x, z: mAt.z, r: 0.58 * mAt.size, tries: 3, even: true, inside: (x, z) => Math.hypot(x - mAt.x, z - mAt.z) < 0.68 * mAt.size, lid: () => 0.72 }, r);
+        o.position.set(p.x, p.y, p.z); o.quaternion.copy(p.q); o.scale.set(0.115 * mAt.size, 0.095 * mAt.size, 0.115 * mAt.size).multiplyScalar(p.big); o.updateMatrix(); ci.setMatrixAt(i, o.matrix);
       }
+      ci.castShadow = ci.receiveShadow = true; g.add(tagged(ci, 'item:chili'));
+      const gm = heap(g, 'garlic', 0.55 * mAt.size, 0.56 * mAt.size, 0.2, 0.52 * mAt.size, 'kg', 0.76 * mAt.size, { at: [mAt.x, mAt.z], over: true, tuck: 0.16 });
+      gm.material = [gm.material].flat().map((mt) => tinted(mt, new THREE.Color('#f4d68c'))); if (gm.material.length === 1) gm.material = gm.material[0];
     }
     mark(g, mFrom, 'krapao');
     if (garnish) {
@@ -968,7 +966,7 @@ function plateOf(look, foods, garnish, extra, layout) {
       const cBase = { x: Math.cos(-2.16) * 1.12, z: Math.sin(-2.16) * 1.12, size: 1.22 }, cAt = place('side_cucumber', cBase), cFrom = g.children.length;
       if (!cAt.off) row(g, 'cucumber', Math.atan2(cAt.z, cAt.x), 3, Math.hypot(cAt.x, cAt.z) || 0.01, cAt.size);
       mark(g, cFrom, 'side_cucumber');
-      krapaoSides(g);
+      krapaoSides(g, (id, tint) => { const [geo, m] = shapeOf(id); return [geo, [m].flat().map((k) => tinted(k, new THREE.Color(tint)))]; });
     }
     top = 0.64; gx = rAt.x; gz = rAt.z;
   }
