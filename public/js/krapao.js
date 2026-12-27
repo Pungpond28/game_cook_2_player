@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { partsOf, pieceOf, loadShapes, loadModels } from './assets.js';
 import { place } from './plating.js';
 import { tagged } from './tone.js';
+import { cloveGeo } from './food.js';
 
 const TAU = Math.PI * 2;
 const store = new Map(), kept = (k, fn) => { if (!store.has(k)) store.set(k, fn()); return store.get(k); };
@@ -16,24 +17,28 @@ export function thaiFriedEgg() {
 }
 
 const SEA = 0.265, inside = (y) => 0.262 + 0.68 * (y - 0.1); // how high the sauce stands in the cup, and how wide the cup is inside at a height, of its width
-/** A small white cup of clear brown fish sauce: real slices of chilli and garlic lie in it at different depths, a few break the surface. */
+/** One chilli seed: a small flat round with a blunt tip, 1 across. */
+const seedGeo = () => kept('pnp_seed_geo', () => { const s = new THREE.SphereGeometry(0.5, 10, 6), p = s.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setXYZ(i, x > 0 ? x * 1.25 : x, p.getY(i) * 0.36, p.getZ(i) * (x > 0 ? 1 - x * 0.7 : 1)); } s.computeVertexNormals(); return s; });
+/** A small white cup of clear amber fish sauce, full of chopped red and green chilli, sliced garlic and loose chilli seeds, at different depths. */
 export function prikNamPla(w, sliceOf) {
   const g = new THREE.Group(), bowl = pieceOf('ramekin'); if (!bowl) return g;
   const porcelain = kept('white_ceramic_cup', () => new THREE.MeshPhysicalMaterial({ color: '#f3eee4', roughness: 0.18, clearcoat: 0.82, clearcoatRoughness: 0.12, envMapIntensity: 1.15 }));
   const b = bowl[0].boundingBox ?? (bowl[0].computeBoundingBox(), bowl[0].boundingBox), o = new THREE.Mesh(bowl[0], porcelain);
   o.scale.setScalar(w); o.position.y = -b.min.y * w; o.castShadow = o.receiveShadow = true; g.add(tagged(o, 'tool:ramekin'));
-  // two layers of clear brown: the lower one makes what lies deep darker
+  // the sauce: an amber bottom, a clear layer that only stains what is seen through it, and the shine on top
   const disc = kept('pnp_disc', () => new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2));
-  const layer = (y, r, key, props) => { const l = new THREE.Mesh(disc, kept(key, () => new THREE.MeshPhysicalMaterial({ transparent: true, depthWrite: false, ...props }))); l.scale.setScalar(r * w); l.position.y = y * w; l.renderOrder = y > 0.2 ? 3 : 2; g.add(tagged(l, 'item:fish')); };
-  layer(0.12, inside(0.12), 'pnp_deep', { color: '#3a1502', opacity: 0.96, roughness: 0.9, specularIntensity: 0, envMapIntensity: 0.2 });
-  layer(SEA, inside(SEA) + 0.004, 'pnp_top', { color: '#6a2a00', opacity: 0.62, roughness: 0.14, specularIntensity: 0.35, clearcoat: 0.2, clearcoatRoughness: 0.03, envMapIntensity: 0.3 });
-  const thin = 0.5; // the slices of the table are thicker than a cook cuts them for this
-  for (const [id, n, size, k0, tint] of [['chili', 26, 0.076, 0, '#ff7a5c'], ['green_chili', 12, 0.07, 1.1, '#b8d878'], ['garlic', 9, 0.06, 2.3, '#fff2d8']]) {
-    const [geo, m] = sliceOf(id, tint), im = new THREE.InstancedMesh(geo, m.length > 1 ? m : m[0], n), t = new THREE.Object3D();
-    for (let i = 0; i < n; i++) { const a = i * 2.39996 + k0 + hash(i, k0, 3) * 0.6, up = hash(i, k0, 5) > 0.42, y = up ? SEA - 0.006 + 0.014 * hash(i, k0, 7) : 0.17 + 0.06 * hash(i, k0, 8), d = w * (inside(y) - 0.02 - size * 0.8) * Math.sqrt((i + 0.5) / n);
+  const layer = (y, r, order, mat) => { const l = new THREE.Mesh(disc, mat); l.scale.setScalar(r * w); l.position.y = y * w; l.renderOrder = order; g.add(tagged(l, 'item:fish')); };
+  layer(0.12, inside(0.12), 0, kept('pnp_deep', () => new THREE.MeshStandardMaterial({ color: '#8a4a10', roughness: 1, envMapIntensity: 0.2 })));
+  layer(SEA, inside(SEA) + 0.004, 2, kept('pnp_stain', () => new THREE.MeshBasicMaterial({ color: '#d98a34', transparent: true, depthWrite: false, toneMapped: false, blending: THREE.MultiplyBlending, premultipliedAlpha: true })));
+  layer(SEA + 0.001, inside(SEA) + 0.004, 3, kept('pnp_shine', () => new THREE.MeshPhysicalMaterial({ color: '#000000', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, roughness: 0.1, specularIntensity: 0.5, envMapIntensity: 0.4 })));
+  // chopped small and packed close, as it is made: id, how many, size, thickness of that, turn, the share at the surface, how far a piece may tip
+  const clove = [cloveGeo(), [kept('pnp_garlic', () => new THREE.MeshPhysicalMaterial({ color: '#ffeccb', vertexColors: true, roughness: 0.3, clearcoat: 0.4, envMapIntensity: 0.5 }))]], seed = [seedGeo(), [kept('pnp_seed', () => new THREE.MeshPhysicalMaterial({ color: '#f3dfa6', roughness: 0.35, clearcoat: 0.4, envMapIntensity: 0.5 }))]];
+  for (const [id, n, size, thick, k0, top, tip] of [['chili', 66, 0.041, 1.0, 0, 0.6, 1.5], ['green_chili', 52, 0.039, 1.0, 1.1, 0.6, 1.5], ['garlic', 34, 0.1, 0.36, 2.3, 0.85, 0.6], ['seed', 230, 0.023, 1, 4.1, 0.95, 0.8]]) {
+    const [geo, m] = id === 'garlic' ? clove : id === 'seed' ? seed : sliceOf(id, id === 'chili' ? '#ff7a5c' : '#b8d878'), im = new THREE.InstancedMesh(geo, m.length > 1 ? m : m[0], n), t = new THREE.Object3D();
+    for (let i = 0; i < n; i++) { const a = i * 2.39996 + k0 + hash(i, k0, 3) * 0.9, up = hash(i, k0, 5) < top, y = up ? SEA + (id === 'seed' ? 0.004 + 0.024 * hash(i, k0, 7) * (1 - i / n) : id === 'garlic' ? 0.016 + 0.018 * hash(i, k0, 7) : -0.016 + 0.016 * hash(i, k0, 7)) : 0.16 + 0.08 * hash(i, k0, 8), d = w * (inside(y) - 0.012 - size * 0.7) * Math.sqrt((i + 0.5) / n);
       t.position.set(Math.cos(a) * d, w * y, Math.sin(a) * d);
-      t.rotation.set((hash(i, k0, 9) - 0.5) * 0.9, hash(i, k0, 11) * TAU, (hash(i, k0, 13) - 0.5) * 0.9); t.scale.setScalar(w * size * (0.8 + 0.4 * hash(i, k0, 15))); t.scale.y *= thin; t.updateMatrix(); im.setMatrixAt(i, t.matrix); }
-    im.castShadow = im.receiveShadow = true; g.add(tagged(im, 'item:' + id));
+      t.rotation.set((hash(i, k0, 9) - 0.5) * tip, hash(i, k0, 11) * TAU, (hash(i, k0, 13) - 0.5) * tip); t.scale.setScalar(w * size * (0.75 + 0.5 * hash(i, k0, 15))); t.scale.y *= thick; t.updateMatrix(); im.setMatrixAt(i, t.matrix); }
+    im.castShadow = id !== 'seed'; im.receiveShadow = true; g.add(tagged(im, 'item:' + (id === 'seed' ? 'chili' : id)));
   }
   return g;
 }
