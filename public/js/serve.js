@@ -16,7 +16,8 @@ export function tipOut(plate, vessel, hero) {
   const tool = g && vessel.tool?.children[0]; if (tool) { hero.add(tool); tool.scale.setScalar(K); tool.rotation.set(0, 0, 0); }
   if (g) { for (const x of [vessel.tool, vessel.pestle, vessel.spoon]) if (x) x.visible = false; g.scale.setScalar(K); hero.add(g); }
   plate.updateMatrixWorld(true); const home = plate.matrixWorld.clone().invert();
-  plate.children.slice(1).forEach((c) => c.name !== 'leaf' && c.traverse((o) => {
+  const apart = plate.children.some((c) => c.userData.put === 'krapao'); // rice of its own: it is on the plate already, only the stir-fry comes out of the wok
+  plate.children.slice(1).forEach((c) => c.name !== 'leaf' && !(apart && c.userData.put !== 'krapao') && c.traverse((o) => {
     if (o.isInstancedMesh) runs.push({ im: o, end: still(o), rel: home.clone().multiply(o.matrixWorld), back: home.clone().multiply(o.matrixWorld).invert() });
     else if (o.isMesh) solids.push({ o, s: o.scale.clone() });
   }));
@@ -28,7 +29,7 @@ export function tipOut(plate, vessel, hero) {
   const high = 0.5 - (H * Math.cos(TILT) - R * Math.sin(TILT)) * K, back = 0.3 + (H * Math.sin(TILT) + R * Math.cos(TILT)) * K; // when tipped, the lip is just above the plate, a little left of its middle
   const place = (s) => { // the vessel at s seconds
     const come = ease(s / 0.35), go = ease((s - 1.6) / 0.5), tilt = ease((s - 0.2) / 0.55) * TILT - go * 0.5, shake = s > 0.8 && s < 1.5 ? Math.sin(s * 34) * 0.035 : 0;
-    const far = back + (1 - come) * 2.6 + go * 3.4; O.set(-FWD.x * far, high + (1 - come) * 0.5 + go * 1.3 + shake, -FWD.z * far); TIP.setFromAxisAngle(X, tilt).premultiply(TURN); wok.compose(O, TIP, ONE); if (g) { g.position.copy(O); g.quaternion.copy(TIP); }
+    const far = back + (1 - come) * 2.6 + go * 3.4; O.set(-FWD.x * far + (apart ? C.x + 0.25 : 0), high + (apart ? 0.3 : 0) + (1 - come) * 0.5 + go * 1.3 + shake, -FWD.z * far + (apart ? C.z : 0)); TIP.setFromAxisAngle(X, tilt).premultiply(TURN); wok.compose(O, TIP, ONE); if (g) { g.position.copy(O); g.quaternion.copy(TIP); }
   };
   const push = (s) => { // the spatula follows the food down to the lip, in short strokes
     const u = ease((s - 0.55) / 1.05), z = R * (-0.35 + 0.95 * u + 0.09 * Math.sin(Math.max(0, s - 0.6) * 13)); B.set(0, F + 0.3 + (H - F) * 0.8 * (z / R) ** 2, z).applyMatrix4(wok); tool.position.copy(B).addScaledVector(hy, 0.12); tool.position.y += (1 - ease((s - 0.3) / 0.35)) * 1.6; tool.quaternion.copy(hold);

@@ -62,7 +62,7 @@ export const lumpSize = (r) => 0.6 + 1.15 * r ** 2.4;
 export function rawPile(id) {
   const g = new THREE.Group(), r = seeded(id.length * 131), [lean, deep, fat, much] = RAW[id], N = 3, n = 80, o = new THREE.Object3D(), a = new THREE.Color(lean), b = new THREE.Color(deep), w = new THREE.Color(fat), c = new THREE.Color();
   for (let k = 0; k < N; k++) {
-    const im = new THREE.InstancedMesh(crumb(k + 1, 5), rawMeat(), n); im.castShadow = im.receiveShadow = true; g.add(im);
+    const im = new THREE.InstancedMesh(crumb(k + 1, 3), rawMeat(), n); im.castShadow = !k; im.receiveShadow = true; /* a third of the pieces throws the same shadow */  g.add(im);
     for (let i = 0; i < n; i++) { // laid out as a sunflower's seeds, highest in the middle, the edge ragged
       const j = i * N + k, t = j * 2.4, d = Math.sqrt((j + 0.5) / (n * N)), white = r() < much, s = white ? 0.1 + 0.1 * r() : 0.2 + 0.32 * r() ** 1.6, h = 0.4 * (1 - d * d) ** 0.7 * (0.85 + 0.3 * wave(d * Math.cos(t), d * Math.sin(t)));
       o.position.set(Math.cos(t) * d * 0.66 * (0.94 + 0.12 * r()), Math.max(s * 0.3, h + (white ? 0.07 : 0)), Math.sin(t) * d * 0.62 * (0.94 + 0.12 * r())); o.rotation.set(r() * 6, r() * 6, r() * 6); o.scale.set(s, s * 0.7, s * 0.85); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, white ? w : c.copy(a).lerp(b, r() * 0.8));

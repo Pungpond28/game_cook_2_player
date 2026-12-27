@@ -212,7 +212,7 @@ function oneLeaf(g) {
 }
 function wholeBits(id) {
   if (id === 'rosemary') return [rosemary(), rosemaryMat(), 3, 0.95, lying(0, 0.12)];
-  if (RAW[id]) { const [n, s, j, soft] = WHOLE[id]; return [crumb(1), looseMeat(id), n, s, { ...lying(0, j), soft }]; }
+  if (RAW[id]) { const [n, s, j, soft] = WHOLE[id]; return [crumb(1, 4), looseMeat(id), n, s, { ...lying(0, j), soft }]; }
   const w = WHOLE[id], scan = w && pieceOf(id), flat = id === 'fried_chili' || id === 'kaffir'; if (scan) return [id === 'kaffir' ? oneLeaf(scan[0]) : scan[0], scan[1], w[0], w[1], { ...lying(flat ? Math.PI / 2 : 0, flat ? 0.5 : w[2]), soft: w[3], ...(flat && { sink: id === 'kaffir' ? 0.12 : 0.4 }) }];
   const own = { pork_mince: [34, 0.3], chicken_mince: [34, 0.3], beef_mince: [34, 0.3], pounded: [38, 0.22], satay_paste: [26, 0.24], sour_paste: [26, 0.24], cashew: [18, 0.26], sesame: [130, 0.055], toasted_rice: [110, 0.075], macaroni: [30, 0.3], penne: [24, 0.36], pork_rind: [10, 0.42], fried_shallot: [24, 0.24], fried_garlic: [44, 0.13], olive: [12, 0.22], squid: [9, 0.5], fried_chili: [6, 0.6] }[id];
   if (own) return [made(id), painted(id), own[0], own[1], id === 'squid' ? lying(0, 0.4) : lying(0, 1.6)];
@@ -802,7 +802,7 @@ const reachOf = (ge, S) => { ge.computeBoundingBox(); const b = ge.boundingBox; 
 const FRIED = { pork_mince: ['#b57a48', '#6b3d1e', '#d8ab78'], chicken_mince: ['#bd8447', '#7a4a20', '#dcb27c'], beef_mince: ['#7e4a29', '#432211', '#a4744a'] };
 function crumbled(g, id, at, cut, dark, turn) {
   const k = at.size, many = turn ? 240 : 190, r = seeded(id + 'fried' + turn), G = groundOf(g), tones = (FRIED[id] ?? FRIED.pork_mince).map((c) => new THREE.Color(c).multiplyScalar(1.08 - 0.3 * dark)), o = new THREE.Object3D(), tone = new THREE.Color();
-  const m = friedMeat(), kinds = [0, 1, 2, 3].map((i) => nugget(i + 11, turn ? 3 : 5, 0.85)), sets = kinds.map((q) => new THREE.InstancedMesh(q, m, Math.ceil(many / 4)));
+  const m = friedMeat(), kinds = [0, 1, 2, 3].map((i) => nugget(i + 11, turn ? 3 : 5, 0.85)), sets = kinds.map((q, i) => new THREE.InstancedMesh(q, m, Math.ceil((many - i) / 4)));
   const sizes = Array.from({ length: many }, () => (turn ? 0.06 + 0.075 * r() ** 1.6 : 0.115 + 0.27 * r() ** 3) * k * cut).sort((a, b) => b - a), far = (x, z) => Math.hypot(x - at.x, z - at.z) / k;
   sizes.forEach((s, i) => {
     const S = [s, s * (0.72 + 0.26 * r()), s * (0.78 + 0.22 * r())], ge = kinds[i % 4], p = drop(G, ge, S, { rx: 0, j: 1.4, tuck: turn ? 0.5 : 0.28 }, { x: at.x, z: at.z, r: (turn ? 0.74 : 0.7) * k, tries: turn ? 3 : 6, even: true, inside: (x, z) => far(x, z) < (turn ? 0.84 : 0.76), lid: (x, z) => 0.14 + (turn ? 0.5 : 0.42) * k * Math.max(0, 1 - (far(x, z) / 0.9) ** 2) }, r, { big: 1 });
