@@ -25,8 +25,8 @@ export const nugget = (kind, detail = 1, craggy = 0.5) => once([kind, detail, cr
   g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.computeBoundingBox(); const s = g.boundingBox.getSize(v), k = 1 / Math.max(s.x, s.y, s.z); g.center(); g.scale(k, k, k); g.computeVertexNormals(); return g;
 });
 /** One torn crumb of mince, longest side 1: no round parts, only ragged lobes and pits out of noise, dark in the pits. */
-export const crumb = (kind) => once('crumb' + kind, () => {
-  const r = seeded(kind * 613 + 7), g = ball(7), A = g.attributes.position, n = A.count, C = new Float32Array(n * 3), v = new THREE.Vector3(), [ox, oy, oz] = [r() * 40, r() * 40, r() * 40];
+export const crumb = (kind, detail = 7) => once('crumb' + [kind, detail], () => {
+  const r = seeded(kind * 613 + 7), g = ball(detail), A = g.attributes.position, n = A.count, C = new Float32Array(n * 3), v = new THREE.Vector3(), [ox, oy, oz] = [r() * 40, r() * 40, r() * 40];
   const at = (x, y, z) => { const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return h - Math.floor(h); }, ease = (t) => t * t * (3 - 2 * t);
   const noise = (x, y, z) => { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), a = ease(x - i), b = ease(y - j), c = ease(z - k), row = (q, w) => mix(at(i, j + q, k + w), at(i + 1, j + q, k + w), a); return mix(mix(row(0, 0), row(1, 0), b), mix(row(0, 1), row(1, 1), b), c); };
   for (let i = 0; i < n; i++) {
@@ -62,9 +62,9 @@ export const lumpSize = (r) => 0.6 + 1.15 * r ** 2.4;
 export function rawPile(id) {
   const g = new THREE.Group(), r = seeded(id.length * 131), [lean, deep, fat, much] = RAW[id], N = 3, n = 80, o = new THREE.Object3D(), a = new THREE.Color(lean), b = new THREE.Color(deep), w = new THREE.Color(fat), c = new THREE.Color();
   for (let k = 0; k < N; k++) {
-    const im = new THREE.InstancedMesh(nugget(k + 5, 5, 0.6), rawMeat(), n); im.castShadow = im.receiveShadow = true; g.add(im);
+    const im = new THREE.InstancedMesh(crumb(k + 1, 5), rawMeat(), n); im.castShadow = im.receiveShadow = true; g.add(im);
     for (let i = 0; i < n; i++) { // laid out as a sunflower's seeds, highest in the middle, the edge ragged
-      const j = i * N + k, t = j * 2.4, d = Math.sqrt((j + 0.5) / (n * N)), white = r() < much, s = white ? 0.1 + 0.1 * r() : 0.2 + 0.24 * r(), h = 0.4 * (1 - d * d) ** 0.7 * (0.85 + 0.3 * wave(d * Math.cos(t), d * Math.sin(t)));
+      const j = i * N + k, t = j * 2.4, d = Math.sqrt((j + 0.5) / (n * N)), white = r() < much, s = white ? 0.1 + 0.1 * r() : 0.2 + 0.32 * r() ** 1.6, h = 0.4 * (1 - d * d) ** 0.7 * (0.85 + 0.3 * wave(d * Math.cos(t), d * Math.sin(t)));
       o.position.set(Math.cos(t) * d * 0.66 * (0.94 + 0.12 * r()), Math.max(s * 0.3, h + (white ? 0.07 : 0)), Math.sin(t) * d * 0.62 * (0.94 + 0.12 * r())); o.rotation.set(r() * 6, r() * 6, r() * 6); o.scale.set(s, s * 0.7, s * 0.85); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, white ? w : c.copy(a).lerp(b, r() * 0.8));
     }
   }
