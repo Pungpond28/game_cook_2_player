@@ -14,6 +14,7 @@ import { peelBody } from './peel.js';
 import { plated, place, mark } from './plating.js';
 import { extras } from './extras.js';
 import { mince } from './mince.js';
+import { RAW, friedMeat, groundUp, nugget, worked } from './ground.js';
 import { tagged } from './tone.js';
 import { served, clove, cloveMat, rosemary, rosemaryMat, makeTray, makeSlate, beside, crown, cookedCut, TRAY } from './steak.js';
 export { makeTray, makeSlate, TRAY };
@@ -489,6 +490,7 @@ export function cutBody(id, cuts, old, prep, cross, fine, cooked) {
     body.position.set((0.5 - (t0 + t1) / 2) * d.L, up, 0); body.scale.y = sy; piece.add(body); g.add(piece);
   }
   const wide = d.box ? 0.95 * Math.SQRT1_2 : d.many ? 0.4 : Math.max(...[...Array(20)].map((_, i) => d.r(i / 19)));
+  if (RAW[id]) { const ways = cross?.length ?? 0, laid = layCuts(g, d.L, edges, true, was); return groundUp(dice(laid, laid.children.every((p) => worked(p.userData, fine?.some(Boolean), ways)) ? [] : cross, inside, [-wide, wide], own ? 'meat' : 'flat'), fine, id, ways, old); } // ground meat never turns into cubes
   return mince(dice(layCuts(g, d.L, edges, !d.many && !green, was), cross, inside, [-wide, wide], green ? 'open' : d.many ? 'many' : own ? 'meat' : d.box || shape === 'slab' ? 'flat' : 'whole'), fine, id, cross, old);
 }
 
@@ -793,6 +795,19 @@ export const charTone = (k, out = new THREE.Color()) => out.set('#ffffff').lerp(
 const charred = (m, k) => { if (!m.color) return m; const key = m.uuid + 'char' + k; if (!TINTS.has(key)) { const c = m.clone(), t = charTone(k); if (Object.hasOwn(m, 'onBeforeCompile')) coated(c, m, t); else c.color.multiply(t); c.emissive?.multiply(t); TINTS.set(key, c); } return TINTS.get(key); };
 const tintAll = (o, color) => { o.traverse((c) => { if (c.isMesh) c.material = tinted(c.material, color); }); return o; };
 const reachOf = (ge, S) => { ge.computeBoundingBox(); const b = ge.boundingBox; return Math.max((b.max.x - b.min.x) * S[0], (b.max.y - b.min.y) * S[1], (b.max.z - b.min.z) * S[2]) / 2; }; // half the length of a piece: it must not hang over the rim
+/** Fried mince: rough lumps of every size, a few big ones and many crumbs, piled higher in the middle. `turn` 0: the lumps, 1: the crumbs that fill the gaps. */
+const FRIED = { pork_mince: ['#b57a48', '#6b3d1e', '#d8ab78'], chicken_mince: ['#bd8447', '#7a4a20', '#dcb27c'], beef_mince: ['#7e4a29', '#432211', '#a4744a'] };
+function crumbled(g, id, at, cut, dark, turn) {
+  const k = at.size, many = turn ? 240 : 190, r = seeded(id + 'fried' + turn), G = groundOf(g), tones = (FRIED[id] ?? FRIED.pork_mince).map((c) => new THREE.Color(c).multiplyScalar(1.08 - 0.3 * dark)), o = new THREE.Object3D(), tone = new THREE.Color();
+  const m = friedMeat(), kinds = [0, 1, 2, 3].map((i) => nugget(i + 11, turn ? 3 : 5, 0.85)), sets = kinds.map((q) => new THREE.InstancedMesh(q, m, Math.ceil(many / 4)));
+  const sizes = Array.from({ length: many }, () => (turn ? 0.06 + 0.075 * r() ** 1.6 : 0.115 + 0.27 * r() ** 3) * k * cut).sort((a, b) => b - a), far = (x, z) => Math.hypot(x - at.x, z - at.z) / k;
+  sizes.forEach((s, i) => {
+    const S = [s, s * (0.72 + 0.26 * r()), s * (0.78 + 0.22 * r())], ge = kinds[i % 4], p = drop(G, ge, S, { rx: 0, j: 1.4, tuck: turn ? 0.3 : 0.28 }, { x: at.x, z: at.z, r: (turn ? 0.74 : 0.7) * k, tries: turn ? 3 : 6, even: true, inside: (x, z) => far(x, z) < (turn ? 0.84 : 0.76), lid: (x, z) => 0.14 + (turn ? 0.5 : 0.42) * k * Math.max(0, 1 - (far(x, z) / 0.9) ** 2) }, r, { big: 1 });
+    o.position.set(p.x, p.y, p.z); o.quaternion.copy(p.q); o.scale.set(...S).multiplyScalar(p.big); o.updateMatrix(); sets[i % 4].setMatrixAt(i >> 2, o.matrix);
+    const u = r(); tone.copy(tones[0]).lerp(tones[u < 0.7 ? 1 : 2], u < 0.7 ? r() * 0.8 : r() * 0.7).multiplyScalar((0.7 + 0.3 * lightAt(G, p)) * (0.92 + 0.2 * r())); sets[i % 4].setColorAt(i >> 2, tone);
+  });
+  for (const q of sets) { q.castShadow = q.receiveShadow = true; g.add(tagged(q, 'item:' + id)); }
+}
 function heap(g, id, ...a) { const n = g.children.length, o = heapOf(g, id, ...a); for (const c of g.children.slice(n)) tagged(c, 'item:' + id); return o; }
 function heapOf(g, id, n, R, y0, h, seed = 'x', big = 1, { at = [0, 0], float, over = false, tuck = 0, room: own } = {}) { // a pile of bits that lie on the plate, on the mound and on each other
   const [ge, m, n0, s, lie0 = LIE(id)] = bitsOf(id), lie = { sink: sinkOf(id), ...lie0, ...(tuck && { tuck }), ...(float && { j: 0.35 }) }, c = Math.max(1, Math.round(n0 * n)), im = new THREE.InstancedMesh(ge, id === 'papaya' ? tinted(m, new THREE.Color(1.28, 1.1, 0.74)) : rawPlate && id !== 'shrimp' ? m : cooked(id, m), c), o = new THREE.Object3D(), r = seeded(id + seed), S = (Array.isArray(s) ? s : [s, s, s]).map((k) => k * big), G = groundOf(g), E = R + 0.22, edge = Math.min(1.72, 1.88 - reachOf(ge, S)), far = (x, z) => Math.hypot(x - at[0], z - at[1]);
@@ -941,15 +956,12 @@ function plateOf(look, foods, garnish, extra, layout) {
       const meat = main.find((id) => !['basil', 'chili', 'garlic'].includes(id)) ?? 'pork_mince';
       const minced = ITEMS[meat]?.[1] === 'mince', cutS = extra.cuts?.[meat] ?? 1, k = mAt.size, o0 = { at: [mAt.x, mAt.z] };
       const coat = (im, hex, rough = 0.34) => { const l = [im.material].flat().map((mt) => { const c = tinted(mt, new THREE.Color(hex)); c.roughness = Math.min(c.roughness ?? 0.45, rough); c.envMapIntensity = 1.2; return c; }); im.material = l.length === 1 ? l[0] : l; };
-      if (minced) { // the scanned crumbs of mince, big ones first and the small ones in the gaps, each lying on what is under it
-        const b = Math.min(1.25, Math.max(0.6, cutS)) * k, many = 1 / Math.max(0.7, cutS), dark = (hex) => new THREE.Color(hex).multiplyScalar(1.06 - darkK * 0.26).getStyle();
-        coat(heap(g, meat, 2.6, 0.62 * k, 0.1, 0.86 * k, 'k0', 0.92 * b, { ...o0, tuck: 0.4 }), dark('#a89474'));
-        coat(heap(g, meat, 1.7 * many, 0.64 * k, 0.16, 0.84 * k, 'k1', 0.66 * b, { ...o0, over: true, tuck: 0.32 }), dark('#74603f'));
-        coat(heap(g, meat, 1.5 * many, 0.68 * k, 0.2, 0.8 * k, 'k2', 0.44 * b, { ...o0, over: true, tuck: 0.28 }), dark('#c4b08a'));
-      } else coat(heap(g, meat, 1.45 * manyOf(cutS) * k, 0.68 * k, 0.12, 0.56 * k, 'km', 0.94 * cutS * k, { ...o0, over: true, tuck: 0.32 }), '#d8a87e', 0.24);
+      if (minced) crumbled(g, meat, mAt, Math.min(1.25, Math.max(0.7, cutS)), darkK, 0); // the lumps first; the crumbs come after the basil, so that some of the leaves are in among the meat
+      else coat(heap(g, meat, 1.45 * manyOf(cutS) * k, 0.68 * k, 0.12, 0.56 * k, 'km', 0.94 * cutS * k, { ...o0, over: true, tuck: 0.32 }), '#d8a87e', 0.24);
       const basilMat = (mt) => { const c = tinted(mt, new THREE.Color('#d8f0b0')); c.roughness = 0.3; return c; };
-      const bm = heap(g, 'basil', 1.25 * mAt.size, 0.62 * mAt.size, 0.22, 0.56 * mAt.size, 'kb', 0.94 * mAt.size, { at: [mAt.x, mAt.z], over: true, tuck: 0.14 });
+      const bm = heap(g, 'basil', (minced ? 0.8 : 1.25) * mAt.size, 0.62 * mAt.size, 0.22, 0.56 * mAt.size, 'kb', 0.94 * mAt.size, { at: [mAt.x, mAt.z], over: true, tuck: 0.14 });
       bm.material = [bm.material].flat().map(basilMat); if (bm.material.length === 1) bm.material = bm.material[0];
+      if (minced) { crumbled(g, meat, mAt, Math.min(1.25, Math.max(0.7, cutS)), darkK, 1); const more = heap(g, 'basil', 0.4 * mAt.size, 0.56 * mAt.size, 0.24, 0.62 * mAt.size, 'kb2', 0.86 * mAt.size, { at: [mAt.x, mAt.z], over: true, tuck: 0.16 }); more.material = bm.material; }
       const chiliGeo = crushedGeo('chili', 1), chiliM = mat('#ffffff', { vertexColors: true, side: THREE.DoubleSide, roughness: 0.18 });
       const r = seeded('kpc'), G = groundOf(g), ci = new THREE.InstancedMesh(chiliGeo, chiliM, 20), o = new THREE.Object3D();
       for (let i = 0; i < 20; i++) {

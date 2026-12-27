@@ -14,6 +14,7 @@ import { Sauce } from './sauce.js';
 const BLEND = '#7a3f18', BLENDED = new THREE.Color(BLEND); // oyster, soy and fish sauce run together in a wok
 const PAN_SAUCE = '#5e3c1a'; // reads as the plate's sauce cup does, under the hob's warmer light
 import { BOWL, bin } from './cutting.js';
+import { RAW, nugget } from './ground.js';
 import { chops, chopScale, cutSpot, FINEST, SAWN } from './rules.js';
 import { living, soak, flakes, eggSheet, yolkAt, SHEET } from './live.js';
 import { counterMaps } from './textures.js';
@@ -481,9 +482,9 @@ export class Kitchen {
   }
   /** A few small bits jump from the blade and stay on the board. */
   crumbs(x, colour, top, z = 0) {
-    const m = mat(colour, { roughness: 0.5 }); this.flecks ??= new THREE.IcosahedronGeometry(1, 0);
-    const all = this.cutting.userData.bits ??= [], fine = clamp((all.n ?? 0) / 150); all.n = (all.n ?? 0) + 5; // the more it is chopped, the more of it lies about as mince; past CRUMBS bits the oldest are used again
-    for (let i = 0; i < 5; i++) { const o = all.length < CRUMBS ? mesh(this.flecks, m, x, 0, 0, this.cutting) : all.shift(), s = (0.022 + Math.random() * 0.028) * (1 + 0.9 * fine); all.push(o); const z0 = z + (Math.random() - 0.5) * 0.7, c = Math.cos(SLANT), n = Math.sin(SLANT), x1 = x + (Math.random() - 0.65) * 1.6, z1 = z0 + (Math.random() - 0.3) * 2.2, X = clamp(x1 * c + z1 * n, -2.35, 2.35), Z = clamp(z1 * c - x1 * n, -1.7, 1.7), vx = X * c - Z * n - x, vz = X * n + Z * c - z0, // they stay on the board
+    const raw = RAW[this.desc.item], m = mat(raw ? raw[0] : colour, { roughness: 0.5 }), fleck = raw ? nugget(2, 1, 0.45) : (this.flecks ??= new THREE.IcosahedronGeometry(1, 0)), many = raw ? 2 : 5;
+    const all = this.cutting.userData.bits ??= [], fine = clamp((all.n ?? 0) / 150); all.n = (all.n ?? 0) + many; // the more it is chopped, the more of it lies about as mince; past CRUMBS bits the oldest are used again
+    for (let i = 0; i < many; i++) { const o = all.length < (raw ? 26 : CRUMBS) ? mesh(fleck, m, x, 0, 0, this.cutting) : all.shift(), s = (0.022 + Math.random() * 0.028) * (1 + 0.9 * fine); all.push(o); const z0 = z + (Math.random() - 0.5) * 0.7, c = Math.cos(SLANT), n = Math.sin(SLANT), x1 = x + (Math.random() - 0.65) * 1.6, z1 = z0 + (Math.random() - 0.3) * 2.2, X = clamp(x1 * c + z1 * n, -2.35, 2.35), Z = clamp(z1 * c - x1 * n, -1.7, 1.7), vx = X * c - Z * n - x, vz = X * n + Z * c - z0, // they stay on the board
       h = 0.3 + Math.random() * 0.5, y0 = Math.min(0.5, top * 0.5); o.scale.set(s * 1.5, s * 0.7, s); this.tween(0.38 + Math.random() * 0.14, (t) => { o.position.set(x + vx * t, y0 * (1 - t) + h * 4 * t * (1 - t) + s * 0.6, z0 + vz * t); o.rotation.set(t * 5 * vz, i, t * 4 * vx); }); }
   }
   /** Where the knife is along the food, 0 to 1. */
