@@ -70,6 +70,7 @@
 | [ham.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/ham.glb) | 362 KB |
 | [kale.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/kale.glb) | 125 KB |
 | [kale_leaf.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/kale_leaf.glb) | 91 KB |
+| [krapao_egg.glb](https://github.com/Pungpond28/game_cook_2_player/blob/feat/wok-hei-v2/public/models/krapao_egg.glb) | 946 KB |
 | [lemon_leaf.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/lemon_leaf.glb) | 42 KB |
 | [lemongrass.glb](https://github.com/Pungpond28/game_cook_2_player/blob/feat/wok-hei-v2/public/models/lemongrass.glb) | 25 KB |
 | [lettuce.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/lettuce.glb) | 250 KB |

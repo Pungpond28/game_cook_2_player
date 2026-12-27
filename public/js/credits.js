@@ -97,4 +97,5 @@ export const CREDITS = [
   ["Broccoli (3d Scan)", "E.Uralsky", "https://sketchfab.com/3d-models/0acdfc046a5149cc890c992da89b48c0", "CC BY 4.0"],
   ["Cherry Tomato", "Moshe Caine", "https://sketchfab.com/3d-models/01e9b3bcc92545f1a2fd713c11cbc4c9", "CC BY 4.0"],
   ["Gourmet Steak Dinner on Wooden Board", "Realidad Aumentada Empezando Desde Cero", "https://sketchfab.com/3d-models/c2f0832441294260ac51633c93a05b55", "CC BY 4.0"],
+  ["fried eggs", "truekit", "https://sketchfab.com/3d-models/b5526cdddd194459be920b866b481cf9", "CC BY 4.0"],
 ];
