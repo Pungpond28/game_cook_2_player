@@ -98,4 +98,7 @@ export const CREDITS = [
   ["Cherry Tomato", "Moshe Caine", "https://sketchfab.com/3d-models/01e9b3bcc92545f1a2fd713c11cbc4c9", "CC BY 4.0"],
   ["Gourmet Steak Dinner on Wooden Board", "Realidad Aumentada Empezando Desde Cero", "https://sketchfab.com/3d-models/c2f0832441294260ac51633c93a05b55", "CC BY 4.0"],
   ["fried eggs", "truekit", "https://sketchfab.com/3d-models/b5526cdddd194459be920b866b481cf9", "CC BY 4.0"],
+  ["Macrobrachium Rosenbergii", "BlueMesh", "https://sketchfab.com/3d-models/fbeca11a9b524df0b43f341d4152cc69", "CC BY 4.0"],
+  ["Matte blue pasta bowl - Free 3D Model", "Horrd", "https://sketchfab.com/3d-models/a4dd188c98044635a3655ecd34a9aacf", "CC BY 4.0"],
+  ["Mushrooms sliced (champignons)", "shipscaptain", "https://sketchfab.com/3d-models/b5cc8672d0b74474b783113699573a8a", "CC BY 4.0"],
 ];

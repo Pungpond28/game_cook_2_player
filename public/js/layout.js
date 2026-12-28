@@ -16,7 +16,7 @@ export const LAYOUT = {
     },
   },
   tomyum: {
-    view: { turn: 0, pitch: 1.24 },
+    view: { turn: 0, pitch: 1.38 },
   },
   krapao: {
     view: { turn: 2.443, zoom: 0.993 },
