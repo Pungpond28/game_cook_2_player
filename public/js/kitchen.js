@@ -30,6 +30,7 @@ import { dishOfLook } from './plating.js';
 import { makeTongs } from './tongs.js';
 
 import { PLATE_R } from './china.js';
+import { TOMYUM_BROTH } from './tomyum.js';
 
 const TAU = Math.PI * 2, SPOT = 1.12;
 // The lamp hangs over the food: the table sinks into the dark away from it, soonest towards the viewer.
@@ -203,7 +204,7 @@ export class Kitchen {
       this.sauce.material.color.copy(this.sauceColor);
       this.pourGear();
     }
-    if (k === 'plate' || k === 'dish') { this.plate = makePlate(desc.look, desc.foods, desc.garnish, desc.extra); this.hero.add(this.plate); this.plateShadow = this.contact(this.plate.children[0], this.plate); this.plate.rotation.y = viewOf(desc.look).turn ?? (desc.look[0] === 'steak' ? 0.15 : 0); { const top = new THREE.Box3().setFromObject(this.plate).max.y; const w = desc.look[0] === 'soup' ? 1.85 : desc.look[0] === 'krapao' ? PLATE_R + 0.56 : PLATE_R + 0.04; this.box = [w, Math.min(1.7, Math.max(0.7, top)), desc.look[0] === 'steak' ? 2.5 : desc.look[0] === 'krapao' ? PLATE_R + 0.16 : w]; } if (k === 'dish') { this.hero.add(makeSetting(desc.sticks, desc.leaf)); place(this.hero, this.dish); } this.spinning = k === 'dish' && !desc.still; if (desc.steam) this.steamAt = [0, 0.45, 0.1]; }
+    if (k === 'plate' || k === 'dish') { this.plate = makePlate(desc.look, desc.foods, desc.garnish, desc.extra); this.hero.add(this.plate); this.plateShadow = this.contact(this.plate.children[0], this.plate); this.plate.rotation.y = viewOf(desc.look).turn ?? (desc.look[0] === 'steak' ? 0.15 : 0); { const top = new THREE.Box3().setFromObject(this.plate).max.y; const w = desc.look[0] === 'soup' ? 1.85 : desc.look[0] === 'tomyum' ? 2.2 : desc.look[0] === 'krapao' ? PLATE_R + 0.56 : PLATE_R + 0.04; this.box = [w, Math.min(1.7, Math.max(0.7, top)), desc.look[0] === 'steak' ? 2.5 : desc.look[0] === 'krapao' ? PLATE_R + 0.16 : w]; } if (k === 'dish') { this.hero.add(makeSetting(desc.sticks, desc.leaf)); place(this.hero, this.dish); } this.spinning = k === 'dish' && !desc.still; if (desc.steam) this.steamAt = [0, 0.45, 0.1]; }
     this.resetView(true);
 
     for (const d of desc.spots ?? []) this.addSpot(d);
@@ -275,7 +276,7 @@ export class Kitchen {
     for (const b of this.bits) b.im.material.dispose(); for (const o of [this.drops, this.grains, this.oil, this.sauce, this.fizz]) o?.material.dispose(); this.oil?.geometry.dispose(); this.pool?.dispose(); this.broth?.dispose(); this.sauce?.geometry.dispose();
     if (this.food) this.dropFood(); if (this.waste) { this.emptyWaste(); this.heap?.material.dispose(); this.waste = this.heap = this.bowls = null; }
     this.stage.clear(); this.layer.replaceChildren(); this.spots = []; this.bits = []; this.floor = null; this.tweens = []; this.serving = null; this.tipView = null; this.near = 0; document.body.classList.remove('tipping'); this.replateLater = false; this.stage.scale.setScalar(1);
-    this.flowing = this.queue = this.knife = this.vessel = this.stove = this.meat = this.oiled = this.eggInHand = this.sauce = this.plate = this.oil = this.pool = this.broth = this.drops = this.grains = this.puddle = this.fizz = null; this.pourers = []; this.shells = []; this.running = false;
+    this.flowing = this.queue = this.knife = this.vessel = this.stove = this.meat = this.oiled = this.eggInHand = this.sauce = this.plate = this.oil = this.pool = this.broth = this.drops = this.grains = this.puddle = this.fizz = null; this.boiling = false; this.pourers = []; this.shells = []; this.running = false;
   }
   dropFood() { this.food.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); this.food.removeFromParent(); this.food = null; }
 
@@ -533,6 +534,12 @@ export class Kitchen {
   /** What the game puts in by itself goes in with the first spoon or stroke. */
   seasoned() { for (const [id, n] of this.desc.given?.splice(0) ?? []) this.seep(id, n); }
   /** Colour runs in where it lands; stirring carries it to the rest. */
+  // the tom yum in the pot turns the colour it is served in: the chilli paste reddens it, the milk makes it thick
+  redden(v, d, dt) {
+    const n = (id) => (d.spoons?.[id] ?? 0) + (d.before ?? []).reduce((a, [x, k]) => a + (x === id ? k : 0), 0);
+    const red = Math.min(1, n('chili_paste') / 2) * 0.8 + (n('milk') ? 0.2 : 0), b = this.potTone?.v === v ? this.potTone : (this.potTone = { v, k: red, top: v.liquid.material.color.clone(), low: v.deep.material.color.clone(), to: new THREE.Color(TOMYUM_BROTH), o: v.liquid.material.opacity });
+    b.k += (red - b.k) * Math.min(1, dt * 1.6); v.liquid.material.color.copy(b.top).lerp(b.to, b.k); v.deep.material.color.copy(b.low).lerp(b.to, b.k); v.liquid.material.opacity = b.o + (0.8 - b.o) * b.k;
+  }
   seep(id, n, still) {
     const [, , inside] = SAUCES[id], dry = DRY.includes(id), amt = dry ? (['salt', 'sugar'].includes(id) ? 0 : 0.05) : 0.17, c = new THREE.Color(inside), z0 = this.vessel.z ?? 0, splash = this.bits.find((b) => b.pool && !b.firm);
     if (this.saucy) { const base = this.bits.find((b) => b.pool && b.id === 'stock'); if (base && ['pepper', 'mustard'].includes(id)) base.im.material.userData.speckled(); if (!dry) { const k = 1 - (id === 'cream' ? 0.45 : 0.86) ** n; if (still && base) { base.raw.lerp(c, k); base.done.lerp(c, k); base.im.material.color.copy(base.done); base.im.material.opacity += (0.98 - base.im.material.opacity) * k; } else this.tone(inside, k); } return; }
@@ -870,6 +877,7 @@ export class Kitchen {
       if (v.spoon) { const a = w * TAU, at = this.flowing && v.at; v.spoon.position.set(at ? at[0] : Math.cos(a + this.turn) * 0.6, 0.435, at ? at[2] : Math.sin(a + this.turn) * 0.6); }
       if (v.glow) v.glow.emissiveIntensity = (0.3 + (this.heat ?? -0.6) * 0.5) * (1 + 0.1 * Math.sin(T * 13));
       if (v.liquid) v.liquid.position.y = 0.98 + (this.running ? Math.sin(T * 16) * 0.012 : 0);
+      if (v.deep && d?.look === 'tomyum') this.redden(v, d, dt);
     }
     { const on = !!this.stove && ['wok', 'pan'].includes(d?.vessel) && this.heat === 2, up = this.running || this.time < (this.flareT ?? 0) ? 1 : 0.55; this.lick = (this.lick ?? 0) + ((on ? up : 0) - (this.lick ?? 0)) * Math.min(1, dt * 4);
       const v = this.vessel, R = v?.rim?.[0] ?? 1.75, edge = (v?.group.position.y ?? 0) + (v?.rim?.[1] ?? 0.9); this.licks.forEach((s, i) => { s.visible = !!this.stove && this.effects && this.lick > 0.03; if (!s.visible) return; const a = s.userData.a, f = 0.62 + 0.24 * Math.sin(T * 9 + i * 2.3) + 0.14 * Math.sin(T * 17 + i * 5.1); const low = s.userData.low, r = low ? 1.08 : R + 0.26; // well clear of the wall, so that no flame cuts through the rim

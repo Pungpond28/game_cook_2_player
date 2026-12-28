@@ -19,6 +19,7 @@ import { tagged } from './tone.js';
 import { served, clove, cloveMat, rosemary, rosemaryMat, makeTray, makeSlate, beside, crown, cookedCut, TRAY } from './steak.js';
 export { makeTray, makeSlate, TRAY };
 import { thaiFriedEgg, krapaoSides } from './krapao.js';
+import { tomyumPlate } from './tomyum.js';
 import { noodleGeo, nestGeo, noodleMat, leafGeo as greenGeo, leafMat, vegMat, wedgeGeo, petalGeo, sliceGeo, shredGeo, cutGeo, crumbGeo, crossMat, meatMat, barGeo, flat, made, cloveGeo, crushedGeo } from './food.js';
 export { mat };
 
@@ -925,8 +926,14 @@ export const makePlate = (look, foods, garnish, extra = {}) => plated(look, (lay
 const RICE_AT = { x: -0.06, z: -0.14, size: 1 };
 const KRAPAO_RICE = { x: -0.66, z: 0.16, size: 1 }, KRAPAO_MEAT = { x: 0.56, z: 0.14, size: 1 };
 function plateOf(look, foods, garnish, extra, layout) {
-  rawPlate = ['sushi', 'dessert', 'somtam'].includes(look[0]); wetPlate = look[0] === 'soup';
+  rawPlate = ['sushi', 'dessert', 'somtam'].includes(look[0]); wetPlate = ['soup', 'tomyum'].includes(look[0]);
   let [kind, color0, sides = []] = look; const color = /e2622c|e07a2a|b5642e/.test(color0) ? '#' + new THREE.Color(color0).multiplyScalar(0.62).offsetHSL(0, -0.14, -0.05).getHexString() : color0 === '#a9c66a' ? '#8a9a58' : color0, g = new THREE.Group(), m = mat(color, { roughness: 0.6 });
+  if (kind === 'tomyum') {
+    tomyumPlate(g, layout.bare ? [] : foods, garnish, { heap, crust, topUV, ripple });
+    if (layout.more) extras(g, layout.more, foods, garnish, kind);
+    if (extra.burn > 0) for (const c of g.children.slice(1)) if (!['leaf', 'garnish', 'side'].includes(c.name)) c.traverse((o) => { if (o.isMesh) o.material = charred(o.material, extra.burn); });
+    return g;
+  }
   const pasta = ['macaroni', 'penne'], isStaple = (id) => pasta.includes(id) || (id !== 'sprout' && ['rice', 'noodle'].includes(ITEMS[id][1]));
   const main = foods.filter((id) => !isStaple(id)).slice(0, 4), staple = (fallback) => foods.find(isStaple) ?? fallback;
   const deep = kind === 'soup'; let top = 0.5, gx = 0.45, gz = 0.35;

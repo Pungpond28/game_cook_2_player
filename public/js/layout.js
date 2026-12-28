@@ -15,6 +15,9 @@ export const LAYOUT = {
       cherry2: { x: 0.97, z: 1.06 },
     },
   },
+  tomyum: {
+    view: { turn: 0, pitch: 1.24 },
+  },
   krapao: {
     view: { turn: 2.443, zoom: 0.993 },
     pieces: {
