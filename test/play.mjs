@@ -31,7 +31,7 @@ await H.waitForTimeout(3000); await shot(H, 'lobby'); await shot(C, 'lobby');
 const want = process.env.MEAT?.split(','), veg = process.env.VEG?.split(','); let rounds = 0;
 for (;;) {
   await H.tap('[data-do=start]'); await screen(H, 'intro'); if (!rounds++) await shot(C, 'intro'); await screen(H, 'card');
-  const got = (await S(H, 'S.v.recipe')).answer; if ((!want || want.includes(got['slot:meat'])) && (!veg || veg.includes(got['slot:veg']))) { console.log(`round ${rounds}: ${JSON.stringify(got)}`); break; }
+  const got = (await S(H, 'S.v.recipe')).answer; if ((!want || want.includes(got['slot:meat'] ?? got['slot:sea'])) && (!veg || veg.includes(got['slot:veg'] ?? got['slot:shroom']))) { console.log(`round ${rounds}: ${JSON.stringify(got)}`); break; }
   if (rounds > 60) throw new Error('60 rounds and never ' + [want, veg]);
   await H.evaluate(() => cook.net.send({ t: 'lobby', n: cook.S.v.n })); await screen(H, 'lobby'); await screen(C, 'lobby');
 }
@@ -44,7 +44,7 @@ for (const act of acts) {
   if (now !== at) { at = now; await shot(C, `${at}-${kind}`); if (at === 1) { await H.tap('[data-do=peek]'); await screen(H, 'card'); await shot(H, 'peek'); } }
   if (kind === 'plate') await C.waitForFunction(() => !document.body.classList.contains('tipping'), null, { timeout: 8000 }); // the garnish is hidden while the food is poured
   const before = await S(C, 'JSON.stringify(S.work)');
-  if (act.k === 'done' && now >= at) { await shot(C, `${at}-${kind}-full`); if (at < 4) await shot(H, `${at}-watch`); }
+  if (act.k === 'done' && now >= at) { if (kind === 'cook') await C.waitForTimeout(2500); /* the last bottle has poured and mixed in */ await shot(C, `${at}-${kind}-full`); if (at < 4) await shot(H, `${at}-watch`); }
   if (act.k === 'done') { if (await S(C, `S.work.at===${act.at}`)) await C.tap('[data-do=done]'); }
   else if (act.k === 'heat') await C.tap(`[data-do=heat][data-v="${act.v}"]`);
   else if (act.k === 'prep') { await C.tap('[data-do=work]'); await C.waitForTimeout(350); await shot(C, `${at}-${act.step}`); } // a shrimp: head, shell, vein

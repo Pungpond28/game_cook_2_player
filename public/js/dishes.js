@@ -16,7 +16,7 @@ export const ITEMS = {
   asparagus: ['หน่อไม้ฝรั่ง', 'stalk', '#5a8f3a', '#b9d58e'], galangal: ['ข่า', 'root', '#d9b98a', '#f6ead0'], carrot: ['แครอท', 'root', '#ef7d22', '#ff9f4a'],
   cucumber: ['แตงกวา', 'root', '#3f8a3a', '#d8edb8'], eggplant: ['มะเขือเปราะ', 'ball', '#8fbf5a', '#f1f4d6'], purple_eggplant: ['มะเขือยาว', 'root', '#5a2b6e', '#efe6cd'],
   papaya: ['มะละกอดิบ', 'root', '#7fb04a', '#eef3cf'], mango: ['มะม่วงสุก', 'root', '#f8b41c', '#ffc93f'], potato: ['มันฝรั่ง', 'ball', '#c99a55', '#f5e2a4'],
-  tomato: ['มะเขือเทศ', 'ball', '#e0301f', '#f3654a'], lime: ['มะนาว', 'ball', '#6db33c', '#d9ecA0'], mushroom: ['เห็ดฟาง', 'shroom', '#c9b49a', '#f3e9da'], shiitake: ['เห็ดหอม', 'shroom', '#7a5233', '#f0dfc6'],
+  tomato: ['มะเขือเทศ', 'ball', '#e0301f', '#f3654a'], lime: ['มะนาว', 'ball', '#6db33c', '#d9ecA0'], mushroom: ['เห็ดแชมปิญอง', 'shroom', '#c9b49a', '#f3e9da'], shiitake: ['เห็ดหอม', 'shroom', '#7a5233', '#f0dfc6'],
   basil: ['ใบกะเพรา', 'leaf', '#2f7d32'], rosemary: ['โรสแมรี', 'leaf', '#4d6b45'], sweet_basil: ['โหระพา', 'leaf', '#3d8f45'], coriander: ['ผักชี', 'leaf', '#58ab3c'], mint: ['สะระแหน่', 'leaf', '#4fb06a'],
   kaffir: ['ใบมะกรูด', 'leaf', '#1f6b34'], kale: ['คะน้า', 'leaf', '#2c6e3c'], morning_glory: ['ผักบุ้ง', 'leaf', '#4b9b3c'], cabbage: ['กะหล่ำปลี', 'ball', '#a9d17c', '#eef6d3'],
   lettuce: ['ผักกาดหอม', 'leaf', '#8ccf4c'], spinach: ['ผักโขม', 'leaf', '#2a7a3a'], sprout: ['ถั่วงอก', 'noodle', '#f4f0dc'], corn: ['ข้าวโพด', 'root', '#f7ca2e', '#fbe07a'], baby_corn: ['ข้าวโพดอ่อน', 'root', '#f3dc7a', '#fbf0b8'],
@@ -265,6 +265,6 @@ export const DISHES = [
 
 export const dishById = (id) => DISHES.find((d) => d.id === id);
 /** The dishes that are finished and can be chosen. The others wait in the list until they have been checked one by one. */
-export const READY = ['somtam', 'khao_pad', 'steak', 'krapao'];
+export const READY = ['somtam', 'khao_pad', 'steak', 'krapao', 'tomyum'];
 export const readyFor = (mode) => { const l = dishesFor(mode).filter((d) => READY.includes(d.id)); return l.length ? l : READY.map(dishById); };
 export const dishesFor = (mode) => (mode === 'mix' ? DISHES : DISHES.filter((d) => d.mode === mode));

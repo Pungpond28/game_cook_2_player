@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newRoom, join, setOnline, handle, stirring, tick, nextAlarm, view } from '../public/js/room.js';
+import { cookTime } from '../public/js/rules.js';
 import { rng, perfect } from './rules.test.mjs';
+
+const cookMs = (r) => cookTime(r.round.task); // dishes differ, and which one is drawn changes as dishes are added
 
 const A = { token: 'aaaaaaaa', name: 'เอ' }, B = { token: 'bbbbbbbb', name: 'บี' };
 function playing(phase = 'cook') {
@@ -26,8 +29,8 @@ test('start needs both, once', () => {
 
 test('phases move by time, one alarm at a time', () => {
   const r = playing('intro'); assert.equal(nextAlarm(r), 4000);
-  tick(r, 4000); assert.equal(nextAlarm(r), 44000); tick(r, 44000); assert.equal(nextAlarm(r), 264000);
-  tick(r, 264000); assert.equal(r.phase, 'result'); assert.equal(nextAlarm(r), null);
+  tick(r, 4000); assert.equal(nextAlarm(r), 44000); tick(r, 44000); assert.equal(nextAlarm(r), 44000 + cookMs(r));
+  tick(r, 44000 + cookMs(r)); assert.equal(r.phase, 'result'); assert.equal(nextAlarm(r), null);
   const late = playing('intro'); tick(late, 9e6); assert.equal(late.phase, 'result');
 });
 
@@ -52,8 +55,8 @@ test('two peeks, 5 s each, holder only, hidden while paused', () => {
 });
 
 test('the clock stops while somebody is away', () => {
-  const r = playing(); setOnline(r, 0, false, 54000); assert.equal(view(r, 1, 119999).left, 210000); assert.ok(view(r, 1, 119999).paused);
-  assert.equal(tick(r, 1e7), false); setOnline(r, 0, true, 1e6); assert.equal(nextAlarm(r), 1e6 + 210000);
+  const r = playing(); setOnline(r, 0, false, 54000); assert.equal(view(r, 1, 119999).left, cookMs(r) - 10000); assert.ok(view(r, 1, 119999).paused);
+  assert.equal(tick(r, 1e7), false); setOnline(r, 0, true, 1e6); assert.equal(nextAlarm(r), 1e6 + cookMs(r) - 10000);
 });
 
 test('either player stops the game and lets it go on; starting over keeps the dish and the teller', () => {
@@ -112,8 +115,8 @@ test('cooking can be free too, whichever way it is reached', () => {
 test('free cooking and burning can be turned in the middle of a round, also while the clock is stopped; the rest cannot', () => {
   const r = both(); toCook(r, 0); handle(r, r.holder, { t: 'ready' }, 5000);
   assert.equal(handle(r, 0, { t: 'set', cook: 'free' }, 100000), 'view'); assert.ok(r.endsAt > 3000000); assert.equal(view(r, 1, 100000).free, true);
-  assert.equal(handle(r, 1, { t: 'set', cook: 'timed', level: 2 }, 900000), 'view'); assert.equal(r.endsAt, 900000 + 220000); assert.equal(r.settings.level, 0);
-  assert.equal(handle(r, 1, { t: 'set', cook: 'timed' }, 950000), null); assert.equal(r.endsAt, 1120000); // no fresh time for asking twice
+  assert.equal(handle(r, 1, { t: 'set', cook: 'timed', level: 2 }, 900000), 'view'); assert.equal(r.endsAt, 900000 + cookMs(r)); assert.equal(r.settings.level, 0);
+  assert.equal(handle(r, 1, { t: 'set', cook: 'timed' }, 950000), null); assert.equal(r.endsAt, 900000 + cookMs(r)); // no fresh time for asking twice
   setOnline(r, 0, false, 960000); handle(r, 1, { t: 'set', cook: 'free' }, 970000); assert.equal(r.endsAt, null); assert.ok(r.left > 3000000);
   setOnline(r, 0, true, 980000); assert.equal(r.endsAt, 980000 + 3600000);
   handle(r, 0, { t: 'set', burn: true }, 990000); assert.equal(r.settings.burn, true); handle(r, 0, { t: 'set', burn: 'no' }, 990000); assert.equal(r.settings.burn, true);
@@ -121,7 +124,7 @@ test('free cooking and burning can be turned in the middle of a round, also whil
 
 test('a room from before these settings still plays', () => {
   const r = both(); delete r.settings.cook; delete r.settings.burn; toCook(r, 0); handle(r, r.holder, { t: 'ready' }, 5000);
-  assert.equal(r.endsAt, 225000); assert.equal(view(r, 0, 5000).free, undefined); assert.equal(handle(r, 0, { t: 'set', cook: 'timed' }, 9000), null); assert.equal(r.endsAt, 225000);
+  assert.equal(r.endsAt, 5000 + cookMs(r)); assert.equal(view(r, 0, 5000).free, undefined); assert.equal(handle(r, 0, { t: 'set', cook: 'timed' }, 9000), null); assert.equal(r.endsAt, 5000 + cookMs(r));
 });
 
 test('skipping goes to another dish at once and keeps the parts', () => {
@@ -130,7 +133,7 @@ test('skipping goes to another dish at once and keeps the parts', () => {
   assert.equal(handle(r, 0, { t: 'skip', n: 0, dish: 'somtam' }, 5000), null); assert.equal(handle(r, 0, { t: 'skip', n: 1, dish: 'padthai' }, 5000), null); assert.equal(r.n, 1);
   assert.equal(handle(r, 1, { t: 'skip', n: 1, dish: 'somtam' }, 5000), 'view'); assert.deepEqual([r.n, r.phase, r.round.task.dish, r.holder, r.round.seq], [2, 'intro', 'somtam', holder, 0]);
   assert.equal(handle(r, 0, { t: 'skip', n: 1, dish: null }, 5001), null); // the other one tapped at the same moment
-  assert.equal(handle(r, 0, { t: 'skip', n: 2, dish: null }, 6000), 'view'); assert.ok(['khao_pad', 'krapao'].includes(r.round.task.dish), r.round.task.dish); assert.equal(r.history.length, 0);
+  assert.equal(handle(r, 0, { t: 'skip', n: 2, dish: null }, 6000), 'view'); assert.ok(['khao_pad', 'krapao', 'tomyum'].includes(r.round.task.dish), r.round.task.dish); assert.equal(r.history.length, 0);
   setOnline(r, 1, false, 7000); assert.equal(handle(r, 0, { t: 'skip', n: 3, dish: null }, 7000), null);
 });
 
