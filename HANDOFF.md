@@ -68,6 +68,7 @@
 - [x] ปรับหน้าล็อบบี้ หน้าจาน และหน้าคะแนนให้เล็กลงแบบเดียวกัน (หัวคะแนนไม่โดนตัดขอบ + หมุนจาน 360° ได้)
 - [x] แก้ปัญหา `khao_pad` (ขนาดก้อนข้าว สีตามซีอิ๊ว มะนาววางแนบจานไม่ลอย แครอตหั่นเต๋าเล็กลง) และเปิดเล่นใน `READY`
 - [x] เปิดเมนู `krapao` (เจ้าของสั่งให้ทำก่อน `padthai`)
+- [ ] `tomyum` กำลังทำ (เจ้าของส่งรูปต้นแบบ): จานเสิร์ฟอยู่ใน `public/js/tomyum.js` สีน้ำในหม้ออยู่ที่ `redden` ใน `kitchen.js` · ยังไม่อยู่ใน `READY` · เหลือเปลี่ยนกุ้ง เห็ด ชาม ตะไคร้ เป็นโมเดลจริง
 - [ ] รอเจ้าของตรวจ `krapao` · `padthai` เริ่มเมื่อเจ้าของสั่งเท่านั้น
 - [ ] ทดสอบบนมือถือ/iPad จริง แล้วค่อย merge `feat/wok-hei-v2` เข้า `main`
 - [ ] ขออนุญาตเจ้าของก่อนขึ้นเว็บจริงทุกครั้ง
@@ -81,10 +82,19 @@
 - **ไทย:** tomyum, green_curry, tomkha, padseeew, larb, yum_woonsen, satay, kai_jiao, massaman, mango_rice, kaeng_som, pad_pakbung
 - **ต่างชาติ:** carbonara, pizza, burger, ramen, sushi, bibimbap, jp_curry, taco, pancake, steak, mapo
 
+โมเดลที่เจ้าของให้เก็บไว้ใช้ (Sketchfab, CC BY 4.0 · ยังไม่อยู่ในเกม ใส่เครดิตใน `credits.js` และ `MODELS.md` ตอนใช้จริง):
+
+| โมเดล | ผู้ทำ | ลิงก์ | จะใช้กับ |
+|---|---|---|---|
+| Tiger Prawns_ANIL | aniljaco | https://sketchfab.com/3d-models/9ea34d3bfbf24b13aa8a37115b1e6551 | กุ้งทั้งตัวในต้มยำ |
+| Crimson Crab | iRahulRajput | https://sketchfab.com/3d-models/d59f403423c04248897ee04ee2cf3be2 | ปูในต้มยำ / เมนูหน้า (895,296 หน้า ต้องลดก่อน) |
+| Lobster | iRahulRajput | https://sketchfab.com/3d-models/d6e8f15fa15c430ba41fea203462ec9a | เมนูหน้า (504,810 หน้า ต้องลดก่อน) |
+| Oysters on Ice with Lemon | CHEN | https://sketchfab.com/3d-models/d51fbd237a6944da9dff3f16bdfef2bc | เมนูหน้า |
+
 ปัญหาที่รู้แล้วของแต่ละเมนู:
 
 - ~~khao_pad: ก้อนข้าวบนจานใหญ่ไปและสีไม่ตามซีอิ๊ว มะนาวลอย แครอตชิ้นใหญ่~~ (แก้แล้วใน `feat/wok-hei-v2`)
-- tomkha: ปลาหมึกเป็นวงเรียบๆ
+- tomkha: ปลาหมึกเป็นวงเรียบๆ · บางชุดวัตถุดิบมีชิ้นลอย 1 ชิ้น (ห่าง 0.14-0.17)
 - kaeng_som: ปลาแบนและซีด ใบไม้ใหญ่
 - massaman: หอมใหญ่ขาวเกิน
 - mango_rice: ~~การ์ดขึ้น "น้ำกะทิ" สองครั้ง~~ (แก้แล้วใน `feat/wok-hei-v2`), มะม่วงเป็นรูปไข่
