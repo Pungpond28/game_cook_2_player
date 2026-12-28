@@ -15,6 +15,15 @@ export const LAYOUT = {
       cherry2: { x: 0.97, z: 1.06 },
     },
   },
+  krapao: {
+    view: { turn: 2.443, zoom: 0.993 },
+    pieces: {
+      fork: { x: -2.5, z: 0.74, turn: 2.88 },
+      spoon: { x: -2.17, z: 1.17, turn: 3.142 },
+      prik_nam_pla: { x: 2.46 },
+      side_cucumber: { x: -0.13 },
+    },
+  },
 };
 // Models brought in through the studio: item id -> { file, at }, the same rows as SCANS in assets.js.
 export const IMPORTED = {

@@ -4,4 +4,11 @@
 //   all    { items: { ingredient: tone }, tools: { tool: tone } }  everywhere in the game
 //   <dish> { light, back, table: tone, tones: { piece on the plate: tone }, props: { name: { x, z, turn, size, off } }, things: [{ model, x, z, turn, tip, roll, size, at }] }
 export const LOOKS = {
+  all: {
+    items: {
+      basil: { light: 1.33, sat: 1.06 },
+      chili: { light: 0.52 },
+      shrimp: { light: 0.7, sat: 0.9 },
+    },
+  },
 };
