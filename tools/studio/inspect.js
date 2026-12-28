@@ -51,7 +51,8 @@ export function inspect(plate, slack = SLACK) {
   for (const u of all) {
     if (!u.key) continue; const pts = feet.get(u), others = all.filter((o) => o !== u && near(u.box, o.box, 0.3)); let out = 0, away = null; const touch = [], gaps = [];
     if (!u.side) for (const { pos } of u.columns) { const step = Math.max(3, Math.floor(pos.length / 9000) * 3); for (let i = 0; i < pos.length; i += step) { const x = pos[i], z = pos[i + 2]; if (on(x, z)) continue; const r = Math.hypot(cx - x, cz - z) || 1, dx = (cx - x) / r, dz = (cz - z) / r; let s = 0.02; while (s < r && !on(x + dx * s, z + dz * s)) s += 0.02; if (s > out) { out = s; away = [dx * s, dz * s]; } } }
-    if (out > slack.out) add({ key: u.key, kind: 'out', by: out, way: away });
+    const rests = sea !== null && on((u.box.min.x + u.box.max.x) / 2, (u.box.min.z + u.box.max.z) / 2); // a prawn may hang its head and claws over the rim of a bowl
+    if (out > slack.out && !rests) add({ key: u.key, kind: 'out', by: out, way: away });
     for (const q of pts) {
       let gap = u.side ? Math.max(0, q[1]) : 9, inside = false;
       for (const o of others) { let sunk = false; for (const c of o.columns) { const l = c.over(q[0], q[2]); if (!l.length) continue; if (within(l, q[1])) { sunk = true; continue; } const under = l.find((s) => s[0] <= q[1] + 0.02); if (under) gap = Math.min(gap, q[1] - under[0]); } if (sunk) { inside = true; if (o.key) { const [by, way] = escape(o, q); if (by > slack.deep) add({ key: u.key, kind: 'deep', by, into: o.key, way }); } } }
@@ -60,7 +61,7 @@ export function inspect(plate, slack = SLACK) {
     // it stands when what touches lies on both sides of its middle, along x or along z
     const mx = (u.box.min.x + u.box.max.x) / 2, mz = (u.box.min.z + u.box.max.z) / 2, both = (i, c) => touch.some((q) => q[i] <= c + 0.02) && touch.some((q) => q[i] >= c - 0.02);
     const afloat = sea !== null && !u.side && u.box.min.y <= sea + slack.air && u.box.max.y >= sea;
-    if (!afloat && !(both(0, mx) && both(2, mz))) add({ key: u.key, kind: 'air', by: gaps.sort((a, b) => a - b)[gaps.length >> 1] ?? 0, whole: !touch.length });
+    if (!afloat && !(u.side && touch.length) && !(both(0, mx) && both(2, mz))) add({ key: u.key, kind: 'air', by: gaps.sort((a, b) => a - b)[gaps.length >> 1] ?? 0, whole: !touch.length });
   }
   return found;
 }

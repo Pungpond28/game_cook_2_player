@@ -12,11 +12,11 @@ const FOOT = 0.075, SEA = 0.68, WALL = 1.5;
 /** The colour of the broth, in the bowl and in the pot. */
 export const TOMYUM_BROTH = '#b03b0c';
 
-// Every slice has a place of its own, so the studio can move it: name, item, x, z, turn, lean, size, how long the oval is.
+// Every slice has a place of its own, so the studio can move it: name, item, x, z, turn, lean, size, how long the oval is; on the prawns also how high it lies and how it rolls with the shell.
 const SLICES = [
   ['lemongrass1', 'lemongrass', -0.98, 0.84, 0.75, 0.2, 0.19, 1.55], ['lemongrass2', 'lemongrass', -0.3, 1.24, 0.2, 0.2, 0.18, 1.6], ['lemongrass3', 'lemongrass', 1.22, 0.34, 0.6, 0.18, 0.18, 1.6],
   ['lemongrass4', 'lemongrass', 0.42, -1.28, 0.3, 0.18, 0.17, 1.5], ['lemongrass5', 'lemongrass', -1.24, 0.4, 0.9, 0.26, 0.15, 1.6],
-  ['galangal1', 'galangal', 0.52, -0.16, 0.4, 0.12, 0.2, 1.14, 1.32], ['galangal2', 'galangal', -0.42, 0.86, 0.2, 0.2, 0.2, 1.2], ['galangal3', 'galangal', 1.26, -0.08, 0.9, 0.16, 0.17, 1.1],
+  ['galangal1', 'galangal', 0.48, -0.42, 0.4, -0.1, 0.2, 1.14, 1.212, -0.4], ['galangal2', 'galangal', -0.42, 0.86, 0.2, 0.2, 0.2, 1.2], ['galangal3', 'galangal', 1.26, -0.08, 0.9, 0.16, 0.17, 1.1],
 ];
 const LEAVES = [['kaffir1', 0.78, -1.08, 0.25, 0.1, 0.66], ['kaffir2', 1.1, 0.68, 1.9, 0.12, 0.66], ['kaffir3', -0.6, 1.0, 1.45, 0.12, 0.74]];
 const CHILLIES = [['chili1', 'chili', 0.66, -0.7, 0.5, 0.56], ['chili2', 'chili', -0.12, 1.36, 0.1, 0.56], ['chili3', 'green_chili', 1.3, -0.4, 2.5, 0.4], ['chili4', 'green_chili', 0.4, 1.32, 0.25, 0.44]];
@@ -145,7 +145,7 @@ export function tomyumPlate(g, foods, garnish, { heap, crust, topUV, ripple }) {
   if (caps.length) CAPS.forEach(([key, x, z, turn, lean, size], i) => { const c = caps[i % caps.length]; lay(g, G, key, 'mushroom', kept('cap' + i, () => { const e = flat('cap', c).clone(); e.computeBoundingBox(); const b = e.boundingBox, m = b.getCenter(new THREE.Vector3()), l = 1 / (b.max.x - b.min.x); return e.translate(-m.x, -m.y, -m.z).scale(l, l * 2.4, l); }), [c.userData.mat], place(key, { x, z, turn, size }), [1, 1, 1], lean, SEA + 0.05, undefined, prawns); });
   for (const id of foods) if (!['shrimp', 'lemongrass', 'galangal', 'kaffir', 'chili', caps.length && 'mushroom'].includes(id)) heap(g, id, 0.8, 1.2, SEA, 0.12, 'tomyum', 1.35, { float: SEA });
   groundOf(g);
-  for (const [key, id, x, z, turn, lean, size, long, y] of SLICES) if (foods.includes(id)) lay(g, G, key, id, sliced(topUV), [face(id)], place(key, { x, z, turn, size, y: prawns ? y : undefined }), [long, 0.5, 1], lean, SEA, undefined, prawns, 0.3);
+  for (const [key, id, x, z, turn, lean, size, long, y, roll] of SLICES) if (foods.includes(id)) lay(g, G, key, id, sliced(topUV), [face(id)], place(key, { x, z, turn, size, y: prawns ? y : undefined, roll: prawns ? roll : undefined }), [long, 0.5, 1], lean, SEA, undefined, prawns, 0.3);
   const leaf = foods.includes('kaffir') && pieceOf('kaffir', true);
   if (leaf) for (const [key, x, z, turn, lean, size] of LEAVES) lay(g, G, key, 'kaffir', oneLeaf(flat('kaffir', leaf[0])), [kept('leaf_m', () => { const m = leaf[1].clone(); m.color.multiplyScalar(0.45); m.roughness = 0.28; return m; })], place(key, { x, z, turn, size }), [1, 1, 1], lean, SEA, undefined, prawns, 0.25);
   if (foods.includes('chili')) for (const [key, id, x, z, turn, size] of CHILLIES) { const c = pieceOf(id, true); if (c) lay(g, G, key, id, flat(id, c[0]), [c[1]], place(key, { x, z, turn, size }), [1, 1, 1], 0, SEA + 0.05, undefined, prawns); }
@@ -158,7 +158,7 @@ export function tomyumPlate(g, foods, garnish, { heap, crust, topUV, ripple }) {
 
   if (!garnish) return;
   const sprig = garnish === 'coriander' && prawns && pieceOf('coriander', true);
-  if (sprig) lay(g, G, 'sprig', 'coriander', flat('coriander', sprig[0]), [kept('sprig_m', () => { const m = sprig[1].clone(); m.color.multiplyScalar(0.6); return m; })], place('sprig', { x: 0.2, z: -0.42, turn: 0.9, size: 0.78, y: 1.42 }), [1, 1, 1], 0.1, SEA, 'garnish');
+  if (sprig) lay(g, G, 'sprig', 'coriander', flat('coriander', sprig[0]), [kept('sprig_m', () => { const m = sprig[1].clone(); m.color.multiplyScalar(0.6); return m; })], place('sprig', { x: 0.02, z: -0.6, turn: 0.9, size: 0.78, y: 1.25 }), [1, 1, 1], 0.1, SEA, 'garnish');
   else heap(g, garnish, garnish === 'lime' ? 0.3 : 0.45, 0.42, SEA, 0.3, 'g', garnish === 'coriander' ? 1.6 : 0.95, { float: garnish === 'coriander' ? undefined : SEA + 0.02, at: [0.18, -0.4] }).name = 'garnish';
   // only once the garnish is chosen: before that the table must not tell what goes in
   const T = levelled(groundOf(new THREE.Group()), 0.12);
