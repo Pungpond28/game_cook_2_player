@@ -21,9 +21,8 @@ const SLICES = [
 const LEAVES = [['kaffir1', 0.78, -1.08, 0.25, 0.1, 0.66], ['kaffir2', 1.1, 0.68, 1.9, 0.12, 0.66], ['kaffir3', -0.6, 1.0, 1.45, 0.12, 0.74]];
 const CHILLIES = [['chili1', 'chili', 0.66, -0.7, 0.5, 0.56], ['chili2', 'chili', -0.12, 1.36, 0.1, 0.56], ['chili3', 'green_chili', 1.3, -0.4, 2.5, 0.4], ['chili4', 'green_chili', 0.4, 1.32, 0.25, 0.44]];
 const PRAWNS = [['prawn1', 0.3, -0.42, -0.7, 1.95], ['prawn2', -0.26, 0.36, -0.62, 2.0]];
-// Whole river prawns on their side, heads to the far left, tails curling to the near left: name, x, z, turn, roll, size, height.
-const WHOLE = [['prawn1', -0.78, -0.94, 1.0, -1.1, 4.15, 0.92], ['prawn2', -1.02, -0.2, 1.0, -1.1, 4.2, 0.98]];
-const FAT = [1.22, 1.16, 1]; // a river prawn is far thicker than the scan of it
+// Two whole river prawns, posed for this bowl: tails curling down into the broth, heads up, claws over the rim. Name, and the point each one turns about.
+const WHOLE = [['prawn1', -0.2, -1.0], ['prawn2', -0.4, -0.2]];
 const CAPS = [['cap1', -0.86, 0.48, 0.4, 0.3, 0.46], ['cap2', 0.76, 1.12, 2.0, 0.24, 0.42], ['cap3', 1.06, -0.62, 3.4, 0.3, 0.42]];
 // Beside the bowl, on the plate under it.
 const BESIDE = [['side_lemongrass1', 'lemongrass', -2.1, 1.02, 0.75, 1.0], ['side_lemongrass2', 'lemongrass', -1.95, 1.3, 0.95, 0.9], ['side_galangal', 'galangal', -1.72, 1.78, 0.4, 0.29], ['side_galangal2', 'galangal', -1.4, 2.08, 1.4, 0.27], ['side_chili', 'chili', -0.7, 1.98, -0.35, 0.8]];
@@ -73,26 +72,6 @@ const boiled = (m) => kept('boiled' + m.uuid, () => {
   c.customProgramCacheKey = () => key + 'boiled'; return c;
 });
 
-// How high the inside of the bowl stands, by distance from its middle.
-const INNER = [[0, 0.1], [0.54, 0.15], [0.72, 0.26], [0.9, 0.29], [1.08, 0.36], [1.26, 0.45], [1.44, 0.58], [1.62, 0.81], [1.72, 0.925]];
-const inner = (r) => { const i = INNER.findIndex((q) => q[0] > r); if (i < 1) return i ? FOOT + 0.925 : FOOT + 0.1; const [a, b] = [INNER[i - 1], INNER[i]]; return FOOT + a[1] + (b[1] - a[1]) * (r - a[0]) / (b[0] - a[0]); };
-const RESTED = new Map();
-/** The same shape resting against the bowl: whatever would pass through its wall is held just above it. */
-function inBowl(o, key) {
-  o.updateMatrixWorld(true); const was = RESTED.get(key), now = o.geometry.uuid + o.matrix.elements.map((v) => v.toFixed(4)).join();
-  if (was?.now === now) { o.geometry = was.geo; return; }
-  const geo = o.geometry.clone(), a = geo.attributes.position, back = o.matrix.clone().invert(), v = new THREE.Vector3();
-  for (let i = 0; i < a.count; i++) {
-    const fore = a.getZ(i) < -0.12; let moved = false; v.fromBufferAttribute(a, i).applyMatrix4(o.matrix); let r = Math.hypot(v.x, v.z);
-    // a claw that would go through the wall folds down along the inside of it
-    if (r > 1.4 && !fore) { const k = (1.4 + 0.2 * (1 - Math.exp((1.4 - r) / 0.5))) / r; v.x *= k; v.z *= k; r *= k; moved = true; }
-    const y = (r < 1.72 ? inner(r) : fore ? FOOT + 0.925 : 0.24) + 0.015;
-    if (v.y < y) { v.y = y + (v.y - y) * 0.004; moved = true; }
-    if (moved) { v.applyMatrix4(back); a.setXYZ(i, v.x, v.y, v.z); }
-  }
-  o.geometry = geo; was?.geo.dispose(); RESTED.set(key, { now, geo });
-}
-
 /** Lay one thing: turned, leaning, on whatever is below it, never deeper than `sea`. */
 function lay(g, G, key, item, geo, m, p, scale, lean, sea, name, soak, deep = 0.55) {
   if (p.off) return;
@@ -100,7 +79,6 @@ function lay(g, G, key, item, geo, m, p, scale, lean, sea, name, soak, deep = 0.
   o.scale.set(...scale).multiplyScalar(p.size); o.rotation.set(lean + (p.tip ?? 0), p.turn, p.roll ?? 0, 'YXZ'); o.position.set(p.x, 0, p.z); o.updateMatrixWorld(true);
   const rest = restOn(G, o, p.x, p.z), box = new THREE.Box3().setFromObject(o);
   o.position.y = p.y != null ? p.y : sea == null ? rest : Math.max(soak ? 0 : rest, sea - box.min.y - (box.max.y - box.min.y) * deep);
-  if (item === 'river_prawn') inBowl(o, key);
   o.castShadow = o.receiveShadow = true; o.userData.put = o.userData.piece = key; if (name) o.name = name; g.add(tagged(o, 'item:' + item));
 }
 
@@ -134,10 +112,10 @@ export function tomyumPlate(g, foods, garnish, { heap, crust, topUV, ripple }) {
   deep.position.y = 0.4; deep.name = 'leaf'; g.add(tagged(deep, 'tool:broth'));
   const G = levelled(groundOf(g), 0.2); for (const o of g.children) G.seen.add(o);
 
-  const prawns = foods.includes('shrimp') && !!pieceOf('river_prawn', true); // then what is in the soup lies in it, beside them
+  const whole = foods.includes('shrimp') && partsOf('river_prawn'), prawns = !!whole?.prawn1; // then what is in the soup lies in it, beside them
   if (foods.includes('shrimp')) {
-    const p = pieceOf('shrimp', true), whole = pieceOf('river_prawn', true);
-    if (whole) for (const [key, x, z, turn, roll, size, y] of WHOLE) lay(g, G, key, 'river_prawn', whole[0], [kept('river_m', () => { const m = whole[1].clone(); m.color.set('#ffd2b4'); m.roughness = 0.36; m.envMapIntensity = 1.1; return m; })], place(key, { x, z, turn, size, roll, y }), FAT, 0, SEA);
+    const p = pieceOf('shrimp', true);
+    if (prawns) for (const [key, x, z] of WHOLE) lay(g, G, key, 'river_prawn', kept('whole_' + key, () => whole[key].clone().translate(-x, 0, -z)), [kept('river_m', () => { const m = whole[key].userData.mat.clone(); m.color.set('#ffd2b4'); m.roughness = 0.36; m.envMapIntensity = 1.1; return m; })], place(key, { x, z, turn: 0, size: 1, y: 0 }), [1, 1, 1], 0, SEA);
     else if (p) for (const [key, x, z, turn, size] of PRAWNS) lay(g, G, key, 'shrimp', p[0], [boiled(p[1])], place(key, { x, z, turn, size }), [1, 1, 1], 0, SEA);
     groundOf(g);
   }

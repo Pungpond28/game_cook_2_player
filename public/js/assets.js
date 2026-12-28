@@ -10,7 +10,6 @@ const one = [[0, 0, 1]];
 // `bit` is the smaller handful used loose in the pan, when that is another file.
 const clump = (file, tints, k, bit) => Object.fromEntries(Object.entries(tints).map(([id, tint]) => [id, { file, bit, tint, at: [[0, 0, k, 0.4]] }]));
 export const SCANS = {
-  river_prawn: { at: [[0, 0, 1]] }, // cooked whole, on the tom yum
   chopsticks: { at: [[0, 0, 1, 0]] },
   pork: { file: 'pork2', at: [[-0.02, -0.22, 0.95, 0.25, LIE], [0.05, 0.26, 0.95, 0.1, LIE]] }, chicken: { at: one }, beef: { at: [[0, 0, 1, 0.3]] }, duck: { at: [[0, 0, 0.95, 0.5]] },
   bacon: { at: [[-0.3, 0, 1, 0.35], [0.02, 0.02, 1, 0.2], [0.34, 0, 1, 0.3]] }, salmon: { at: [[-0.05, -0.24, 0.85, 0.2], [0.08, 0.26, 0.85, 0.3]] }, tuna: { at: [[0, 0, 0.95, 0.3]] },
