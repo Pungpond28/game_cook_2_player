@@ -30,10 +30,12 @@ class Columns {
 function within(l, y) { const below = l.find((s) => s[0] < y - 1e-4), above = l.findLast((s) => s[0] > y + 1e-4); return below && above && !below[1] && above[1] ? above[0] - y : 0; }
 
 const shown = (m) => m.isMesh && m.name !== 'jus' && [m.material].flat().some((x) => x.visible && x.depthWrite !== false && x.opacity > 0.1);
-/** Everything on the plate as single pieces: { key, columns }; key null = the plate itself. */
+/** The height of the soup in a bowl of soup, else null. There the bowl and what stands under it are the plate, food may float, and what lies beside it (named 'side') lies on the table. */
+function soup(plate) { let y = null; plate.traverseVisible((o) => { if (o.isMesh && o.userData.tone === 'tool:broth') y = o.getWorldPosition(v).y; }); return y; }
+/** Everything on the plate as single pieces: { key, columns, side }; key null = the plate itself. */
 export function pieces(plate) {
-  plate.updateMatrixWorld(true); const units = new Map();
-  plate.traverseVisible((m) => { if (!shown(m)) return; let key = null, one = null; for (let o = m; o; o = o.parent) { if (o.userData.piece) one ??= o; if (o.userData.put) { key = o.userData.put; one ??= o; break; } if (o === plate) break; } const id = key ? one : plate; if (!units.has(id)) units.set(id, { key, columns: [] }); units.get(id).columns.push(new Columns(m)); });
+  plate.updateMatrixWorld(true); const units = new Map(), wet = soup(plate) !== null;
+  plate.traverseVisible((m) => { if (!shown(m)) return; let key = null, one = null, side = false; for (let o = m; o; o = o.parent) { if (o.userData.piece) one ??= o; if (wet && o.name === 'side') side = true; if (o.userData.put) { key = o.userData.put; one ??= o; break; } if (o === plate) break; } if (wet && (key === 'bowl' || key === 'under')) key = null; const id = key ? one : plate; if (!units.has(id)) units.set(id, { key, side, columns: [] }); units.get(id).columns.push(new Columns(m)); });
   return [...units.values()].map((u) => ({ ...u, box: u.columns.reduce((b, c) => b.union(c.box), new THREE.Box3()) }));
 }
 /** The lowest point in each cell of a grid laid over the piece. */
@@ -41,23 +43,24 @@ function soles(u) { const b = u.box, low = new Map(), w = 9 / (b.max.x - b.min.x
 
 /** The problems on the plate: [{ key, kind: 'air' | 'deep' | 'out', by, into, way }]. `way` = [x, z] in the world: the shortest push that ends it. */
 export function inspect(plate, slack = SLACK) {
-  const all = pieces(plate), base = all.find((u) => !u.key), found = []; if (!base) return found; const cx = (base.box.min.x + base.box.max.x) / 2, cz = (base.box.min.z + base.box.max.z) / 2, on = (x, z) => base.columns.some((c) => c.over(x, z).length), feet = new Map(all.map((u) => [u, soles(u)]));
+  const all = pieces(plate), sea = soup(plate), base = all.find((u) => !u.key), found = []; if (!base) return found; const cx = (base.box.min.x + base.box.max.x) / 2, cz = (base.box.min.z + base.box.max.z) / 2, on = (x, z) => base.columns.some((c) => c.over(x, z).length), feet = new Map(all.map((u) => [u, soles(u)]));
   const add = (o) => { const was = found.find((f) => f.key === o.key && f.kind === o.kind && f.into === o.into); if (!was) found.push(o); else if (o.by > was.by) Object.assign(was, o); };
   const near = (a, b, r) => a.min.x < b.max.x + r && a.max.x > b.min.x - r && a.min.z < b.max.z + r && a.max.z > b.min.z - r && a.min.y < b.max.y + r && a.max.y > b.min.y - r;
   /** How far point q of one piece must go sideways, or up, to be out of the solid u. */
   const escape = (u, [x, y, z]) => { let best = Math.max(...u.columns.map((c) => within(c.over(x, z), y))), way = null; if (best <= slack.deep) return [best, null]; let side = 9; for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, dx = Math.cos(a), dz = Math.sin(a); for (let r = 0.02; r < Math.min(side, 1.6); r += 0.02) if (!u.columns.some((c) => within(c.over(x + dx * r, z + dz * r), y))) { side = r; way = [dx * r, dz * r]; break; } } return [Math.min(best, side), way]; };
   for (const u of all) {
     if (!u.key) continue; const pts = feet.get(u), others = all.filter((o) => o !== u && near(u.box, o.box, 0.3)); let out = 0, away = null; const touch = [], gaps = [];
-    for (const { pos } of u.columns) { const step = Math.max(3, Math.floor(pos.length / 9000) * 3); for (let i = 0; i < pos.length; i += step) { const x = pos[i], z = pos[i + 2]; if (on(x, z)) continue; const r = Math.hypot(cx - x, cz - z) || 1, dx = (cx - x) / r, dz = (cz - z) / r; let s = 0.02; while (s < r && !on(x + dx * s, z + dz * s)) s += 0.02; if (s > out) { out = s; away = [dx * s, dz * s]; } } }
+    if (!u.side) for (const { pos } of u.columns) { const step = Math.max(3, Math.floor(pos.length / 9000) * 3); for (let i = 0; i < pos.length; i += step) { const x = pos[i], z = pos[i + 2]; if (on(x, z)) continue; const r = Math.hypot(cx - x, cz - z) || 1, dx = (cx - x) / r, dz = (cz - z) / r; let s = 0.02; while (s < r && !on(x + dx * s, z + dz * s)) s += 0.02; if (s > out) { out = s; away = [dx * s, dz * s]; } } }
     if (out > slack.out) add({ key: u.key, kind: 'out', by: out, way: away });
     for (const q of pts) {
-      let gap = 9, inside = false;
+      let gap = u.side ? Math.max(0, q[1]) : 9, inside = false;
       for (const o of others) { let sunk = false; for (const c of o.columns) { const l = c.over(q[0], q[2]); if (!l.length) continue; if (within(l, q[1])) { sunk = true; continue; } const under = l.find((s) => s[0] <= q[1] + 0.02); if (under) gap = Math.min(gap, q[1] - under[0]); } if (sunk) { inside = true; if (o.key) { const [by, way] = escape(o, q); if (by > slack.deep) add({ key: u.key, kind: 'deep', by, into: o.key, way }); } } }
       if (inside || gap <= slack.air) touch.push(q); else if (gap < 9) gaps.push(gap);
     }
     // it stands when what touches lies on both sides of its middle, along x or along z
     const mx = (u.box.min.x + u.box.max.x) / 2, mz = (u.box.min.z + u.box.max.z) / 2, both = (i, c) => touch.some((q) => q[i] <= c + 0.02) && touch.some((q) => q[i] >= c - 0.02);
-    if (!(both(0, mx) && both(2, mz))) add({ key: u.key, kind: 'air', by: gaps.sort((a, b) => a - b)[gaps.length >> 1] ?? 0, whole: !touch.length });
+    const afloat = sea !== null && !u.side && u.box.min.y <= sea + slack.air && u.box.max.y >= sea;
+    if (!afloat && !(both(0, mx) && both(2, mz))) add({ key: u.key, kind: 'air', by: gaps.sort((a, b) => a - b)[gaps.length >> 1] ?? 0, whole: !touch.length });
   }
   return found;
 }
