@@ -16,6 +16,13 @@ export function thaiFriedEgg() {
   geo.computeBoundingBox(); o.scale.setScalar(1.3); o.position.y = -geo.boundingBox.min.y * 1.3; g.add(o); return g;
 }
 
+/** The same egg frying in a pan, 1.5 across and bent to the metal below it (`floor(r)`), as [geometry, material]. `userData.done` is how far it is cooked. Null until the scan is here. */
+export function fryingEgg(floor) {
+  const p = pieceOf('krapao_egg'); if (!p) return null;
+  return [kept('krapao_egg_pan', () => { const g = p[0].clone().scale(1.5, 1.5, 1.5), a = g.attributes.position; g.computeBoundingBox(); const y0 = g.boundingBox.min.y; for (let i = 0; i < a.count; i++) a.setY(i, a.getY(i) - y0 + floor(Math.hypot(a.getX(i), a.getZ(i)))); g.computeBoundingBox(); g.computeBoundingSphere(); return g; }),
+    kept('krapao_egg_pan_mat', () => { const c = p[1].clone(); c.side = THREE.DoubleSide; c.envMapIntensity = 1.1; c.userData.done = { value: 0 }; return c; }), 1, 1, 0];
+}
+
 const SEA = 0.265, inside = (y) => 0.262 + 0.68 * (y - 0.1); // how high the sauce stands in the cup, and how wide the cup is inside at a height, of its width
 /** One chilli seed: a small flat round with a blunt tip, 1 across. */
 const seedGeo = () => kept('pnp_seed_geo', () => { const s = new THREE.SphereGeometry(0.5, 10, 6), p = s.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setXYZ(i, x > 0 ? x * 1.25 : x, p.getY(i) * 0.36, p.getZ(i) * (x > 0 ? 1 - x * 0.7 : 1)); } s.computeVertexNormals(); return s; });
