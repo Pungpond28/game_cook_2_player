@@ -20,4 +20,7 @@ export const LOOKS = {
   tomyum: {
     table: { pick: '#84501f', mix: 0.92, mean: 0.1, light: 1 },
   },
+  kai_jiao: {
+    table: { pick: '#7c4a26', mix: 0.92, mean: 0.1, light: 1 },
+  },
 };

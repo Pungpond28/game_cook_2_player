@@ -187,11 +187,11 @@ export const DISHES = [
     steps: [pick('meat', 'side'), chop('@meat'), cook('mortar', ['lemongrass', 'galangal', 'garlic'], 'pound', { as: 'โขลกเครื่องหมัก', swap: ['lemongrass', 'galangal'] }),
       cook('bowl', ['satay_paste', '@meat'], 'mix', { as: 'หมักเนื้อ', sauces: [sauce('เครื่องหมัก', ['curry_powder', 'coconut', 'palm'])] }),
       cook('grill', ['@meat'], 'flip', { as: 'ย่างสะเต๊ะ' }), chop('cucumber'), plate('peanut', 'shallot', 'chili', 'coriander', 'lettuce')] },
-  { id: 'kai_jiao', mode: 'th', name: 'ไข่เจียวทรงเครื่อง', look: ['omelette', '#eeb040'], avoid: ['soy'],
-    slots: { fill: ['ไส้', 'pork_mince', 'shrimp', 'crab', 'sausage', 'cheese'], veg: ['ผัก', 'onion', 'tomato', 'spring_onion', 'basil', 'carrot'] },
-    steps: [pick('fill', 'veg'), chop('@veg'), chop('shallot'), 
-      cook('bowl', ['egg', '@fill', '@veg', 'shallot'], 'stir', { as: 'ตีไข่', n: [5, 10], eggs: [2, 4], swap: ['@fill', '@veg', 'shallot'], sauces: [sauce('ปรุงรสไข่', ['fish', 'pepper', 'oyster'])] }), cook('wok', ['egg_mix'], 'fry', { as: 'ทอดไข่', oil: true }),
-      plate('coriander', 'chili', 'cucumber', 'tomato', 'fried_garlic')] },
+  { id: 'kai_jiao', mode: 'th', name: 'ไข่เจียวทรงเครื่อง', look: ['omelette', '#eeb040'], avoid: ['soy', 'chili_sauce'], always: 'coriander', beside: 'ซอสพริก', decoys: ['vinegar', 'lime_juice', 'tamarind', 'palm', 'sesame_oil'], fresh: ['cucumber'],
+    slots: {},
+    steps: [chop('spring_onion'), chop('shallot'), chop('chili'), chop('cucumber'),
+      cook('bowl', ['egg', 'pork_mince', 'spring_onion', 'shallot', 'chili'], 'stir', { as: 'ตีไข่', n: [5, 10], eggs: [2, 4], swap: ['pork_mince', 'spring_onion', 'shallot', 'chili'], sauces: [sauce('ปรุงรสไข่', ['fish', 'pepper', 'oyster'])] }), cook('wok', ['egg_mix'], 'fry', { as: 'ทอดไข่', oil: true }),
+      plate('coriander', 'sweet_basil', 'mint', 'fried_garlic', 'lime')] },
   { id: 'massaman', mode: 'th', name: 'แกงมัสมั่น', look: ['soup', '#b5642e'],
     slots: { meat: ['เนื้อสัตว์', 'beef', 'chicken', 'duck', 'pork'], root: ['ของหัว', 'potato', 'sweet_potato', 'pumpkin', 'carrot'] },
     steps: [pick('meat', 'root'), chop('@root'), chop('onion'),
@@ -264,6 +264,6 @@ export const DISHES = [
 
 export const dishById = (id) => DISHES.find((d) => d.id === id);
 /** The dishes that are finished and can be chosen. The others wait in the list until they have been checked one by one. */
-export const READY = ['somtam', 'khao_pad', 'steak', 'krapao', 'tomyum', 'mango_rice'];
+export const READY = ['somtam', 'khao_pad', 'steak', 'krapao', 'tomyum', 'mango_rice', 'kai_jiao'];
 export const readyFor = (mode) => { const l = dishesFor(mode).filter((d) => READY.includes(d.id)); return l.length ? l : READY.map(dishById); };
 export const dishesFor = (mode) => (mode === 'mix' ? DISHES : DISHES.filter((d) => d.mode === mode));

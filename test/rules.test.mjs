@@ -191,6 +191,7 @@ test('som tam is made in the real order', () => {
 const REAL = {
   khao_pad: { order: [['garlic', '@meat', 'egg', 'rice', 'sauce_mix', '@veg']], bottles: ['soy', 'sugar', 'pepper'], never: ['palm', 'pla_ra', 'coconut', 'ketchup', 'chili_sauce', 'sesame_oil'], meat: ['shrimp', 'pork', 'chicken', 'ham', 'chinese_sausage'] },
   krapao: { order: [['garlic', 'chili'], ['pounded', '@meat'], ['sauce_mix'], ['basil']], bottles: ['fish', 'oyster', 'soy', 'sugar'], never: ['dark_soy', 'palm', 'pepper', 'msg', 'chili_flake', 'salt', 'ketchup', 'mayo'], meat: ['pork_mince', 'chicken_mince', 'beef_mince', 'shrimp', 'squid'] },
+  kai_jiao: { order: [['egg', 'pork_mince', 'spring_onion', 'shallot', 'chili'], ['egg_mix']], bottles: ['fish', 'pepper', 'oyster'], never: ['soy', 'chili_sauce', 'coconut'], swap: [['pork_mince', 'spring_onion', 'shallot', 'chili'], []] },
   mango_rice: { order: [['sticky_rice'], ['coco_sauce'], ['sticky_rice', 'coco_sauce']], bottles: ['coconut', 'sugar', 'salt'], never: ['palm', 'fish', 'pla_ra', 'soy', 'chili_flake'] },
   steak: { order: [['beef'], ['garlic', 'rosemary', 'butter'], [], ['stock', 'sauce_mix']], bottles: ['salt', 'olive_oil', 'pepper', 'cream', 'mustard', 'soy', 'red_wine', 'oregano', 'parmesan', 'ketchup', 'honey', 'vinegar'], never: ['pla_ra', 'fish', 'tamarind', 'coconut', 'palm', 'gochujang', 'miso', 'butter_melt', 'milk'] },
 };
@@ -198,7 +199,7 @@ for (const [id, real] of Object.entries(REAL)) test(`${id} is made in the real o
   const d = DISHES.find((x) => x.id === id), cooks = steps(d, 'cook');
   const allBottles = [...new Set(groups(d).flatMap((g) => (g.pick ? g.pick.flatMap((v) => v.ids) : g.ids)))];
   assert.deepEqual(cooks.map((s) => s[2]), real.order); assert.deepEqual(allBottles.sort(), [...real.bottles].sort());
-  for (const s of cooks) assert.deepEqual(s[6].swap, s[1] === 'mortar' ? s[2] : real.swap ?? []);
+  cooks.forEach((s, i) => assert.deepEqual(s[6].swap, s[1] === 'mortar' ? s[2] : real.swap?.[i] ?? []));
   assert.deepEqual(d.slots.meat?.slice(1), real.meat);
   for (const x of real.never) assert.ok(!d.decoys.includes(x), x);
   for (const x of d.look[2] ?? []) assert.ok(!d.steps.at(-1).includes(x), `${x} is on the plate anyway`);
