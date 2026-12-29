@@ -11,6 +11,9 @@ export const LOOKS = {
       shrimp: { light: 0.7, sat: 0.9 },
     },
   },
+  somtam: {
+    table: { light: 0.62, sat: 1 },
+  },
   tomyum: {
     table: { light: 0.42, sat: 0.55 },
   },
