@@ -174,7 +174,7 @@ function foodsOf(dish, picks = {}) {
   return [...new Set(refs.map((r) => (r[0] === '@' ? picks[`slot:${r.slice(1)}`] ?? dish.slots[r.slice(1)][1] : r)))].filter((id) => !HIDDEN.has(id));
 }
 const hotDish = (d) => d.steps.some((s) => s[0] === 'cook' && !['mortar', 'bowl', 'mat'].includes(s[1])); // a som tam does not steam
-const dishDesc = (id, picks, garnish, extra) => { const d = dishById(id); return { kind: 'dish', dish: id, look: d.look, foods: foodsOf(d, picks), garnish: garnish ?? d.steps.at(-1)[1], extra, steam: hotDish(d), leaf: d.mode === 'th' && !['krapao', 'tomyum'].includes(id), sticks: ['padseeew', 'yum_woonsen', 'ramen', 'sushi', 'bibimbap', 'mapo'].includes(id) }; };
+const dishDesc = (id, picks, garnish, extra) => { const d = dishById(id); return { kind: 'dish', dish: id, look: d.look, foods: foodsOf(d, picks), garnish: garnish ?? d.steps.at(-1)[1], extra, steam: hotDish(d), leaf: d.mode === 'th' && !['krapao', 'tomyum', 'khao_pad'].includes(id), sticks: ['padseeew', 'yum_woonsen', 'ramen', 'sushi', 'bibimbap', 'mapo'].includes(id) }; };
 const allPicks = () => ({ ...S.task.given, ...S.work.picks });
 /** How big the cook cut each thing, in the wok and on the plate alike. */
 function cutsNow() {

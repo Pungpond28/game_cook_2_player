@@ -30,9 +30,9 @@ export const LOOKS = {
     table: { pick: '#75492f', mix: 0.92, mean: 0.1, light: 1 },
   },
   krapao: {
-    table: { pick: '#6b4a36', mix: 0.92, mean: 0.1, light: 1 },
+    table: { pick: '#80502f', mix: 0.92, mean: 0.1, sat: 1.35, light: 1.1 },
   },
   khao_pad: {
-    table: { pick: '#73503c', mix: 0.92, mean: 0.1, light: 1 },
+    table: { pick: '#854f2c', mix: 0.92, mean: 0.1, sat: 1.35, light: 1.1 },
   },
 };
