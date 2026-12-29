@@ -131,7 +131,7 @@ test('a room from before these settings still plays', () => {
 test('skipping goes to another dish at once and keeps the parts', () => {
   const r = both({ dish: 'khao_pad' }); assert.equal(handle(r, 0, { t: 'skip', n: 0, dish: 'somtam' }, 0), null); // nothing to skip
   toCook(r, 0); const { holder } = r;
-  assert.equal(handle(r, 0, { t: 'skip', n: 0, dish: 'somtam' }, 5000), null); assert.equal(handle(r, 0, { t: 'skip', n: 1, dish: 'padthai' }, 5000), null); assert.equal(r.n, 1);
+  assert.equal(handle(r, 0, { t: 'skip', n: 0, dish: 'somtam' }, 5000), null); assert.equal(handle(r, 0, { t: 'skip', n: 1, dish: 'padseeew' }, 5000), null); assert.equal(r.n, 1);
   assert.equal(handle(r, 1, { t: 'skip', n: 1, dish: 'somtam' }, 5000), 'view'); assert.deepEqual([r.n, r.phase, r.round.task.dish, r.holder, r.round.seq], [2, 'intro', 'somtam', holder, 0]);
   assert.equal(handle(r, 0, { t: 'skip', n: 1, dish: null }, 5001), null); // the other one tapped at the same moment
   assert.equal(handle(r, 0, { t: 'skip', n: 2, dish: null }, 6000), 'view'); assert.ok(READY.includes(r.round.task.dish) && r.round.task.dish !== 'somtam', r.round.task.dish); assert.equal(r.history.length, 0);

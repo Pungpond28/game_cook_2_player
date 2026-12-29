@@ -7,12 +7,12 @@ export const ITEMS = {
   pork: ['หมูชิ้น', 'slab', '#e09a94', '#efb9b1'], chicken: ['อกไก่', 'slab', '#f0c9b4', '#f7ddcd'], beef: ['เนื้อวัว', 'slab', '#9c3a38', '#b9605a'],
   duck: ['เป็ดย่าง', 'slab', '#8a4520', '#d49a78'], bacon: ['เบคอน', 'slab', '#c2504a', '#f0b3a6'], ham: ['แฮม', 'sausage', '#e58f95', '#f2b4b6'],
   chinese_sausage: ['กุนเชียง', 'sausage', '#98261f', '#c4524a'], sausage: ['ไส้กรอก', 'sausage', '#c85a34', '#eba27e'],
-  shrimp: ['กุ้ง', 'shrimp', '#f08a5c'], squid: ['ปลาหมึก', 'squid', '#efe0dc'], salmon: ['แซลมอน', 'slab', '#f58252', '#ffa67c'], tuna: ['ทูน่า', 'slab', '#b8283e', '#d2485a'],
+  shrimp: ['กุ้ง', 'shrimp', '#f08a5c'], river_prawn: ['กุ้งแม่น้ำ', 'shrimp', '#e8894a'], squid: ['ปลาหมึก', 'squid', '#efe0dc'], salmon: ['แซลมอน', 'slab', '#f58252', '#ffa67c'], tuna: ['ทูน่า', 'slab', '#b8283e', '#d2485a'],
   crab: ['ปูอัด', 'sausage', '#e8472f', '#fbf3ec'], fish_ball: ['ลูกชิ้นปลา', 'nuts', '#f3ece0'], tofu: ['เต้าหู้', 'cube', '#f4ecd2', '#fffaec'], chashu: ['หมูชาชู', 'sausage', '#8d4c2c', '#e3b196'],
   // vegetables, herbs and fruit
   garlic: ['กระเทียม', 'ball', '#f3e9d6', '#fbf5e6'], shallot: ['หอมแดง', 'ball', '#9c3a5c', '#e9bccb'], onion: ['หอมใหญ่', 'ball', '#d9a05a', '#f7efdd'],
   chili: ['พริกแดง', 'chili', '#d3201c', '#e9573f'], green_chili: ['พริกเขียว', 'chili', '#3d9a35', '#8cc665'], bell: ['พริกหวาน', 'ball', '#e8432a', '#f47a55'],
-  long_bean: ['ถั่วฝักยาว', 'stalk', '#4d9438', '#a9cf7f'], spring_onion: ['ต้นหอม', 'stalk', '#5fae3f', '#dcefc0'], lemongrass: ['ตะไคร้', 'stalk', '#b9c77c', '#eef0cf'],
+  long_bean: ['ถั่วฝักยาว', 'stalk', '#4d9438', '#a9cf7f'], spring_onion: ['ต้นหอม', 'stalk', '#5fae3f', '#dcefc0'], chive: ['กุยช่าย', 'stalk', '#3f8a34', '#a9cf8a'], lemongrass: ['ตะไคร้', 'stalk', '#b9c77c', '#eef0cf'],
   asparagus: ['หน่อไม้ฝรั่ง', 'stalk', '#5a8f3a', '#b9d58e'], galangal: ['ข่า', 'root', '#d9b98a', '#f6ead0'], carrot: ['แครอท', 'root', '#ef7d22', '#ff9f4a'],
   cucumber: ['แตงกวา', 'root', '#3f8a3a', '#d8edb8'], eggplant: ['มะเขือเปราะ', 'ball', '#8fbf5a', '#f1f4d6'], purple_eggplant: ['มะเขือยาว', 'root', '#5a2b6e', '#efe6cd'],
   papaya: ['มะละกอดิบ', 'root', '#7fb04a', '#eef3cf'], mango: ['มะม่วงสุก', 'root', '#f8b41c', '#ffc93f'], potato: ['มันฝรั่ง', 'ball', '#c99a55', '#f5e2a4'],
@@ -147,11 +147,14 @@ export const DISHES = [
     slots: {},
     steps: [chop('lemongrass'), chop('galangal'), chop('mushroom'),
       cook('pot', ['stock', 'lemongrass', 'galangal', 'kaffir', 'mushroom', 'shrimp', 'chili'], 'boil', { swap: ['lemongrass', 'galangal', 'kaffir'], sauces: [sauce('ปรุงรสตอนปิดไฟ', ['fish', 'chili_paste', 'milk', 'lime_juice'], { late: true })] }), plate('coriander', 'fried_chili', 'spring_onion', 'lime', 'sweet_basil')] },
-  { id: 'padthai', mode: 'th', name: 'ผัดไทย', look: ['noodle', '#d98c48', ['sprout', 'spring_onion']], avoid: ['sugar', 'lime_juice'],
-    slots: { noodle: ['เส้น', 'thin_noodle', 'glass_noodle', 'wide_noodle'], meat: ['เนื้อสัตว์', 'shrimp', 'chicken', 'pork', 'squid', 'crab'] },
-    steps: [pick('noodle', 'meat'), chop('shallot'), chop('tofu'),
-      cook('wok', ['shallot', 'tofu', '@meat'], 'toss', { as: 'ผัดเครื่อง', oil: true, swap: ['tofu', '@meat'] }),
-      cook('wok', ['@noodle', 'sauce_mix', 'egg', 'sprout'], 'toss', { as: 'ผัดเส้น', eggs: [1, 3], sauces: [sauce('ซอสผัดไทย', ['tamarind', 'fish', 'palm'], { ref: 'sauce_mix' })] }), plate('peanut', 'lime', 'fried_chili', 'spring_onion', 'sprout')] },
+  { id: 'padthai', mode: 'th', name: 'ผัดไทยกุ้งสด', always: 'peanut', look: ['noodle', '#d98c48', ['sprout', 'chive']], avoid: ['sugar', 'lime_juice', 'chili_flake'], beside: 'ถั่วงอก กุยช่าย มะนาว ถั่วป่น และพริกป่น', decoys: ['soy', 'vinegar', 'oyster', 'salt', 'chili_sauce'], slots: {},
+    steps: [chop('shallot'), chop('tofu'), chop('chive'), chop('shrimp'),
+      cook('wok', ['shallot', 'tofu', 'dried_shrimp', 'shrimp'], 'toss', { as: 'ผัดเครื่อง', oil: true, swap: ['tofu', 'dried_shrimp', 'shrimp'] }),
+      cook('wok', ['thin_noodle', 'sauce_mix', 'egg', 'sprout', 'chive'], 'toss', { as: 'ผัดเส้น', eggs: [1, 3], swap: ['sprout', 'chive'], sauces: [sauce('ซอสผัดไทย', ['tamarind', 'fish', 'palm'], { ref: 'sauce_mix' })] }), plate('peanut', 'fried_garlic', 'sesame', 'coriander', 'fried_shallot')] },
+  { id: 'padthai_river', mode: 'th', name: 'ผัดไทยกุ้งแม่น้ำ', always: 'coriander', look: ['noodle', '#d98c48', ['sprout', 'chive']], avoid: ['sugar', 'lime_juice', 'chili_flake'], beside: 'ถั่วงอก กุยช่าย มะนาว ถั่วป่น และพริกป่น', decoys: ['soy', 'vinegar', 'oyster', 'salt', 'chili_sauce'], slots: {},
+    steps: [chop('shallot'), chop('tofu'), chop('chive'), cook('grill', ['river_prawn'], 'flip', { as: 'ย่างกุ้งแม่น้ำ' }),
+      cook('wok', ['shallot', 'tofu', 'dried_shrimp'], 'toss', { as: 'ผัดเครื่อง', oil: true, swap: ['tofu', 'dried_shrimp'] }),
+      cook('wok', ['thin_noodle', 'sauce_mix', 'egg', 'sprout', 'chive'], 'toss', { as: 'ผัดเส้น', eggs: [1, 3], swap: ['sprout', 'chive'], sauces: [sauce('ซอสผัดไทย', ['tamarind', 'fish', 'palm'], { ref: 'sauce_mix' })] }), plate('coriander', 'sweet_basil', 'mint', 'sesame', 'fried_shallot')] },
   { id: 'somtam', mode: 'th', name: 'ส้มตำกุ้งสดใส่ปลาร้า', look: ['somtam', '#e6d08a'], always: 'cucumber', beside: 'กุ้งสด มะนาว และผักชีฝรั่ง', fresh: ['shrimp'], avoid: ['tamarind', 'sugar'], decoys: ['salt', 'vinegar', 'soy', 'pepper', 'chili_flake'],
     slots: {},
     steps: [chop('papaya'), chop('tomato'), chop('shrimp'),
@@ -264,6 +267,6 @@ export const DISHES = [
 
 export const dishById = (id) => DISHES.find((d) => d.id === id);
 /** The dishes that are finished and can be chosen. The others wait in the list until they have been checked one by one. */
-export const READY = ['somtam', 'khao_pad', 'steak', 'krapao', 'tomyum', 'mango_rice', 'kai_jiao'];
+export const READY = ['somtam', 'khao_pad', 'steak', 'krapao', 'tomyum', 'mango_rice', 'kai_jiao', 'padthai', 'padthai_river'];
 export const readyFor = (mode) => { const l = dishesFor(mode).filter((d) => READY.includes(d.id)); return l.length ? l : READY.map(dishById); };
 export const dishesFor = (mode) => (mode === 'mix' ? DISHES : DISHES.filter((d) => d.mode === mode));

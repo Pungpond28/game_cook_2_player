@@ -14,7 +14,7 @@ export const PREP = { shrimp: ['head', 'peel', 'vein'], garlic: ['break', 'peel'
 /** How many of a thing the recipe takes: from, to, and what one is called. A thing that is not here is simply cut. */
 export const QTY = {
   shrimp: [3, 6, 'ตัว'], pork: [2, 4, 'ชิ้น'], chicken: [1, 3, 'ชิ้น'], beef: [2, 4, 'ชิ้น'], squid: [1, 3, 'ตัว'], ham: [2, 5, 'แผ่น'], bacon: [2, 5, 'แผ่น'], chinese_sausage: [1, 3, 'แท่ง'], sausage: [2, 4, 'แท่ง'],
-  garlic: [2, 4, 'กลีบ'], shallot: [2, 4, 'หัว'], onion: [1, 2, 'หัว'], spring_onion: [2, 4, 'ต้น'], carrot: [1, 2, 'หัว'], kale: [2, 4, 'ต้น'], baby_corn: [2, 5, 'ฝัก'], long_bean: [1, 3, 'ฝัก'], tomato: [1, 3, 'ลูก'], bell: [1, 2, 'ลูก'], chili: [2, 5, 'เม็ด'],
+  garlic: [2, 4, 'กลีบ'], shallot: [2, 4, 'หัว'], onion: [1, 2, 'หัว'], spring_onion: [2, 4, 'ต้น'], chive: [2, 4, 'ต้น'], carrot: [1, 2, 'หัว'], kale: [2, 4, 'ต้น'], baby_corn: [2, 5, 'ฝัก'], long_bean: [1, 3, 'ฝัก'], tomato: [1, 3, 'ลูก'], bell: [1, 2, 'ลูก'], chili: [2, 5, 'เม็ด'],
 };
 /** The cook may go on preparing one more up to here. The same for every recipe, so it gives nothing away. */
 export const MOST = 12;

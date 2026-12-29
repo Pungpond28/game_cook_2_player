@@ -153,14 +153,14 @@ function friedEgg(g) {
 const lying = (rx = 0, j = 0.7) => ({ rx, j });
 // [geometry, material, how many, size, how it lies]
 // Small things keep their own scan in the pan: how many, how long, how they lie.
-const WHOLE = { shrimp: [8, 0.58, 0.5], tomato: [10, 0.54, 0.6], cucumber: [14, 0.42, 0.5], dried_shrimp: [16, 0.26, 1.6], peanut: [16, 0.26, 1.6], blueberry: [12, 0.22, 1.6], strawberry: [6, 0.42, 1.6], mushroom: [8, 0.42, 1.8], shiitake: [7, 0.5, 0.9], kaffir: [9, 0.5, 0.9], bacon: [7, 0.8, 0.5],
+const WHOLE = { shrimp: [8, 0.58, 0.5], river_prawn: [2, 1.6, 0.12], tomato: [10, 0.54, 0.6], cucumber: [14, 0.42, 0.5], dried_shrimp: [16, 0.26, 1.6], peanut: [16, 0.26, 1.6], blueberry: [12, 0.22, 1.6], strawberry: [6, 0.42, 1.6], mushroom: [8, 0.42, 1.8], shiitake: [7, 0.5, 0.9], kaffir: [9, 0.5, 0.9], bacon: [7, 0.8, 0.5],
   tofu: [11, 0.27, 1.6], crab: [7, 0.55, 0.6], baby_corn: [8, 0.5, 0.6], asparagus: [8, 0.62, 0.5], long_bean: [20, 0.55, 0.5], sprout: [26, 0.8, 0.6], cashew: [18, 0.27, 1.6], macaroni: [24, 0.3, 1.6], penne: [24, 0.36, 1.6], olive: [12, 0.24, 1.6], fish_ball: [8, 0.34, 1.6], pork_rind: [10, 0.42, 1], seaweed: [8, 0.5, 0.7], butter: [2, 0.45, 0.4],
   squid: [9, 0.52, 0.4], mozzarella: [8, 0.44, 0.3], chashu: [6, 0.62, 0.3], tortilla: [3, 1.4, 0.12], dough: [1, 2.3, 0], fried_chili: [6, 0.6, 1.2], kale: [14, 0.72, 0.9], spinach: [14, 0.62, 0.9], morning_glory: [16, 0.95, 0.5], basil: [26, 0.4, 0.9], sweet_basil: [16, 0.42, 0.9], coriander: [10, 0.45, 0.9], boiled_egg: [4, 0.6, 0.4], roll: [4, 0.6, 0.6],
   ...Object.fromEntries([[['pork_mince', 'chicken_mince', 'beef_mince'], [60, 0.25, 1.6, 0.45]], [['satay_paste', 'sour_paste'], [90, 0.12, 1.6, 0.55]]].flatMap(([ids, v]) => ids.map((id) => [id, v]))) };
 const skins = new Map();
 const surface = (id, key, o) => { const map = tileOf(id); if (!map) return null; const k = id + key; if (!skins.has(k)) skins.set(k, new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 1.2, side: THREE.DoubleSide, ...o })); return skins.get(k); };
 // How much of each piece a cook would really cut: [how many times as many, how many times the size]. A wok is 34 cm across.
-const TRIM = { ham: [2, 0.58], chinese_sausage: [1.9, 0.55], sausage: [2, 0.55], chashu: [1.3, 0.72], garlic: [2, 0.45], onion: [1.9, 0.48], shallot: [1.5, 0.62], bell: [1.9, 0.48], spring_onion: [3, [0.74, 0.44, 0.74]], lemongrass: [1.7, [0.72, 0.4, 0.72]], chili: [1.8, 0.6], green_chili: [1.8, 0.6], long_bean: [1.4, 0.74], sprout: [1.6, 0.7],
+const TRIM = { ham: [2, 0.58], chinese_sausage: [1.9, 0.55], sausage: [2, 0.55], chashu: [1.3, 0.72], garlic: [2, 0.45], onion: [1.9, 0.48], shallot: [1.5, 0.62], bell: [1.9, 0.48], spring_onion: [3, [0.74, 0.44, 0.74]], chive: [3, [0.6, 0.44, 0.6]], lemongrass: [1.7, [0.72, 0.4, 0.72]], chili: [1.8, 0.6], green_chili: [1.8, 0.6], long_bean: [1.4, 0.74], sprout: [1.6, 0.7],
   morning_glory: [1.5, 0.7], kale: [1.3, 0.75], baby_corn: [1.4, 0.8], shiitake: [1.3, 0.75], basil: [1.4, 0.78], sweet_basil: [1.4, 0.78], tofu: [1.7, 0.74], squid: [1.4, 0.7], crab: [1.3, 0.72], fish_ball: [1.2, 0.85],
   eggplant: [1.6, 0.62], avocado: [1.5, 0.62], pumpkin: [1.6, 0.62], potato: [2, 0.5], lime: [1, 0.62], tomato: [1.1, 0.8], peas: [2.2, 0.45], peanut: [1.8, 0.55], cashew: [1.2, 0.78], strawberry: [1.2, 0.8], papaya: [1.7, [0.5, 0.72, 0.5]], mushroom: [1.2, 0.85],
   galangal: [1, 0.8], carrot: [1.6, 0.62], cucumber: [1, 0.85], egg: [2.6, 0.5], rice: [0.95, [0.76, 0.76, 0.86]], brown_rice: [0.95, [0.76, 0.76, 0.86]] };
@@ -309,7 +309,7 @@ const BODY = {
 const bodyOf = (id) => BODY[id] ?? BODY[ITEMS[id][1]] ?? BODY.sausage;
 export const cutLength = (id) => bodyOf(id).L;
 // Thin things are chopped as a real bunch: every stem or leaf is cut through where the knife fell. [how many, thickness, gap between them]
-const BUNCH = { long_bean: [9, 1, 0.2], asparagus: [5, 1, 0.42], baby_corn: [4, 0.8, 0.62], chili: [4, 1, 0.46], green_chili: [4, 1, 0.46], fried_chili: [4, 1, 0.46], spring_onion: [7, 1.35, 0.2], lemongrass: [4, 1.7, 0.36] };
+const BUNCH = { long_bean: [9, 1, 0.2], asparagus: [5, 1, 0.42], baby_corn: [4, 0.8, 0.62], chili: [4, 1, 0.46], green_chili: [4, 1, 0.46], fried_chili: [4, 1, 0.46], spring_onion: [7, 1.35, 0.2], chive: [9, 1.35, 0.16], lemongrass: [4, 1.7, 0.36] };
 // Scanned vegetables that are cut whole, with how much thicker than the scan they lie on the board.
 const WHOLE_CUT = { garlic: 1, mango: 0.9, papaya: 0.9, galangal: 1, potato: 1.1, tomato: 1, lime: 1, onion: 1, shallot: 0.8, carrot: 1.5, cucumber: 1.7,
   bell: 1, pumpkin: 1, avocado: 1, sweet_potato: 1, pineapple: 1, banana: 1, ham: 1.1, duck: 1, purple_eggplant: 1.1, chinese_sausage: 1.2, sausage: [3, 1.1, 0.72], bacon: [3, 1.2, 0.95], shiitake: [2, 1, 1.75], mushroom: [2, 1, 1.75], strawberry: [2, 1, 1.45], eggplant: [2, 1, 1.75], squid: 1, corn: 1, tofu: 0.9, crab: [3, 1, 0.9], mozzarella: 1, kale: 1, spinach: 1, morning_glory: 1, sweet_basil: 1, coriander: 1 };
@@ -784,7 +784,7 @@ export function sear(m, id, heat, wet = false) {
   c.onBeforeCompile = (s) => { s.uniforms.uHeat = u; s.uniforms.uTone = col; s.fragmentShader = 'uniform float uHeat; uniform vec3 uTone;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nfloat lum = dot(diffuseColor.rgb, vec3(0.35, 0.45, 0.2)); diffuseColor.rgb = mix(diffuseColor.rgb, uTone * (0.5 + 1.5 * lum), uHeat);'); };
   c.customProgramCacheKey = () => 'sear'; return c;
 }
-export const doneTint = (id) => id === 'tofu' && !wetPlate ? new THREE.Color('#f0b45c') : meatOf(id) ? new THREE.Color(1, 1, 1) : id === 'onion' ? new THREE.Color(1.3, 1.24, 1.02) : new THREE.Color(id === 'garlic' ? '#f3c668' : id === 'potato' ? '#fff0c8' : id === 'shallot' ? '#f4dcc0' : id === 'basil' ? '#93a45c' : DONE[ITEMS[id][1]] ?? '#f6e6cc');
+export const doneTint = (id) => id === 'tofu' && !wetPlate ? new THREE.Color('#f0b45c') : meatOf(id) ? new THREE.Color(1, 1, 1) : id === 'river_prawn' ? new THREE.Color(2.3, 1.05, 0.5) : id === 'onion' ? new THREE.Color(1.3, 1.24, 1.02) : new THREE.Color(id === 'garlic' ? '#f3c668' : id === 'potato' ? '#fff0c8' : id === 'shallot' ? '#f4dcc0' : id === 'basil' ? '#93a45c' : DONE[ITEMS[id][1]] ?? '#f6e6cc');
 // A cooked prawn: its own picture has the orange bands over white flesh, as in the pan (live.js).
 const prawn = (m) => { const c = m.clone(); c.roughness = 0.34; return c; };
 const cooked = (id, m) => { const key = m.uuid + id + wetPlate; if (!COOKED.has(key)) { const c = id === 'shrimp' ? prawn(m) : meatOf(id) ? sear(m, id, 1, wetPlate) : m.clone(); if (id !== 'shrimp') c.color.multiply(doneTint(id)); COOKED.set(key, c); } return COOKED.get(key); };
@@ -940,7 +940,7 @@ export function makeSetting(sticks, thai) {
 // Sauced noodles on the plate: stir-fried in tamarind they are amber, not pink.
 const NOODLE_TONE = { '#d98c48': '#c98238', '#f6dfa0': '#ffdf98', '#7d4a00': '#9a5c22' }, glossy = (n, c) => geo('glossy' + n + c, () => { const m = noodleMat(n, c).clone(); m.roughness = 0.3; m.envMapIntensity = c === '#ffdf98' ? 0.7 : 1.05; if (c === '#ffdf98') m.emissive = new THREE.Color('#4a2c08'); return m; });
 // Which plate each dish is served on, by its kind and colour; a trailing + adds a square of banana leaf.
-const CHINA = { 'noodle#d98c48': 'plum', 'rice#ffd05c': 'teal', 'side#7a3b22': 'cream', 'krapao#7a3b22': 'ivory', 'noodle#7d4a00': 'stone+', 'salad#b98a6a': 'clay+', 'noodle#e6e2cc': 'celadon', 'skewer#e0a23a': 'clay+', 'omelette#eeb040': 'platter', 'dessert#fbf6e6': 'onyx+', 'pakbung#7a6a2e': 'celadon', 'noodle#f6dfa0': 'stone', 'burger#8a4a26': 'stone', 'sushi#fbf8ef': 'stone', 'rice#fbf8ef': 'stone', 'taco#efc25e': 'clay', 'pancake#dc9c4a': 'plum', 'steak#6a2e1e': 'cream', 'side#b8301a': 'teal' };
+const CHINA = { 'noodle#d98c48': 'slate+', 'rice#ffd05c': 'teal', 'side#7a3b22': 'cream', 'krapao#7a3b22': 'ivory', 'noodle#7d4a00': 'stone+', 'salad#b98a6a': 'clay+', 'noodle#e6e2cc': 'celadon', 'skewer#e0a23a': 'clay+', 'omelette#eeb040': 'platter', 'dessert#fbf6e6': 'onyx+', 'pakbung#7a6a2e': 'celadon', 'noodle#f6dfa0': 'stone', 'burger#8a4a26': 'stone', 'sushi#fbf8ef': 'stone', 'rice#fbf8ef': 'stone', 'taco#efc25e': 'clay', 'pancake#dc9c4a': 'plum', 'steak#6a2e1e': 'cream', 'side#b8301a': 'teal' };
 /** The finished dish. `foods` are the ingredients that went in, `garnish` is optional. */
 export const makePlate = (look, foods, garnish, extra = {}) => plated(look, (layout) => plateOf(look, foods, garnish, extra, layout));
 const RICE_AT = { x: -0.06, z: -0.14, size: 1 };

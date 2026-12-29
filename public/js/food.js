@@ -163,7 +163,7 @@ export const crossMap = (id, rind, flesh, core) => once('x' + id + rind, () => {
     disc(0.98, fade('#fffaea', '#f6ebc6')); ring(0.86, 'rgba(226,206,150,.5)', 0.05); for (let i = 0; i < 26; i++) { const [X, Y] = at(r() * TAU, 0.3 + r() * 0.5); disc(0.05 + r() * 0.06, r() > 0.5 ? 'rgba(255,255,248,.4)' : 'rgba(232,214,160,.25)', X, Y); } disc(0.2, 'rgba(236,226,176,.8)', 0.05, 0, 0.13); disc(0.1, 'rgba(196,204,120,.75)', 0.05, 0, 0.05);
   }
   else if (id === 'lemongrass' || id === 'cabbage') { disc(0.97, flesh); for (let d = 0.95; d > 0.08; d -= id === 'cabbage' ? 0.075 : 0.16) { ring(d, id === 'cabbage' ? 'rgba(150,186,92,.7)' : 'rgba(178,120,150,.55)', 0.03); ring(d - 0.03, 'rgba(255,255,244,.8)', 0.03); } }
-  else if (id === 'spring_onion') { disc(0.93, '#eef5d2'); for (let d = 0.86; d > 0.3; d -= 0.17) { ring(d, 'rgba(128,172,70,.75)', 0.05); ring(d - 0.075, 'rgba(255,255,246,.7)', 0.05); } disc(0.2, '#7fa348'); disc(0.11, '#4e7428'); }
+  else if (id === 'spring_onion' || id === 'chive') { disc(0.93, '#eef5d2'); for (let d = 0.86; d > 0.3; d -= 0.17) { ring(d, 'rgba(128,172,70,.75)', 0.05); ring(d - 0.075, 'rgba(255,255,246,.7)', 0.05); } disc(0.2, '#7fa348'); disc(0.11, '#4e7428'); }
   else if (id === 'morning_glory') { disc(0.86, flesh); disc(0.5, mix(rind, '#1f3a10', 0.45)); }
   else if (shape === 'chili' || id === 'bell') { disc(0.84, fade(flesh, mix(rind, flesh, 0.4))); disc(0.62, mix(rind, '#5a1208', 0.35)); disc(0.24, '#fbe6c0'); lobes(3, 0.1, 0.66, 0.06, '#fbe6c0'); seeds(9, 0.4, 0.075, 0.09, '#f8dfa0', 0.1); }
   else if (id === 'eggplant' || id === 'purple_eggplant') { disc(0.93, fade('#f6f3da', '#eef0cf')); seeds(26, 0.62, 0.03, 0.05, '#c9b478', 0.18); seeds(14, 0.36, 0.03, 0.045, '#cbb67c', 0.14); }

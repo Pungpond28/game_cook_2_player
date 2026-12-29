@@ -23,4 +23,10 @@ export const LOOKS = {
   kai_jiao: {
     table: { pick: '#7c4a26', mix: 0.92, mean: 0.1, light: 1 },
   },
+  padthai: {
+    table: { pick: '#8a5230', mix: 0.92, mean: 0.1, light: 1 },
+  },
+  padthai_river: {
+    table: { pick: '#75492f', mix: 0.92, mean: 0.1, light: 1 },
+  },
 };
