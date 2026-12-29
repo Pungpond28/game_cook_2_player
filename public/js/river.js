@@ -40,11 +40,12 @@ vLive = instanceColor; vColor = vec3(1.0);
 float lum = dot(diffuseColor.rgb, vec3(0.35, 0.45, 0.2)); vec3 rawC = mix(diffuseColor.rgb, vec3(lum), 0.5) * vec3(0.86, 0.84, 0.8), doneC = diffuseColor.rgb;
 if (vCut.y > 1.5) { // a claw: u runs from the shoulder to the tip
   float band = 0.72 + 0.28 * fract(sin(dot(floor(vClaw * 900.0), vec3(12.9, 78.2, 37.7))) * 43758.5), tip = smoothstep(0.9, 0.98, vCut.x), joint = exp(-pow((vCut.x - 0.42) * 45.0, 2.0)) + exp(-pow((vCut.x - 0.2) * 60.0, 2.0)) + exp(-pow((vCut.x - 0.68) * 60.0, 2.0));
-  rawC = mix(mix(vec3(0.03, 0.075, 0.15) * band, vec3(0.3, 0.19, 0.09), joint * 0.55), vec3(0.012, 0.014, 0.02), tip); doneC = mix(mix(vec3(0.62, 0.1, 0.025), vec3(0.72, 0.2, 0.06), vCut.x) * band + vec3(0.1, 0.12, 0.06) * joint, vec3(0.03, 0.012, 0.008), tip);
+  rawC = mix(mix(mix(vec3(0.022, 0.04, 0.062), vec3(0.055, 0.055, 0.04), 0.5 + 0.5 * sin(vClaw.x * 47.0 + 3.0 * sin(vClaw.z * 61.0 + vClaw.y * 39.0))) * band, vec3(0.3, 0.19, 0.09), joint * 0.55), vec3(0.012, 0.014, 0.02), tip); doneC = mix(mix(vec3(0.62, 0.1, 0.025), vec3(0.72, 0.2, 0.06), vCut.x) * band + vec3(0.1, 0.12, 0.06) * joint, vec3(0.03, 0.012, 0.008), tip);
 }
 diffuseColor.rgb = mix(rawC, doneC, vLive.y) * vLive.x;
 if (uBurn > 0.0) { diffuseColor.rgb *= mix(vec3(1.0), vec3(0.6, 0.34, 0.16), smoothstep(0.0, 0.55, uBurn)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.01, 0.009) + diffuseColor.rgb * 0.06, smoothstep(0.4, 1.0, uBurn)); }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.85, uBurn * 0.8);');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.85, uBurn * 0.8); if (vCut.y > 1.5) roughnessFactor = max(roughnessFactor, mix(0.62, 0.4, vLive.y));')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nif (vCut.y > 1.5) material.clearcoat *= mix(0.2, 0.7, vLive.y);');
   };
   c.customProgramCacheKey = () => 'livingFlesh'; return c;
 }
@@ -73,7 +74,11 @@ function lobe(up, swell = 1) {
 function shape() {
   if (made) return made; const p = pieceOf('river_prawn', true), claws = partsOf('claw'); if (!p || !claws) return null;
   const [low, top] = halves(p[0]), arm = armShape(claws.claw2);
-  for (const g of [low, top, arm]) g.computeBoundingBox(); return (made = { low, top, arm });
+  for (const g of [low, top, arm]) g.computeBoundingBox(); 
+  // How far it has to come down to lie on its shell, whole and opened, at each place along it.
+  const x0 = Math.min(low.boundingBox.min.x, top.boundingBox.min.x), long = Math.max(low.boundingBox.max.x, top.boundingBox.max.x) - x0, at = (x) => Math.min(1, Math.max(0, (x - x0) / long)), L = low.attributes.position.array, T = top.attributes.position.array.map((v, i) => (i % 3 ? -v : v)), both = new Float32Array(L.length + T.length); both.set(L); both.set(T, L.length);
+  const drops = [L, both].map((P) => arch(P, (i) => at(P[3 * i])));
+  return (made = { low, top, arm, sag: (x, open) => 0.92 * (drops[0](at(x)) * (1 - open) + drops[1](at(x)) * open) });
 }
 /** One claw with its spines. uv: (from shoulder to tip, 3), which tells the claws from the flesh. */
 function armShape(src) {
@@ -91,9 +96,13 @@ function armShape(src) {
 }
 /** Lets a shape that arches come down on its whole length: `along(i)` 0-1 says where a point is, `part(i, u)` how much of the way it goes. */
 function lay(P, along, part) {
+  const n = P.length / 3, high = arch(P, along); for (let i = 0; i < n; i++) { const u = along(i); P[3 * i + 1] -= high(u) * part(i, u); }
+}
+/** How high the underside of a shape is above its lowest point, at 0-1 of its length. */
+function arch(P, along) {
   const N = 14, low = Array(N).fill(Infinity), n = P.length / 3; for (let i = 0; i < n; i++) { const k = Math.min(N - 1, Math.floor(along(i) * N)); low[k] = Math.min(low[k], P[3 * i + 1]); }
   const floor = Math.min(...low); for (let k = 0; k < N; k++) if (low[k] === Infinity) low[k] = low[k - 1] ?? low.find((y) => y < Infinity);
-  for (let i = 0; i < n; i++) { const u = along(i), t = Math.min(N - 1, Math.max(0, u * N - 0.5)), k = Math.min(N - 2, Math.floor(t)); P[3 * i + 1] -= (low[k] + (low[k + 1] - low[k]) * (t - k) - floor) * part(i, u); }
+  return (u) => { const t = Math.min(N - 1, Math.max(0, u * N - 0.5)), k = Math.min(N - 2, Math.floor(t)); return low[k] + (low[k + 1] - low[k]) * (t - k) - floor; };
 }
 /** Puts a claw beside the head; `open` 0-1: the half that opens pushes the one on its side outwards. */
 function clawAt(o, i, S, floor, open) {
@@ -108,16 +117,19 @@ export function riverBody(prep = [], old) {
   const g = new THREE.Group(), body = new THREE.Group(), [shell, meat] = skins(), raw = (riverBody.raw ??= livingFlesh(meat)), was = old?.userData.prep, now = (step) => prep.includes(step) && was && !was.includes(step), split = prep.includes('split');
   const floor = S.low.boundingBox.min.y; body.scale.setScalar(SCALE); body.position.y = -floor * SCALE; g.add(body);
   const low = new THREE.Group(), top = new THREE.Group(), thread = new THREE.Group(), faces = []; low.name = 'low'; top.name = 'top'; body.add(low, top); g.add(thread);
-  mesh(S.low, shell, 0, 0, 0, low); mesh(S.top, shell, 0, 0, 0, top); if (split) faces.push(mesh(lobe(1), raw, 0, 0, 0, low), mesh(lobe(-1), raw, 0, 0, 0, top));
+  const bent = []; mesh(S.low.clone(), shell, 0, 0, 0, low); mesh(S.top.clone(), shell, 0, 0, 0, top); if (split) faces.push(mesh(lobe(1), raw, 0, 0, 0, low), mesh(lobe(-1), raw, 0, 0, 0, top));
+  for (const o of [low, top]) for (const m of o.children) { const p = m.geometry.attributes.position, P = p.array.slice(), n = p.count, sag = [new Float32Array(n), new Float32Array(n)]; for (let i = 0; i < n; i++) for (const q of [0, 1]) sag[q][i] = S.sag(P[3 * i], q); m.frustumCulled = false; bent.push({ p, P, sag, turns: o === top }); }
+  let bend = -1; // both halves come straight down onto the board, the turning one as well
+  const settleOn = (open) => { if (bend === open) return; bend = open; const c = Math.cos(Math.PI * open), s = Math.sin(Math.PI * open); for (const { p, P, sag: [a, b], turns } of bent) { const A = p.array; for (let i = 0; i < p.count; i++) { const d = a[i] + (b[i] - a[i]) * open; A[3 * i + 1] = P[3 * i + 1] - d * (turns ? c : 1); A[3 * i + 2] = P[3 * i + 2] + (turns ? d * s : 0); } p.needsUpdate = true; } };
   const claws = POSE.map((_, i) => { const o = new THREE.Group(); o.name = 'claw' + i; mesh(S.arm, raw, 0, 0, 0, o); body.add(o); return o; });
-  const path = new THREE.CatmullRomCurve3(Array.from({ length: 12 }, (_, i) => V3((-0.3 + 0.62 * i / 11) * SCALE, (0.017 - floor) * SCALE, (-0.012 + 0.006 * Math.sin(i * 1.9)) * SCALE))), vein = new THREE.Group(), line = mesh(new THREE.TubeGeometry(path, 60, 0.026, 6, false), mat('#2a1712', { roughness: 0.35 }), 0, 0, 0, vein);
+  const path = new THREE.CatmullRomCurve3(Array.from({ length: 12 }, (_, i) => V3((-0.3 + 0.62 * i / 11) * SCALE, (0.017 - floor - S.sag(-0.3 + 0.62 * i / 11, 1)) * SCALE, (-0.012 + 0.006 * Math.sin(i * 1.9)) * SCALE))), vein = new THREE.Group(), line = mesh(new THREE.TubeGeometry(path, 60, 0.026, 6, false), mat('#2a1712', { roughness: 0.35 }), 0, 0, 0, vein);
   thread.name = 'vein'; thread.add(vein); vein.userData.off = thread.userData.off = prep.includes('vein'); line.geometry.computeBoundingBox(); const lies = line.geometry.boundingBox.getCenter(V3()), at = inBin(1, 0.12);
   layParts(g, [], prep, old, -0.38, 0.95); const lay = g.userData.settle; g.userData.slow = now('split') ? 1.5 : now('vein') ? 1.4 : 0.5;
   g.userData.settle = (t) => {
     lay(t); const cut = now('split') ? step01(0, 0.5, t) : 1, open = !split ? 0 : now('split') ? step01(0.5, 1, t) : 1, k = !prep.includes('vein') ? 0 : now('vein') ? step01(0.35, 1, t) : 1;
-    top.rotation.x = Math.PI * open; for (const f of faces) f.visible = open > 0; claws.forEach((o, i) => clawAt(o, i, S, floor, open));
+    top.rotation.x = Math.PI * open; settleOn(open); const back = (x, y) => (y - floor - S.sag(x, open)) * SCALE, x1 = -0.45 + 0.9 * cut, x2 = -0.3 + 0.62 * step01(0, 0.35, t); for (const f of faces) f.visible = open > 0; claws.forEach((o, i) => clawAt(o, i, S, floor, open));
     // The blade runs from head to tail through the back; for the vein only its tip goes along the groove.
-    g.userData.blade = now('split') && t < 0.55 ? [(-0.45 + 0.9 * cut) * SCALE, (-floor + 0.02) * SCALE, 0, 1 - step01(0, 0.08, t) + step01(0.48, 0.55, t)] : now('vein') && t < 0.4 ? [(-0.3 + 0.62 * step01(0, 0.35, t)) * SCALE, (-floor + 0.01) * SCALE, 0, step01(0.33, 0.4, t)] : null;
+    g.userData.blade = now('split') && t < 0.55 ? [x1 * SCALE, back(x1, 0.02), 0, 1 - step01(0, 0.08, t) + step01(0.48, 0.55, t)] : now('vein') && t < 0.4 ? [x2 * SCALE, back(x2, 0.01), 0, step01(0.33, 0.4, t)] : null;
     thread.visible = open > 0.3; thread.position.set(0, 0, 0); thread.scale.setScalar(1); if (k) { thread.position.copy(g.userData.lie(at, { f: 1, low: -0.02, c: lies })).multiplyScalar(k); thread.position.y += 3.2 * k * (1 - k); }
   };
   g.userData.settle(1); return g;
