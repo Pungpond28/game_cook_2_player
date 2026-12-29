@@ -15,7 +15,7 @@ const hides = async (t) => check(await get('S.v.recipe===undefined && !JSON.stri
 await p.goto(`${URL_}?r=4321#debug`); await p.waitForTimeout(1500); await shot('home');
 await p.tap('[data-do=solo]'); await screen('lobby'); check((await p.url()).includes('r=4321'), 'the invitation was lost');
 await p.evaluate((d) => { cook.net.send({ t: 'set', mode: 'mix' }); cook.net.send({ t: 'set', dish: d, level: 2 }); }, dish); await p.waitForTimeout(1500); await shot('lobby');
-await p.tap('[data-do=start]'); await screen('intro'); await shot('intro'); await screen('card'); await shot('card');
+await p.tap('[data-do=start]'); await screen('card'); await shot('card');
 const { task, answer } = await get('S.v.recipe'), acts = perfect(task, answer);
 await p.tap('[data-do=ready]'); await screen('cook'); await hides('start'); await shot('cook');
 await p.tap('[data-do=peek]'); await screen('card'); check(await get('cook.act({k:"done",at:0})===false'), 'cooking went on during a peek'); await screen('cook'); await hides('after a peek'); check(await get('S.v.peeks===1'), 'the peek was not counted');
@@ -27,6 +27,6 @@ await screen('result'); await shot('result'); console.log(dish, 'score', await g
 const turn = await p.evaluate(() => cook.kitchen.plate.rotation.y); await p.waitForTimeout(1000); if (await p.evaluate(() => cook.kitchen.plate.rotation.y) !== turn) errors.push('the finished plate turns by itself');
 await p.tap('[data-do=admire]'); await screen('dish'); await p.waitForTimeout(900);
 { const seen = await p.evaluate(() => [...document.querySelectorAll('button,#where,#clock,.score,.lines')].filter((e) => e.checkVisibility() && e.getClientRects().length && !e.closest('#spots')).map((e) => e.textContent.trim())); if (seen.join() !== 'ไปต่อ') errors.push('the dish page shows ' + seen.join()); }
-await shot('dish'); await p.tap('[data-do=start]'); await screen('intro'); await screen('card'); await screen('cook'); await hides('second dish'); // the reading time runs out by itself
+await shot('dish'); await p.tap('[data-do=start]'); await screen('card'); await screen('cook'); await hides('second dish'); // the reading time runs out by itself
 await p.tap('#leave'); await p.tap('[data-do=ask-yes]'); await screen('lobby'); await p.tap('#leave'); await screen('home'); check(await p.locator('[data-do=join]').count() === 1, 'the invitation is gone from the home page');
 check(!calls, `${calls} calls to the server`); console.log(errors.length ? errors.join('\n') : 'no errors'); await browser.close(); process.exit(errors.length ? 1 : 0);

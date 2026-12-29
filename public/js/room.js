@@ -1,6 +1,6 @@
 // One room for two players. Plain functions on a plain object, so the tests need no server.
 import { MODES, dishById, dishesFor, readyFor } from './dishes.js';
-import { LEVELS, cookTime, MEMO_MS, PEEK_MS, PEEKS, INTRO_MS, FREE_MS, makeRound, newWork, apply, finished, score, shuffle } from './rules.js';
+import { LEVELS, cookTime, MEMO_MS, PEEK_MS, PEEKS, FREE_MS, makeRound, newWork, apply, finished, score, shuffle } from './rules.js';
 
 export const IDLE_MS = 2 * 3600 * 1000;
 const PLAYING = ['intro', 'memo', 'cook'];
@@ -70,7 +70,7 @@ export function tick(room, now) {
   let changed = false;
   while (room.endsAt !== null && now >= room.endsAt) {
     const at = room.endsAt; changed = true;
-    if (room.phase === 'intro') enter(room, 'memo', room.settings.memo === 'free' ? FREE_MS : MEMO_MS, at);
+    if (room.phase === 'intro') enter(room, 'memo', memoMs(room), at); // only a room saved before the page in front of the recipe was taken out
     else if (room.phase === 'memo') enter(room, 'cook', cookMs(room), at);
     else finishRound(room, at);
   }
@@ -84,6 +84,7 @@ export function nextAlarm(room) {
   return t.length ? Math.min(...t) : null;
 }
 
+const memoMs = (room) => (room.settings.memo === 'free' ? FREE_MS : MEMO_MS);
 function start(room, now, rng, not = null, same = null) {
   const { mode, level, dish } = room.settings;
   const all = readyFor(mode).map((d) => d.id), other = all.filter((id) => id !== not), pool = other.length ? other : all, fresh = pool.filter((id) => !room.recent.includes(id));
@@ -92,7 +93,7 @@ function start(room, now, rng, not = null, same = null) {
   const { task, answer } = makeRound(id, level, rng);
   room.n++; room.held = false;
   room.round = { task, answer, work: newWork(task), seq: 0, peeks: 0, peekEnds: 0, peekLeft: 0, result: null };
-  enter(room, 'intro', INTRO_MS, now);
+  enter(room, 'memo', memoMs(room), now);
 }
 
 /**
@@ -180,7 +181,7 @@ export function view(room, seat, now) {
   if (paused && room.held) v.held = true;
   if (!r) return v;
   v.dish = r.task.dish; v.level = r.task.level; v.peeks = r.peeks;
-  if (room.phase === 'cook' || room.phase === 'result') { v.task = r.task; v.work = r.work; v.seq = r.seq; }
+  if (room.phase === 'cook' || room.phase === 'result' || (room.phase === 'memo' && seat !== room.holder)) { v.task = r.task; v.work = r.work; v.seq = r.seq; } // the cook stands at the first step while the other one reads
   if (room.phase === 'result') { v.result = r.result; v.task = r.task; }
   if (seat === room.holder && !paused && (room.phase === 'memo' || (room.phase === 'cook' && r.peekEnds > now))) {
     v.recipe = { task: r.task, answer: r.answer };

@@ -173,7 +173,7 @@ export class Kitchen {
 
   // ---- Building a station ----
   show(desc) {
-    const was = this.desc, wasDish = this.dish; this.clear(); this.desc = desc; this.dish = desc.dish ?? dishOfLook(desc.look)?.id; if (desc.kind !== 'dish' || was?.kind !== 'dish' || wasDish !== this.dish) this.photoFrom = desc.kind === 'dish' && was?.kind === 'plate' ? performance.now() + 450 : 0; dress(this); this.burn = this.burnTo = desc.burn ?? 0; const s = this.stage, k = desc.kind; this.wide.visible = k === 'dish' || k === 'plate'; this.top.visible = !this.wide.visible; this.rail.visible = this.brass.visible = k !== 'dish' && k !== 'plate'; this.props.visible = !['dish', 'plate', 'pick'].includes(k); const pb = this.props.getObjectByName('propBottles'); if (pb) pb.visible = k !== 'season'; this.hero = new THREE.Group(); s.add(this.hero); this.box = null; this.steamAt = null; this.spinning = false;
+    this.clear(); this.desc = desc; this.dish = desc.dish ?? dishOfLook(desc.look)?.id; dress(this); this.burn = this.burnTo = desc.burn ?? 0; const s = this.stage, k = desc.kind; this.wide.visible = k === 'dish' || k === 'plate'; this.top.visible = !this.wide.visible; this.rail.visible = this.brass.visible = k !== 'dish' && k !== 'plate'; this.props.visible = !['dish', 'plate', 'pick'].includes(k); const pb = this.props.getObjectByName('propBottles'); if (pb) pb.visible = k !== 'season'; this.hero = new THREE.Group(); s.add(this.hero); this.box = null; this.steamAt = null; this.spinning = false;
     if (k === 'chop') {
       this.board = makeBoard(); this.hero.add(this.board); this.contact(this.board); this.box = [2.3, 1.5, 2.15]; this.food = null; this.cutting = tagged(new THREE.Group(), 'item:' + desc.item); this.cutting.position.y = 0.42; this.cutting.rotation.y = SLANT; this.hero.add(this.cutting);
       this.bowls = [-1, 1].map((k) => { const b = dishOf(BOWL.r, BOWL.h); b.position.set(k * BOWL.x, 0, BOWL.z); this.hero.add(b); this.contact(b); return b; }); // on the left what goes into the pan, on the right the peel
@@ -274,7 +274,7 @@ export class Kitchen {
   /** Lets go of what earlier stations drew and this one does not. */
   trim() { const keep = this.kept(); for (const o of this.used) if (!keep.has(o)) o.dispose(); this.used.clear(); }
   kept() { const keep = drawnWith(this.scene, new Set([this.touchGeo])); for (const g of this.warmed.values()) drawnWith(g, keep); return keep; }
-  clear() {
+  clear() { this.bare = false;
     drawnWith(this.stage, this.used);
     this.stage.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });
     for (const b of this.bits) b.im.material.dispose(); for (const o of [this.drops, this.grains, this.oil, this.sauce, this.fizz]) o?.material.dispose(); this.oil?.geometry.dispose(); this.pool?.dispose(); this.broth?.dispose(); this.sauce?.geometry.dispose();
@@ -836,6 +836,7 @@ export class Kitchen {
     this.time += dt; const T = this.time, d = this.desc;
     this.tweens = this.tweens.filter((w) => { w.t += dt; w.fn(clamp(w.t / w.d)); return w.t < w.d; });
     if (this.photo) this.fadePhoto();
+    if (this.bare || this.photo) this.plate.children.forEach((o, i) => { if (i && o !== this.plateShadow && o !== this.photo?.plane) o.visible = false; }); // a spoon or a bowl whose model comes in late must not turn up on the picture
     if (this.spinning && this.plate && !this.photo) { if (this.plateHold > 0) this.plateHold -= dt; else this.plate.rotation.y += dt * 0.35; }
     const ck = Math.min(1, dt * 8.5);
     const camMoved = Math.abs(this.targetYaw - this.camYaw) + Math.abs(this.targetPitch - this.viewPitch) + Math.abs(this.targetDist - this.viewDist) > 1e-4;
@@ -989,19 +990,20 @@ export class Kitchen {
 
   /** Puts the dish together again, now that all its models are here. */
   replated() { const d = this.desc, old = this.plate; if (!old || !d?.look || !old.parent) return; const p = old.parent; this.plate = makePlate(d.look, d.foods, d.garnish, d.extra); p.add(this.plate); old.removeFromParent(); this.plateShadow?.removeFromParent(); this.plateShadow = this.contact(this.plate.children[0], this.plate); this.plate.rotation.copy(old.rotation); this.layPhoto(); }
-  /** The finished dish turns into its photograph. Never while it is still being garnished (it would show the answer), nor for a round that was not finished. */
+  /** The finished dish is its photograph, from the first frame. Never while it is still being garnished (it would show the answer), nor for a round that was not finished. */
   layPhoto() {
-    this.photo?.light.removeFromParent(); this.photo = null; const d = this.desc, s = this.photos === false ? null : photoOf(this.dish); if (!s || !['plate', 'dish'].includes(d.kind)) return;
-    if (!s.ready) { s.wait.then(() => { if (s.ready && this.desc === d && this.plate && !this.photo) { this.photoFrom ||= performance.now(); this.layPhoto(); this.arrange(); } }); return; }
+    this.photo?.light.removeFromParent(); this.photo = null; this.bare = false; const d = this.desc, s = this.photos === false ? null : photoOf(this.dish); if (!s || !['plate', 'dish'].includes(d.kind)) return;
     if (d.kind !== 'dish' || d.undone) return;
-    const food = this.plate.children.slice(1).filter((o) => o !== this.plateShadow), plane = photoPlane(s, d.extra?.burn), light = photoLight(this.plate.children[0].userData.oval); this.plate.add(plane); this.hero.add(light);
+    const heap = () => this.plate.children.slice(1).filter((o) => o !== this.plateShadow), hide = (on) => { this.bare = on; for (const o of heap()) o.visible = !on; };
+    // still on its way: a bare plate until it is here, never the modelled food first. That comes back only if there is no picture to be had
+    if (!s.ready) { hide(true); s.wait.then(() => { if (this.desc !== d || !this.plate || this.photo) return; if (s.ready) { this.layPhoto(); this.arrange(); } else hide(false); }); return; }
+    const food = heap(), plane = photoPlane(s, d.extra?.burn), light = photoLight(this.plate.children[0].userData.oval); this.plate.add(plane); this.hero.add(light);
     this.photo = { food, plane, light, tex: s.tex, done: false };
   }
   fadePhoto() {
     const p = this.photo; if (p.done) return; if (p.tex) { this.renderer.initTexture(p.tex); p.tex = null; } // here and not in layPhoto(): by now the card has let go of the last station
-    const t = this.photoFrom ? clamp((performance.now() - this.photoFrom) / 1300) : 1, k = t * t * (3 - 2 * t);
-    p.plane.visible = k > 0; p.plane.material.opacity = k; p.light.material.opacity = 0.1 * k; p.plane.material.depthTest = p.light.material.depthTest = t >= 1; // over the heap while both are there
-    if (t >= 1) { p.done = true; p.plane.material.needsUpdate = true; for (const o of p.food) { drawnWith(o, this.used); o.traverse((x) => { if (x.isInstancedMesh) x.dispose(); }); o.removeFromParent(); } this.trim(); } // nobody sees the modelled food again, so its room is given back
+    p.done = p.plane.visible = p.plane.material.depthTest = p.light.material.depthTest = true; p.plane.material.opacity = 1; p.light.material.opacity = 0.1; p.plane.material.needsUpdate = true;
+    for (const o of p.food) { drawnWith(o, this.used); o.traverse((x) => { if (x.isInstancedMesh) x.dispose(); }); o.removeFromParent(); } this.trim(); // nobody sees the modelled food again, so its room is given back
   }
 
   // ---- Pictures for menus and cards ----

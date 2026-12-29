@@ -18,7 +18,8 @@ const open = async (size, name) => {
   return p;
 };
 let n = 0; const shot = async (p, t) => { await p.waitForTimeout(700); await p.screenshot({ path: `${out}/${String(++n).padStart(2, '0')}-${p.nick}-${t}.png` }); };
-const screen = async (p, s) => { const t = Date.now(); await p.waitForFunction((x) => document.body.dataset.screen === x, s, { timeout: Math.max(12000, +(process.env.WAIT ?? 0)) }); const ms = Date.now() - t; if (ms > 3000) console.log('slow screen', s, ms, 'ms'); };
+const waits = (p) => p.waitForFunction(() => document.body.hasAttribute('data-wait'), null, { timeout: 12000 });
+const screen = async (p, s) => { const t = Date.now(); await p.waitForFunction((x) => document.body.dataset.screen === x && !document.body.hasAttribute('data-wait'), s, { timeout: Math.max(12000, +(process.env.WAIT ?? 0)) }); const ms = Date.now() - t; if (ms > 3000) console.log('slow screen', s, ms, 'ms'); };
 const S = (p, f) => p.evaluate(`(()=>{const S=cook.S;return ${f}})()`);
 const H = await open(b, 'hold'), C = await open(a, 'cook');
 await H.goto(URL_ + '#debug'); await H.waitForTimeout(2500); await shot(H, 'home');
@@ -30,7 +31,7 @@ if (dish !== 'random') { await H.evaluate(([d, l]) => { cook.net.send({ t: 'set'
 await H.waitForTimeout(3000); await shot(H, 'lobby'); await shot(C, 'lobby');
 const want = process.env.MEAT?.split(','), veg = process.env.VEG?.split(','); let rounds = 0;
 for (;;) {
-  await H.tap('[data-do=start]'); await screen(H, 'intro'); if (!rounds++) await shot(C, 'intro'); await screen(H, 'card');
+  await H.tap('[data-do=start]'); await screen(H, 'card'); await waits(C); if (!rounds++) await shot(C, 'wait');
   const got = (await S(H, 'S.v.recipe')).answer; if ((!want || want.includes(got['slot:meat'] ?? got['slot:sea'])) && (!veg || veg.includes(got['slot:veg'] ?? got['slot:shroom']))) { console.log(`round ${rounds}: ${JSON.stringify(got)}`); break; }
   if (rounds > 60) throw new Error('60 rounds and never ' + [want, veg]);
   await H.evaluate(() => cook.net.send({ t: 'lobby', n: cook.S.v.n })); await screen(H, 'lobby'); await screen(C, 'lobby');
@@ -77,6 +78,6 @@ const turn = await C.evaluate(() => cook.kitchen.plate.rotation.y); await C.wait
 await C.tap('[data-do=admire]'); await screen(C, 'dish'); await C.waitForTimeout(900);
 { const seen = await C.evaluate(() => [...document.querySelectorAll('button,#where,#clock,.score,.lines')].filter((e) => e.checkVisibility() && e.getClientRects().length && !e.closest('#spots')).map((e) => e.textContent.trim())); if (seen.join() !== 'ไปต่อ') errors.push('the dish page shows ' + seen.join()); }
 await shot(C, 'dish'); if (await H.evaluate(() => document.body.dataset.screen) !== 'result') errors.push('the other player was moved on');
-await C.tap('[data-do=start]'); await screen(C, 'intro'); await screen(H, 'intro');
+await C.tap('[data-do=start]'); await screen(C, 'card'); await waits(H);
 console.log('holder after swap is', await S(C, 'S.v.holder===S.v.seat') ? 'the old cook' : 'WRONG');
 console.log(errors.length ? errors.join('\n') : 'no errors'); await browser.close(); process.exit(errors.length ? 1 : 0);

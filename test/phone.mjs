@@ -7,7 +7,7 @@ const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d
 setTimeout(() => { console.log('took too long', errors.join('\n')); process.exit(1); }, 80000);
 const ctx = () => browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 const page = async (c) => { const p = await c.newPage(); p.setDefaultTimeout(9000); p.on('pageerror', (e) => errors.push(e.stack)); return p; };
-const screen = (p, s) => p.waitForFunction((x) => document.body.dataset.screen === x, s, { timeout: 12000 });
+const screen = (p, s) => p.waitForFunction((x) => document.body.dataset.screen === x && !document.body.hasAttribute('data-wait'), s, { timeout: 12000 });
 const S = (p, f) => p.evaluate(`(()=>{const S=cook.S;return ${f}})()`);
 const cH = await ctx(), cC = await ctx(); let H = await page(cH); const C = await page(cC);
 await H.goto(URL_ + '#debug'); await H.fill('#name', 'มิ้น'); await H.tap('[data-do=create]'); await screen(H, 'lobby');

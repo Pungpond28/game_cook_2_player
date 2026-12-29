@@ -11,7 +11,7 @@ const A = { token: 'aaaaaaaa', name: 'เอ' }, B = { token: 'bbbbbbbb', name: 
 function playing(phase = 'cook') {
   const r = newRoom('1234', 0), g = rng(9); join(r, A, 0); join(r, B, 0);
   handle(r, 0, { t: 'set', level: 2 }, 0); assert.equal(handle(r, 0, { t: 'start', n: 0 }, 0, g), 'view');
-  if (phase !== 'intro') tick(r, 4000); if (phase === 'cook') tick(r, 44000);
+  if (phase === 'cook') tick(r, 40000);
   assert.equal(r.phase, phase); return r;
 }
 
@@ -29,18 +29,21 @@ test('start needs both, once', () => {
 });
 
 test('phases move by time, one alarm at a time', () => {
-  const r = playing('intro'); assert.equal(nextAlarm(r), 4000);
-  tick(r, 4000); assert.equal(nextAlarm(r), 44000); tick(r, 44000); assert.equal(nextAlarm(r), 44000 + cookMs(r));
-  tick(r, 44000 + cookMs(r)); assert.equal(r.phase, 'result'); assert.equal(nextAlarm(r), null);
-  const late = playing('intro'); tick(late, 9e6); assert.equal(late.phase, 'result');
+  const r = playing('memo'); assert.equal(r.phase, 'memo'); assert.equal(nextAlarm(r), 40000);
+  tick(r, 40000); assert.equal(nextAlarm(r), 40000 + cookMs(r));
+  tick(r, 40000 + cookMs(r)); assert.equal(r.phase, 'result'); assert.equal(nextAlarm(r), null);
+  const late = playing('memo'); tick(late, 9e6); assert.equal(late.phase, 'result');
 });
 
 test('the cook never sees the recipe before the result', () => {
-  for (const p of ['intro', 'memo', 'cook']) {
+  for (const p of ['memo', 'cook']) {
     const r = playing(p); if (p === 'cook') handle(r, 0, { t: 'peek' }, 45000);
     const v = view(r, 1, 45001); assert.ok(!('recipe' in v) && !('answer' in v) && !('result' in v)); assert.ok(!JSON.stringify(v).includes('facts'));
   }
-  const m = playing('memo'); assert.ok(view(m, 0, 5000).recipe); assert.ok(!view(m, 1, 5000).task);
+  const m = playing('memo'); assert.ok(view(m, 0, 5000).recipe); { // the cook waits at the first step: told what will be asked, never the answer, and nothing done now counts
+    const w = view(m, 1, 5000); assert.ok(w.task && w.work); for (const k of ['recipe', 'answer']) assert.ok(!(k in w), k); assert.ok(!view(m, 0, 5000).task);
+    const was = JSON.stringify(m.round); handle(m, 1, { t: 'act', n: m.n, seq: 1, a: { k: 'done', at: 0 } }, 5000); assert.equal(JSON.stringify(m.round), was);
+  }
   const c = playing('cook'); assert.ok(!view(c, 0, 45000).recipe);
 });
 
@@ -56,7 +59,7 @@ test('two peeks, 5 s each, holder only, hidden while paused', () => {
 });
 
 test('the clock stops while somebody is away', () => {
-  const r = playing(); setOnline(r, 0, false, 54000); assert.equal(view(r, 1, 119999).left, cookMs(r) - 10000); assert.ok(view(r, 1, 119999).paused);
+  const r = playing(); setOnline(r, 0, false, 50000); assert.equal(view(r, 1, 119999).left, cookMs(r) - 10000); assert.ok(view(r, 1, 119999).paused);
   assert.equal(tick(r, 1e7), false); setOnline(r, 0, true, 1e6); assert.equal(nextAlarm(r), 1e6 + cookMs(r) - 10000);
 });
 
@@ -69,7 +72,7 @@ test('either player stops the game and lets it go on; starting over keeps the di
   setOnline(r, 0, false, 1e6); setOnline(r, 0, true, 1.1e6); assert.ok(view(r, 0, 1.1e6).held); // coming back does not press play
   assert.equal(handle(r, 0, { t: 'pause', n, on: false }, 2e6), 'view'); assert.equal(view(r, 1, 2e6).left, left - 1000); assert.equal(view(r, r.holder, 2e6).peekLeft, 4000); assert.ok(!view(r, 0, 2e6).held);
   const { holder } = r; handle(r, 1, { t: 'pause', n, on: true }, 2e6); assert.equal(handle(r, 1, { t: 'restart', n }, 2e6), 'view');
-  assert.deepEqual([r.phase, r.round.task.dish, r.holder, r.n, view(r, 0, 2e6).paused, r.history.length], ['intro', dish, holder, n + 1, false, 0]);
+  assert.deepEqual([r.phase, r.round.task.dish, r.holder, r.n, view(r, 0, 2e6).paused, r.history.length], ['memo', dish, holder, n + 1, false, 0]);
   assert.equal(handle(r, 1, { t: 'restart', n }, 2e6), null); // a second tap
 });
 
@@ -132,7 +135,7 @@ test('skipping goes to another dish at once and keeps the parts', () => {
   const r = both({ dish: 'khao_pad' }); assert.equal(handle(r, 0, { t: 'skip', n: 0, dish: 'somtam' }, 0), null); // nothing to skip
   toCook(r, 0); const { holder } = r;
   assert.equal(handle(r, 0, { t: 'skip', n: 0, dish: 'somtam' }, 5000), null); assert.equal(handle(r, 0, { t: 'skip', n: 1, dish: 'padseeew' }, 5000), null); assert.equal(r.n, 1);
-  assert.equal(handle(r, 1, { t: 'skip', n: 1, dish: 'somtam' }, 5000), 'view'); assert.deepEqual([r.n, r.phase, r.round.task.dish, r.holder, r.round.seq], [2, 'intro', 'somtam', holder, 0]);
+  assert.equal(handle(r, 1, { t: 'skip', n: 1, dish: 'somtam' }, 5000), 'view'); assert.deepEqual([r.n, r.phase, r.round.task.dish, r.holder, r.round.seq], [2, 'memo', 'somtam', holder, 0]);
   assert.equal(handle(r, 0, { t: 'skip', n: 1, dish: null }, 5001), null); // the other one tapped at the same moment
   assert.equal(handle(r, 0, { t: 'skip', n: 2, dish: null }, 6000), 'view'); assert.ok(READY.includes(r.round.task.dish) && r.round.task.dish !== 'somtam', r.round.task.dish); assert.equal(r.history.length, 0);
   setOnline(r, 1, false, 7000); assert.equal(handle(r, 0, { t: 'skip', n: 3, dish: null }, 7000), null);

@@ -6,7 +6,7 @@ import { perfect } from './perfect.mjs';
 const [out, dish = 'khao_pad'] = process.argv.slice(2), URL_ = process.env.URL_ ?? 'http://127.0.0.1:8160/'; mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11'] }), errs = [];
 const open = async () => { const p = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })).newPage(); p.setDefaultTimeout(20000); p.on('pageerror', (e) => errs.push(e.stack.slice(0, 300))); return p; };
-const screen = (p, s) => p.waitForFunction((x) => document.body.dataset.screen === x, s);
+const screen = (p, s) => p.waitForFunction((x) => document.body.dataset.screen === x && !document.body.hasAttribute('data-wait'), s);
 const H = await open(), C = await open();
 await H.goto(URL_ + '#debug'); await H.waitForTimeout(2000); await H.fill('#name', 'a'); await H.tap('[data-do=create]'); await screen(H, 'lobby');
 await C.goto(`${URL_}?r=${await H.evaluate(() => cook.S.v.code)}#debug`); await C.waitForTimeout(1500); await C.fill('#name', 'b'); await C.tap('[data-do=join]'); await screen(C, 'lobby');
@@ -14,7 +14,7 @@ await H.evaluate((d) => { cook.net.send({ t: 'set', mode: 'mix' }); cook.net.sen
 await H.tap('[data-do=start]'); await screen(H, 'card'); const { task, answer } = await H.evaluate(() => cook.S.v.recipe); await H.tap('[data-do=ready]'); await screen(C, 'cook'); await screen(H, 'watch');
 const wok = task.steps.findIndex((s) => s.kind === 'cook' && s.vessel === 'wok'), acts = perfect(task, answer); let last;
 for (const a of acts) {
-  const at = await C.evaluate(() => cook.S.work.at); if (at === wok && a.ref === 'spring_onion') { last = a; break; }
+  const at = await C.evaluate(() => cook.S.work.at); if (at === wok && a.k === 'count') { last = a; break; }
   await C.evaluate((x) => cook.act(x), a); await C.waitForTimeout(at === wok ? 900 : 60);
 }
 await C.waitForTimeout(3500);
