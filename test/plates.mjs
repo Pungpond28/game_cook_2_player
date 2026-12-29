@@ -9,7 +9,7 @@ const [out, only, level = '2'] = process.argv.slice(2); if (out) mkdirSync(out, 
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11'] });
 const p = await (await browser.newContext({ viewport: { width: 560, height: 760 }, deviceScaleFactor: Number(process.env.ZOOM) || (process.env.FIRST ? 2 : 1) })).newPage(), bad = []; p.on('pageerror', (e) => bad.push(e.stack));
 await p.addInitScript(() => { let s = 7; Math.random = () => ((s = (Math.imul(s, 1103515245) + 12345) | 0) >>> 8 & 0xffff) / 65536; });
-await p.goto((process.env.URL_ ?? 'http://127.0.0.1:8160/') + '#debug'); await p.waitForFunction(() => window.cook, null, { timeout: 90000 });
+await p.goto((process.env.URL_ ?? 'http://127.0.0.1:8160/') + '#debug'); await p.waitForFunction(() => window.cook, null, { timeout: 90000 }); if (!process.env.FIRST) await p.evaluate(() => { cook.kitchen.photos = false; }); // the pieces are measured, not the photograph over them
 const put = (v) => p.evaluate(async (x) => { cook.S.status = 'open'; cook.net.on.message({ t: 'view', v: x }); for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame); }, v);
 let total = 0, hang = 0;
 for (const d of DISHES.filter((x) => !only || only.split(',').includes(x.id))) {

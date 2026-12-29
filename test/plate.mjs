@@ -1,0 +1,46 @@
+// Turns a top-down picture of a finished plate into the game's plate: finds the rim, cuts the table away, makes the rim a true circle.
+// node test/plate.mjs <picture> <dish> [x0,y0,x1,y1 = where something green hangs over the rim]
+// Writes public/plate/<dish>.webp (on the table, 2048) and public/dish/<dish>.webp (menu card, 384).
+import sharp from 'sharp';
+const [src, id, over] = process.argv.slice(2), N = 2048, ROOM = 1.04, IN = 2.5, RIM = N / 2 / ROOM;
+const { data: a, info: { width: W, height: H } } = await sharp(src).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+const at = (x, y, c) => a[(Math.min(H - 1, Math.max(0, y)) * W + Math.min(W - 1, Math.max(0, x))) * 3 + c];
+// 1. the rim: along each ray, the strongest step near the outside
+let e = { x: W / 2, y: H / 2, a: W * 0.477, b: H * 0.477 }, left = 0;
+for (let pass = 0; pass < 4; pass++) {
+  const pts = [], reach = pass ? 0.012 : 0.022;
+  for (let d = 0; d < 360; d += 2) {
+    const t = d * Math.PI / 180, v = [], n = Math.round(e.a * reach);
+    for (let r = -n - 5; r <= n + 5; r++) { const k = 1 + r / e.a, x = Math.round(e.x + Math.cos(t) * e.a * k), y = Math.round(e.y + Math.sin(t) * e.b * k); v.push(x < 0 || y < 0 || x >= W || y >= H ? null : [at(x, y, 0), at(x, y, 1), at(x, y, 2)]); }
+    let best = 0, bi = -1; for (let i = 5; i < v.length - 5; i++) { let s = 0; for (let c = 0; c < 3; c++) { let m = 0; for (let k = 0; k < 5; k++) { if (!v[i - 1 - k] || !v[i + k]) { m = 0; break; } m += v[i - 1 - k][c] - v[i + k][c]; } s += m / 5; } if (s > best) { best = s; bi = i; } }
+    if (bi >= 0 && best > 40) { const k = 1 + (bi - n - 5.5) / e.a; pts.push([e.x + Math.cos(t) * e.a * k, e.y + Math.sin(t) * e.b * k]); }
+  }
+  // least squares x²A + y²B + xC + yD = 1, far points dropped
+  let use = pts; for (let k = 0; k < 4; k++) {
+    const M = Array.from({ length: 4 }, () => Array(5).fill(0)); for (const [x, y] of use) { const u = (x - W / 2) / W, w = (y - H / 2) / W, r = [u * u, w * w, u, w]; for (let i = 0; i < 4; i++) { for (let j = 0; j < 4; j++) M[i][j] += r[i] * r[j]; M[i][4] += r[i]; } }
+    for (let i = 0; i < 4; i++) { let p = i; for (let j = i; j < 4; j++) if (Math.abs(M[j][i]) > Math.abs(M[p][i])) p = j; [M[i], M[p]] = [M[p], M[i]]; for (let j = 0; j < 4; j++) if (j !== i) { const f = M[j][i] / M[i][i]; for (let c = i; c < 5; c++) M[j][c] -= f * M[i][c]; } }
+    const [A, B, C, D] = M.map((r, i) => r[4] / r[i]), u = -C / 2 / A, w = -D / 2 / B, s = 1 + A * u * u + B * w * w; e = { x: u * W + W / 2, y: w * W + H / 2, a: Math.sqrt(s / A) * W, b: Math.sqrt(s / B) * W };
+    const off = ([x, y]) => Math.abs(Math.hypot((x - e.x) / e.a, (y - e.y) / e.b) - 1) * e.a, sorted = pts.map(off).sort((p, q) => p - q), lim = Math.max(2, sorted[Math.floor(sorted.length * 0.6)] * 2); use = pts.filter((p) => off(p) < lim); left = [use.length, pts.length, +sorted[Math.floor(sorted.length / 2)].toFixed(2)];
+  }
+}
+console.log('rim', Object.fromEntries(Object.entries(e).map(([k, v]) => [k, +v.toFixed(1)])), 'rays used/found, middle miss px', left.join(' '));
+// 2. resample so that the rim is a circle of radius RIM
+const rgb = Buffer.alloc(N * N * 3), solid = new Uint8Array(N * N), box = over?.split(',').map(Number);
+for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+  const u = (x + 0.5 - N / 2) / RIM, w = (y + 0.5 - N / 2) / RIM, sx = e.x + u * e.a - 0.5, sy = e.y + w * e.b - 0.5, x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0, i = y * N + x;
+  for (let c = 0; c < 3; c++) rgb[i * 3 + c] = Math.round((at(x0, y0, c) * (1 - fx) + at(x0 + 1, y0, c) * fx) * (1 - fy) + (at(x0, y0 + 1, c) * (1 - fx) + at(x0 + 1, y0 + 1, c) * fx) * fy);
+  const inside = Math.hypot(u, w) * RIM < RIM - IN, r = rgb[i * 3], g = rgb[i * 3 + 1], b = rgb[i * 3 + 2];
+  solid[i] = inside || (box && sx > box[0] && sy > box[1] && sx < box[2] && sy < box[3] && sx >= 1 && g > r + 12 && g > b + 12 && g > 45) ? 1 : 0;
+}
+if (box) { // only green that is joined to the plate, holes closed
+  const seen = new Uint8Array(N * N), q = [N * (N / 2) + N / 2]; seen[q[0]] = 1; while (q.length) { const i = q.pop(); for (const j of [i - 1, i + 1, i - N, i + N]) if (j >= 0 && j < N * N && solid[j] && !seen[j]) { seen[j] = 1; q.push(j); } } solid.set(seen);
+}
+// 3. the colour of the edge runs on under the clear part, so no dark line shows when it is made smaller
+const from = new Int32Array(N * N).fill(-1); let q = []; for (let i = 0; i < N * N; i++) if (solid[i]) { from[i] = i; q.push(i); }
+while (q.length) { const n = []; for (const i of q) { const x = i % N; for (const j of [x && i - 1, x < N - 1 && i + 1, i - N, i + N]) if (j !== false && j > 0 && j < N * N && from[j] < 0) { from[j] = from[i]; n.push(j); } } q = n; }
+const mask = await sharp(Buffer.from(solid.map((v) => v * 255)), { raw: { width: N, height: N, channels: 1 } }).blur(0.9).toColourspace('b-w').raw().toBuffer();
+const out = Buffer.alloc(N * N * 4); for (let i = 0; i < N * N; i++) { const f = Math.max(0, from[i]); for (let c = 0; c < 3; c++) out[i * 4 + c] = rgb[f * 3 + c]; out[i * 4 + 3] = mask[i]; }
+const pic = () => sharp(out, { raw: { width: N, height: N, channels: 4 } });
+const big = await pic().webp({ quality: 92, alphaQuality: 100, exact: true }).toFile(`public/plate/${id}.webp`);
+const card = await pic().resize(384, 384, { kernel: 'lanczos3' }).webp({ quality: 88, alphaQuality: 95 }).toFile(`public/dish/${id}.webp`);
+console.log(id, 'plate', Math.round(big.size / 1024), 'KB, card', Math.round(card.size / 1024), 'KB');

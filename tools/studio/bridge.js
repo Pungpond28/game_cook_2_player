@@ -11,10 +11,12 @@ import { coverFit } from '/js/backdrop.js';
 import { dress, LIGHT, BACK } from '/js/dress.js';
 import { newRoom, join, handle, tick, view } from '/js/room.js';
 import { setVolume } from '/js/audio.js';
+import { photoOf } from '/js/photo.js';
 import { inspect, clearings } from '/studio/inspect.js';
 
 while (!window.cook?.kitchen) await new Promise((r) => setTimeout(r, 50));
 const k = cook.kitchen, P = Object.getPrototypeOf(k), ray = new THREE.Raycaster(), v = new THREE.Vector3(), PITCH = 0.56, WAYS = [[0, -1, 0], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0.7, 0.7, 0], [-0.7, 0.7, 0]].map((d) => new THREE.Vector3(...d).normalize());
+k.photos = false; // the pieces are what is arranged here, also for a dish whose finished plate is a photograph
 let id = null, choice = {}, told = () => {}, later = 0, drag = null, shot = 0, stops = [], at = null; // at: the cooking station on show, null = the finished plate
 const hide = () => { for (const e of document.body.children) if (!e.contains(k.canvas)) e.style.visibility = 'hidden'; };
 k.show = () => {}; k.layout = () => {}; hide(); new MutationObserver(hide).observe(document.body, { childList: true });
@@ -186,7 +188,7 @@ const api = window.studio = {
   async convert(buffer, up) { const { convert } = await import('/studio/convert.js'), r = await convert(buffer, up), { scene } = await new GLTFLoader().parseAsync(r.glb.buffer.slice(0), ''); return { ...r, picture: k.thumb('import' + shot++, () => scene, 384) }; },
   /** The picture of another dish, once its models have come and nothing in it changes any more. */
   async otherPicture(which) { const nap = () => new Promise((ok) => setTimeout(ok, 700)); let a = await api.dishPicture(which); for (let i = 0; i < 12; i++) { await nap(); const b = await api.dishPicture(which); if (b === a) break; a = b; } return a; },
-  dishPicture(which = id) { const d = cook.dishDesc(which); k.thumbs.delete('d' + which); const url = k.dishPic(which, d.look, d.foods, d.garnish); return new Promise((ok, no) => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d').drawImage(i, 0, 0); draw(); ok(c.toDataURL('image/webp', 0.88)); }; i.onerror = no; i.src = url; }); },
+  async dishPicture(which = id) { await photoOf(which)?.wait; const d = cook.dishDesc(which); k.thumbs.delete('d' + which); const url = k.dishPic(which, d.look, d.foods, d.garnish); return new Promise((ok, no) => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d').drawImage(i, 0, 0); draw(); ok(c.toDataURL('image/webp', 0.88)); }; i.onerror = no; i.src = url; }); },
 };
 onArrival(() => { clearTimeout(later); later = setTimeout(() => { if (!drag) api.rebuild(); }, 120); });
 addEventListener('resize', () => setTimeout(() => id && fill(), 60));

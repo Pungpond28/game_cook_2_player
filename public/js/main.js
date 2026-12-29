@@ -2,6 +2,7 @@
 import { DISHES, MODES, HEATS, VERBS, DONE, doneOf, STEAK_SAUCES, steakSauceOf, cookTitle, VESSELS, dishById, dishesFor, HIDDEN, READY, readyFor } from './dishes.js';
 import { LEVELS, COOK_MS, PEEKS, PEEK_MS, MEMO_MS, prepOf, nextPrep, cutSpot, SAWN, chops, isShrimpStep, chopScale, apply, finished, ready, resolve, unseasoned, itemName, sauceName, refName, describe, fired, missing, inTray, shelfNow, charring, burnOf, prepared, counted, mayMore, unitOf, byHand, steakOf, clock, minutes, skipped } from './rules.js';
 import { Kitchen, CAM_VIEWS } from './kitchen.js';
+import { photoOf } from './photo.js';
 import { Net, createRoom } from './net.js';
 import { Solo } from './solo.js';
 import { Echo } from './echo.js';
@@ -54,7 +55,7 @@ function message(m) {
 const idsIn = (o, out = new Set()) => { if (typeof o === 'string') out.add(o); else if (o && typeof o === 'object') Object.values(o).forEach((x) => idsIn(x, out)); return out; };
 const ALSO = { rice: ['rice'], somtam: ['cucumber', 'lime', 'shrimp', 'tomato', 'long_bean', 'chili', 'peanut', 'dried_shrimp'], tomyum: ['chili', 'green_chili', 'lemongrass', 'galangal', 'kaffir', 'coriander'], side: ['rice', 'ramekin', 'chili'], krapao: ['rice', 'ramekin', 'krapao_egg', 'chili', 'green_chili', 'garlic', 'basil'], noodle: ['thin_noodle'], sushi: ['rice'], dessert: ['sticky_rice'], burger: ['bun', 'tomato', 'lettuce'], skewer: ['cucumber'], pakbung: ['garlic', 'chili'], steak: ['rosemary', 'garlic', 'slate', 'ramekin', 'pepper_sauce', 'cherry', 'broccoli3', 'spears', 'mushroom', 'carrot'] }; // on the plate without being in the recipe
 let preloaded = null; loadModels(['board']); loadShapes(['turner', 'chef']); loadBottles();
-function preload(v) { const d = playing() && v.dish; if (d && d !== preloaded) { preloaded = d; const x = dishById(d); loadModels([...idsIn(x), ...(ALSO[x.look[0]] ?? []), ...(x.look[2] ?? [])]); if (x.look[0] === 'tomyum') loadShapes(['cutlery', 'tybowl', 'champignon', 'river_prawn']); if (idsIn(x).has('shrimp')) loadPrawn(); if (x.steps.some((t) => t[1] === 'grill')) loadGrill(); if (x.steps.some((t) => t[1] === 'pan')) { loadPan(); loadShapes(['paddle', 'cutlery']); scan('carrot_cut', true); stone(); } if (x.steps.some((t) => t[3] === 'sear')) loadBeef(); for (const id of ['garlic', 'onion']) if (idsIn(x).has(id)) loadPeel(id); } if (v.task) loadModels([...idsIn(v.task)]); }
+function preload(v) { const d = playing() && v.dish; if (d && d !== preloaded) { preloaded = d; photoOf(d); const x = dishById(d); loadModels([...idsIn(x), ...(ALSO[x.look[0]] ?? []), ...(x.look[2] ?? [])]); if (x.look[0] === 'tomyum') loadShapes(['cutlery', 'tybowl', 'champignon', 'river_prawn']); if (idsIn(x).has('shrimp')) loadPrawn(); if (x.steps.some((t) => t[1] === 'grill')) loadGrill(); if (x.steps.some((t) => t[1] === 'pan')) { loadPan(); loadShapes(['paddle', 'cutlery']); scan('carrot_cut', true); stone(); } if (x.steps.some((t) => t[3] === 'sear')) loadBeef(); for (const id of ['garlic', 'onion']) if (idsIn(x).has(id)) loadPeel(id); } if (v.task) loadModels([...idsIn(v.task)]); }
 function onView(v) {
   const old = S.v, now = performance.now(), fresh = !old || old.n !== v.n || old.phase !== v.phase;
   if (!old || old.n !== v.n) { kitchen.forget(); station.key = null; }
@@ -187,7 +188,7 @@ function stationDesc() {
   const v = S.v, item = (id) => ({ id, item: id, label: itemName(id) });
   if (!v || v.phase === 'lobby') { const id = v?.settings.dish ?? READY[S.demo % READY.length]; return ['dish' + id, () => dishDesc(id)]; }
   if (v.phase === 'intro' || v.phase === 'memo') return ['dish' + v.dish, () => dishDesc(v.dish)];
-  if (v.phase === 'result') return [`result${v.n}`, () => ({ ...dishDesc(v.dish, allPicks(), allPicks().garnish, served()), still: true })];
+  if (v.phase === 'result') return [`result${v.n}`, () => ({ ...dishDesc(v.dish, allPicks(), allPicks().garnish, served()), still: true, undone: S.work.at < S.task.steps.length })];
   const s = step(), w = mine(), k = `${v.n}/${S.work.at}`;
   if (!s) return [k, () => ({ ...dishDesc(v.dish, allPicks(), allPicks().garnish, served()), still: true })];
   if (s.kind === 'pick') {
