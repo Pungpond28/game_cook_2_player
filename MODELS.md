@@ -123,6 +123,8 @@
 | [rice.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/rice.glb) | 206 KB |
 | [rice_mound.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/rice_mound.glb) | 720 KB |
 | [b_river_prawn.glb](https://github.com/Pungpond28/game_cook_2_player/blob/feat/wok-hei-v2/public/models/b_river_prawn.glb) | 2706 KB |
+| [b_claw.glb](https://github.com/Pungpond28/game_cook_2_player/blob/feat/wok-hei-v2/public/models/b_claw.glb) | 78 KB |
+| [river_cut.webp](https://github.com/Pungpond28/game_cook_2_player/blob/feat/wok-hei-v2/public/models/river_cut.webp) | 72 KB |
 | [roll.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/roll.glb) | 210 KB |
 | [rosemary_cut.glb](https://github.com/Pungpond28/game_cook_2_player/blob/feat/wok-hei-v2/public/models/rosemary_cut.glb) | 370 KB |
 | [salmon.glb](https://github.com/Pungpond28/game_cook_2_player/blob/main/public/models/salmon.glb) | 63 KB |

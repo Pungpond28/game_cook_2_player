@@ -14,6 +14,7 @@ import { peelBody, mangoBody } from './peel.js';
 import { plated, place, mark } from './plating.js';
 import { extras } from './extras.js';
 import { mince } from './mince.js';
+import { riverBody } from './river.js';
 import { RAW, friedMeat, groundUp, crumb, looseMeat, nugget, rawPile, worked } from './ground.js';
 import { tagged } from './tone.js';
 import { served, clove, cloveMat, rosemary, rosemaryMat, makeTray, makeSlate, beside, crown, cookedCut, TRAY } from './steak.js';
@@ -471,6 +472,7 @@ let mangoIn; const mangoFlesh = () => (mangoIn ??= new THREE.MeshPhysicalMateria
 export function cutBody(id, cuts, old, prep, cross, fine, cooked) {
   if (cooked) { const c = cookedCut(cuts, cooked.sear ?? 4, cooked.burnt ?? 0), was = snap(old); c.g.userData.key = 'cooked'; return dice(layCuts(c.g, c.L, c.edges, true, was), cross, c.skin, [-0.8, 0.8], c.look ?? 'flat'); }
   if (id === 'shrimp') return shrimpBody(prep, old);
+  if (id === 'river_prawn') { const r = riverBody(prep, old); if (r) return r; const g = new THREE.Group(); g.add(makeItem(id)); return layParts(g, [], prep ?? [], old, -0.38, 0.95); } // whole, until its scan is here
   const peeled = (id === 'garlic' || id === 'onion') && peelBody(id, cuts, old, prep, cross, fine); if (peeled) return peeled;
   if (id === 'mango' && prep !== 'bare' && prep !== 'whole') return mangoBody(cuts, old, prep, cross, { r: BODY.mango.r, L: BODY.mango.L, skin: surface('mango', 'skin', { roughness: 0.42 }) || mat(ITEMS.mango[2], { roughness: 0.42 }), flesh: (was) => cutBody('mango', cuts, was, 'bare', cross, fine), whole: () => cutBody('mango', [], null, 'whole') });
   const rawId = { pork_mince: 'pork', chicken_mince: 'chicken', beef_mince: 'beef' }[id] ?? id;

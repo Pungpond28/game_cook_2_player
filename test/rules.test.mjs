@@ -353,6 +353,15 @@ test('wrong veg pick costs accuracy and flows into chop/cook; shrimp uses 3-step
   assert.ok(r.lines.find((l) => l.key === 'slot:veg').g === 0);
 });
 
+test('padthai_river: one big prawn, split and cleaned, never peeled', () => {
+  const { task, answer } = makeRound('padthai_river', 2, rng(3)), chops = task.steps.map((s, i) => [s, i]).filter(([s]) => s.kind === 'chop' && s.item === 'river_prawn'); assert.equal(chops.length, 1); assert.equal(answer['count:river_prawn'] ?? 1, 1);
+  const at = chops[0][1], grill = task.steps.findIndex((s) => s.kind === 'cook' && s.vessel === 'grill'); assert.ok(at < grill, 'split before it is grilled');
+  const missed = (steps) => { const w = newWork(task); w.at = at; for (const step of steps) assert.ok(apply(task, w, { k: 'prep', step })); w.at = at + 1; return score(task, answer, w, { left: COOK_MS / 2 }).prepNotes; }, w = newWork(task); w.at = at;
+  assert.equal(apply(task, w, { k: 'cut', at: 0.5 }), false); for (const step of ['head', 'peel', 'vein']) assert.equal(apply(task, w, { k: 'prep', step }), false, step);
+  assert.ok(apply(task, w, { k: 'prep', step: 'split' })); assert.ok(apply(task, w, { k: 'prep', step: 'vein' })); assert.ok(ready(task, w));
+  assert.deepEqual(missed([]), ['ลืมผ่ากลางตัวกุ้ง!', 'ลืมเอาขี้กุ้งออก!']); assert.deepEqual(missed(['split']), ['ลืมเอาขี้กุ้งออก!']); assert.deepEqual(missed(['split', 'vein']), []);
+});
+
 test('garlic and onion are peeled first, and can then be chopped for ever', () => {
   for (const [id, order] of [['garlic', ['break', 'peel']], ['onion', ['trim', 'peel']]]) {
     const { task } = makeRound('khao_pad', 2, rng(3)), w = newWork(task); w.at = 1; task.steps[1].item = id; const st = w.st[1];

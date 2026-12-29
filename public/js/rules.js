@@ -10,10 +10,10 @@ export const COOK_MS = 180000, MEMO_MS = 40000, FREE_MS = 3600000, PEEK_MS = 500
 /** Garlic that is only pressed flat under the knife. */
 export const CRUSH = ['break', 'peel', 'crush'];
 /** What is done to a thing before (for the shrimp: instead of) cutting it. */
-export const PREP = { shrimp: ['head', 'peel', 'vein'], garlic: ['break', 'peel'], onion: ['trim', 'peel'], mango: ['peel'] };
+export const PREP = { shrimp: ['head', 'peel', 'vein'], river_prawn: ['split', 'vein'], garlic: ['break', 'peel'], onion: ['trim', 'peel'], mango: ['peel'] };
 /** How many of a thing the recipe takes: from, to, and what one is called. A thing that is not here is simply cut. */
 export const QTY = {
-  shrimp: [3, 6, 'ตัว'], pork: [2, 4, 'ชิ้น'], chicken: [1, 3, 'ชิ้น'], beef: [2, 4, 'ชิ้น'], squid: [1, 3, 'ตัว'], ham: [2, 5, 'แผ่น'], bacon: [2, 5, 'แผ่น'], chinese_sausage: [1, 3, 'แท่ง'], sausage: [2, 4, 'แท่ง'],
+  shrimp: [3, 6, 'ตัว'], river_prawn: [1, 2, 'ตัว'], pork: [2, 4, 'ชิ้น'], chicken: [1, 3, 'ชิ้น'], beef: [2, 4, 'ชิ้น'], squid: [1, 3, 'ตัว'], ham: [2, 5, 'แผ่น'], bacon: [2, 5, 'แผ่น'], chinese_sausage: [1, 3, 'แท่ง'], sausage: [2, 4, 'แท่ง'],
   garlic: [2, 4, 'กลีบ'], shallot: [2, 4, 'หัว'], onion: [1, 2, 'หัว'], spring_onion: [2, 4, 'ต้น'], chive: [2, 4, 'ต้น'], carrot: [1, 2, 'หัว'], kale: [2, 4, 'ต้น'], baby_corn: [2, 5, 'ฝัก'], long_bean: [1, 3, 'ฝัก'], tomato: [1, 3, 'ลูก'], bell: [1, 2, 'ลูก'], chili: [2, 5, 'เม็ด'],
 };
 /** The cook may go on preparing one more up to here. The same for every recipe, so it gives nothing away. */
@@ -152,7 +152,7 @@ export const newWork = (task) => ({ at: 0, picks: {}, st: task.steps.map(blank) 
 
 /** What an ingredient reference means right now: '@meat' is whatever the cook picked. */
 export const resolve = (task, picks, ref) => (ref[0] === '@' ? picks[`slot:${ref.slice(1)}`] ?? task.given[`slot:${ref.slice(1)}`] : ref);
-export const isShrimpStep = (task, picks, s) => s?.kind === 'chop' && resolve(task, picks, s.item) === 'shrimp';
+export const isShrimpStep = (task, picks, s) => s?.kind === 'chop' && ['shrimp', 'river_prawn'].includes(resolve(task, picks, s.item));
 /** A step that has nothing to do for the food the cook picked: mince needs no peeling. */
 export const skipped = (task, picks, s) => !!s?.only && resolve(task, picks, s.item) !== s.only;
 /** Made ready with the hands or the side of the knife only: nothing is cut. */
@@ -321,9 +321,10 @@ export function score(task, answer, work, { left = 0, peeks = 0, burn = false } 
     if (s.kind === 'chop' && !skipped(task, work.picks, s)) {
       const all = prepared(task, work.picks, s, w), mean = (f) => q.push(all.length ? all.reduce((t, x) => t + f(x), 0) / all.length : 0);
       if (isShrimpStep(task, work.picks, s)) {
-        mean((x) => (x.prep?.length ?? 0) / PREP.shrimp.length);
+        const steps = PREP[resolve(task, work.picks, s.item)]; mean((x) => (x.prep?.length ?? 0) / steps.length);
         const no = (step) => (all.length ? all.some((x) => !x.prep?.includes(step)) : i < work.at);
-        if (no('peel')) prepNotes.push('ลืมแกะเปลือกกุ้ง!');
+        if (steps.includes('peel') && no('peel')) prepNotes.push('ลืมแกะเปลือกกุ้ง!');
+        if (steps.includes('split') && no('split')) prepNotes.push('ลืมผ่ากลางตัวกุ้ง!');
         if (no('vein')) prepNotes.push('ลืมเอาขี้กุ้งออก!');
       } else if (s.crush) mean((x) => (x.prep?.length ?? 0) / CRUSH.length);
       else if (ITEMS[resolve(task, work.picks, s.item)]?.[1] === 'mince') mean((x) => Math.min(1, chops(x) / 4)); // coarse or fine mince are both authentic

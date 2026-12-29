@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mat, doneTint, meatTone } from './models.js';
 import { ITEMS } from './dishes.js';
+import { livingFlesh } from './river.js';
 
 // What the raw piece looks like beside its scan: [how much colour it lacks, tint]. Prawns and squid are grey and glassy before the heat.
 const RAW = { shrimp: [0.8, '#d9d6d8'], squid: [0.5, '#f1ecec'], noodle: [0.35, '#fffdf6'] };
@@ -11,6 +12,10 @@ export const soak = (id) => (id === 'papaya' ? 0.6 : SOAK[ITEMS[id][1]] ?? 0.25)
 
 /** The material of `id` with its look driven per piece: instance colour = (light, cooked 0-1, sauce 0-1). */
 export function living(m, id, wet, sauce) {
+  if (Array.isArray(m)) { // shell and flesh of one piece: both burn together
+    const all = m.map((q) => (q.userData.flesh ? livingFlesh(q) : living(q, id, wet, sauce))), one = (k) => ({ get value() { return all[0].userData[k].value; }, set value(v) { for (const q of all) q.userData[k].value = v; } });
+    return Object.assign(all, { userData: { burn: one('burn'), oil: one('oil') }, dispose() { for (const q of all) q.dispose(); } });
+  }
   const c = m.clone(), tone = meatTone(id, wet), egg = id === 'egg', [grey, raw] = RAW[ITEMS[id][1]] ?? [0, '#ffffff'], done = egg ? new THREE.Color('#ffc23c') : doneTint(id).clone();
   if (id === 'tofu') done.set(wet ? '#f6e6cc' : '#e9ad55');
   const U = { uKind: { value: id === 'shrimp' ? 1 : ITEMS[id][1] === 'mince' && !tone ? 2 : 0 }, uGrey: { value: grey }, uRaw: { value: new THREE.Color(egg ? '#ffffff' : raw) }, uDone: { value: done }, uTone: { value: new THREE.Color(tone || '#000') }, uMeat: { value: tone ? 1 : 0 }, uSauce: { value: sauce }, uOil: { value: 0 }, uBurn: { value: 0 } }; c.userData.burn = U.uBurn; c.userData.oil = U.uOil; // uOil: how much of the frying oil it has soaked up
