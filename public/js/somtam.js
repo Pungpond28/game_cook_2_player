@@ -55,16 +55,16 @@ const sauceGeo = () => kept('sauce', () => {
 const mound = (d) => BED + HIGH * Math.max(0, 1 - (d / HEAP) ** 2) ** 0.8;
 const coreGeo = () => kept('core', () => { const n = 72, rings = 18, P = [], I = []; for (let i = 0; i <= rings; i++) for (let k = 0; k <= n; k++) { const a = k / n * TAU, d = i / rings * HEAP * 0.97; P.push(Math.cos(a) * d, mound(d) - 0.03, Math.sin(a) * d); if (i && k) { const q = i * (n + 1) + k, w = q - n - 1; I.push(w - 1, w, q - 1, w, q, q - 1); } } return built(P, I); });
 const shredGeo = () => kept('shreds', () => {
-  const r = rng('somtam shreds'), P = [], C = [], I = [], S = 18, Q = 6, COUNT = 620, T = new THREE.Vector3(), N = new THREE.Vector3(), B = new THREE.Vector3(), pale = new THREE.Color('#fff0bd'), green = new THREE.Color('#eef3c0'), dressed = new THREE.Color('#c9793a'), c = new THREE.Color();
+  const r = rng('somtam shreds'), P = [], C = [], I = [], S = 18, Q = 6, COUNT = 560, T = new THREE.Vector3(), N = new THREE.Vector3(), B = new THREE.Vector3(), pale = new THREE.Color('#fff0bd'), green = new THREE.Color('#eef3c0'), dressed = new THREE.Color('#c9793a'), c = new THREE.Color();
   for (let s = 0; s < COUNT; s++) {
-    const layer = s / COUNT, long = 0.55 + r() * 0.75, w = (0.017 + r() * 0.011), th = w * (0.5 + r() * 0.2), bend = (r() - 0.5) * 4.4, swing = (r() - 0.5) * 5, wave = r() * TAU, lift = layer * 0.085 + r() * 0.02, arch = r() * 0.05, roll = r() * TAU;
-    const d0 = Math.sqrt(r()) * HEAP * 0.93, a0 = r() * TAU; let x = Math.cos(a0) * d0, z = Math.sin(a0) * d0, h = r() * TAU; const pts = [], ds = long / S;
+    const layer = s / COUNT, long = 0.55 + r() * 0.75, w = (0.019 + r() * 0.014), th = w * (0.5 + r() * 0.2), bend = (r() - 0.5) * 4.4, swing = (r() - 0.5) * 5, wave = r() * TAU, lift = layer * 0.085 + r() * 0.02, arch = r() * 0.05, roll = r() * TAU;
+    const d0 = Math.sqrt(r()) * HEAP * 0.9, a0 = r() * TAU; let x = Math.cos(a0) * d0, z = Math.sin(a0) * d0, h = r() * TAU; const pts = [], ds = long / S;
     for (let i = 0; i <= S; i++) { // it wanders; near the edge of the heap it turns back along it
       const t = i / S, d = Math.hypot(x, z), end = Math.sin(Math.PI * t) ** 0.5; pts.push(new THREE.Vector3(x, mound(d) + lift * (0.35 + 0.65 * end) + arch * end * smooth(HEAP - d, 0, 0.4) + 0.012 * Math.sin(t * 9 + wave) * end, z));
-      h += (bend + swing * (t - 0.5)) * ds; if (d > HEAP) { const out = Math.atan2(z, x), off = Math.atan2(Math.sin(h - out), Math.cos(h - out)); if (Math.abs(off) < 1.5) h += Math.sign(off || 1) * Math.min(0.3, (1.5 - Math.abs(off))) * smooth(d, HEAP, HEAP * 1.16); }
+      h += (bend + swing * (t - 0.5)) * ds; if (d > HEAP) { const out = Math.atan2(z, x), off = Math.atan2(Math.sin(h - out), Math.cos(h - out)); const loose = s % 14 === 0; if (Math.abs(off) < (loose ? 1.5 : 2.1)) h += Math.sign(off || 1) * Math.min(loose ? 0.17 : 0.29, 2.1 - Math.abs(off)) * smooth(d, HEAP, HEAP * 1.16); }
       x += Math.cos(h) * ds; z += Math.sin(h) * ds;
     }
-    const at = P.length / 3; c.copy(pale).lerp(green, r()).lerp(dressed, r() * r() * 0.36); const deep = 0.6 + 0.4 * smooth(layer, 0.1, 0.8);
+    const at = P.length / 3; c.copy(pale).lerp(green, r()).lerp(dressed, r() * r() * 0.55); const deep = 0.6 + 0.4 * smooth(layer, 0.1, 0.8);
     for (let i = 0; i <= S; i++) {
       const p = pts[i], t = i / S; T.subVectors(pts[Math.min(S, i + 1)], pts[Math.max(0, i - 1)]).normalize(); N.set(p.x * 0.7, 1, p.z * 0.7).addScaledVector(T, -N.dot(T)).normalize(); B.crossVectors(T, N).normalize(); N.crossVectors(B, T);
       const k = Math.min(1, Math.sin(Math.PI * Math.min(1, Math.max(0, t))) * 2.6) ** 0.7 * 0.94 + 0.06, tw = roll + t * 1.6, shade = deep * (0.72 + 0.28 * smooth(HEAP - Math.hypot(p.x, p.z), -0.05, 0.3));
@@ -78,14 +78,14 @@ const shredGeo = () => kept('shreds', () => {
 const RC = 0.43, MID = 0.42, SCALE = 0.53;
 const curl = (x, y, z) => { const a = (x - MID) / (RC * lerp(1.12, 0.86, (x - X0) / (X1 - X0))), q = RC + y; return [q * Math.cos(a), z + 0.5, q * Math.sin(a)]; };
 const prawnGeo = () => kept('prawn', () => {
-  const f = shrimpFlesh({ nu: 150, na: 56, plump: 1.12, bend: curl }), flat = shrimpFlesh({ nu: 150, na: 56, plump: 1.12 }).pose(0).P, { P } = f.pose(0), n = P.length / 3, C = [], c = new THREE.Color(), body = new THREE.Color('#93adb8'), back = new THREE.Color('#4a6472'), belly = new THREE.Color('#e6e6da'), line = new THREE.Color('#25353f'), head = new THREE.Color('#efe9da'), r = rng('prawn skin'), Q = Array.from(P);
+  const f = shrimpFlesh({ nu: 150, na: 56, plump: 1.12, bend: curl }), flat = shrimpFlesh({ nu: 150, na: 56, plump: 1.12 }).pose(0).P, { P } = f.pose(0), n = P.length / 3, C = [], c = new THREE.Color(), body = new THREE.Color('#84a6b8'), back = new THREE.Color('#4a6472'), belly = new THREE.Color('#e6e6da'), line = new THREE.Color('#25353f'), head = new THREE.Color('#efe9da'), r = rng('prawn skin'), Q = Array.from(P);
   for (let i = 0; i < n; i++) {
     const u = (flat[i * 3] - X0) / (X1 - X0), y = flat[i * 3 + 1] - lerp(0.05, -0.012, u), hi = y / lerp(0.27, 0.11, u); let near = 9, side = 0; for (const j of JOINTS) { const e = u - j - 0.02 * hi; if (Math.abs(e) < near) { near = Math.abs(e); side = e; } }
     const rim = Math.exp(-((near / 0.011) ** 2)), after = side > 0 ? Math.exp(-side / 0.03) : 0;
     c.copy(body).lerp(belly, smooth(-hi, -0.2, 0.8) * 0.8).lerp(back, smooth(hi, 0.1, 0.95) * 0.75).lerp(head, 1 - smooth(u, 0.02, 0.2)).lerp(line, rim * 0.7 + after * 0.32).lerp(line, r() ** 5 * 0.4).lerp(line, smooth(u, 0.9, 1) * 0.75); C.push(c.r, c.g, c.b);
     const k = 1 - 0.05 * rim + 0.035 * Math.exp(-(((side + 0.03) / 0.02) ** 2)); Q[i * 3 + 1] = (P[i * 3 + 1]) * k; // each ring of shell stands a little over the next
   }
-  const at = n, I = Array.from(f.idx); let o = n; const dark = new THREE.Color('#4a5862'), edge = new THREE.Color('#9aa9b0');
+  const at = n, I = Array.from(f.idx); let o = n; const dark = new THREE.Color('#1d3140'), edge = new THREE.Color('#5f7f92');
   for (let b = 0; b < 5; b++) { // the tail: five thin blades, spread
     const ang = (b - 2) * 0.33, L = b === 2 ? 0.34 : 0.44, W = b === 2 ? 0.06 : 0.125, S = 10;
     for (let i = 0; i <= S; i++) for (let j = -2; j <= 2; j++) { const t = i / S, wide = W * (0.25 + 0.75 * t ** 0.7) * Math.sqrt(1.0001 - t ** 5), s = j / 2, lx = t * L, ly = s * wide, x = X1 - 0.04 + lx * Math.cos(ang) - ly * Math.sin(ang), y = -0.01 + lx * Math.sin(ang) + ly * Math.cos(ang); Q.push(...curl(x, y, -0.45 + (b % 2 ? 0.02 : -0.015) + 0.03 * t - 0.02 * s * s)); c.copy(dark).lerp(edge, Math.abs(s) * 0.35 + t * 0.3 + (j ? 0 : 0.25)); C.push(c.r, c.g, c.b); if (i && j > -2) { const q = o + i * 5 + j + 2; I.push(q - 6, q - 5, q - 1, q - 5, q, q - 1); } }
@@ -97,14 +97,14 @@ const prawnGeo = () => kept('prawn', () => {
   const v = new THREE.Vector3(), s = new THREE.Vector3(); for (const g of same.values()) if (g.length > 1) { s.set(0, 0, 0); for (const i of g) s.add(v.fromBufferAttribute(N, i)); s.normalize(); for (const i of g) N.setXYZ(i, s.x, s.y, s.z); }
   e.computeBoundingBox(); const b = e.boundingBox, m = b.getCenter(new THREE.Vector3()); return e.translate(-m.x, -b.min.y, -m.z).scale(SCALE, SCALE, SCALE);
 });
-const prawnMat = () => kept('prawnM', () => { const m = juicy({ color: new THREE.Color(1.55, 1.55, 1.55), vertexColors: true, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.08, sheen: 0.5, sheenColor: new THREE.Color('#9fc0d0'), sheenRoughness: 0.4, normalScale: new THREE.Vector2(0.35, 0.35) }); new THREE.TextureLoader().load('./models/shrimp_n.webp', (t) => { t.flipY = false; t.anisotropy = 8; m.normalMap = t; m.needsUpdate = true; }); return m; });
+const prawnMat = () => kept('prawnM', () => { const m = juicy({ color: new THREE.Color(1.95, 1.98, 2.02), vertexColors: true, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.08, sheen: 0.5, sheenColor: new THREE.Color('#9fc0d0'), sheenRoughness: 0.4, normalScale: new THREE.Vector2(0.35, 0.35) }); new THREE.TextureLoader().load('./models/shrimp_n.webp', (t) => { t.flipY = false; t.anisotropy = 8; m.normalMap = t; m.needsUpdate = true; }); return m; });
 
 // ---- Small things ----
 const ragged = (k, n = 7) => kept('flake' + k, () => { const r = rng('flake' + k), P = [0, 0.16, 0], I = []; for (let i = 0; i < n; i++) { const a = i / n * TAU, d = 0.55 + r() * 0.6; P.push(Math.cos(a) * d * 1.3, r() * 0.25, Math.sin(a) * d); I.push(0, 1 + (i + 1) % n, 1 + i); } for (let i = 0; i < n; i++) { const a = i / n * TAU; P.push(P[(i + 1) * 3] * 0.9, -0.14, P[(i + 1) * 3 + 2] * 0.9); const j = (i + 1) % n; I.push(1 + i, 1 + j, 1 + n + i, 1 + j, 1 + n + j, 1 + n + i); } return built(P, I); });
 const seed = () => kept('seed', () => new THREE.SphereGeometry(1, 10, 7).scale(1, 0.32, 0.78));
 const herb = (k) => kept('herb' + k, () => { // a cut length of sawtooth coriander
   const r = rng('herb' + k), n = 18, P = [], C = [], I = [], bow = 0.4 + r() * 0.5, c = new THREE.Color();
-  for (let i = 0; i <= n; i++) { const t = i / n, tooth = i % 2 ? 1 : 0.62, w = (0.042 + 0.008 * k) * tooth, x = (t - 0.5) * (0.34 + 0.05 * k), z = bow * (t - 0.5) ** 2 * 0.4; for (let j = -1; j <= 1; j++) { P.push(x + (j ? 0.016 * (i % 2) : 0), 0.03 * Math.sin(t * 4 + k) + 0.012 * j * Math.sin(t * 6), z + j * w); c.set(j ? '#2f7a1c' : '#4f9a30').multiplyScalar(0.9 + r() * 0.15); C.push(c.r, c.g, c.b); if (i && j > -1) { const q = i * 3 + j + 1; I.push(q - 4, q - 3, q - 1, q - 3, q, q - 1); } } }
+  for (let i = 0; i <= n; i++) { const t = i / n, tooth = i % 2 ? 1 : 0.8, w = (0.042 + 0.008 * k) * tooth, x = (t - 0.5) * (0.34 + 0.05 * k), z = bow * (t - 0.5) ** 2 * 0.4; for (let j = -1; j <= 1; j++) { P.push(x + (j ? 0.016 * (i % 2) : 0), 0.012 * Math.sin(t * 4 + k) + 0.006 * j * Math.sin(t * 6), z + j * w); c.set(j ? '#1d5a10' : '#2f7420').multiplyScalar(0.9 + r() * 0.15); C.push(c.r, c.g, c.b); if (i && j > -1) { const q = i * 3 + j + 1; I.push(q - 4, q - 3, q - 1, q - 3, q, q - 1); } } }
   return built(P, I, C);
 });
 
@@ -140,17 +140,17 @@ const either = (R, k) => (r) => (r() < k ? inSauce(r) : onHeap(R)(r));
 export function somtamPlate(g, foods, garnish, { heap, bananaMat, ripple, bitsOf, halves }) {
   g.add(chinaPlate('terra'));
   const has = (id) => foods.includes(id), one = new THREE.Vector3(1, 1, 1), size = (s) => (Array.isArray(s) ? new THREE.Vector3(...s) : new THREE.Vector3(s, s, s));
-  const leaf = new THREE.Mesh(leafGeo(), kept('leafM', () => { const m = bananaMat().clone(); m.color.set('#c2c9ae'); m.roughness = 0.34; m.envMapIntensity = 1.1; return m; })); leaf.rotation.y = -0.12; leaf.receiveShadow = leaf.castShadow = true; leaf.name = 'leaf'; g.add(tagged(leaf, 'tool:banana_leaf'));
+  const leaf = new THREE.Mesh(leafGeo(), kept('leafM', () => { const m = bananaMat().clone(); m.color.set('#c2c9ae'); m.roughness = 0.55; m.envMapIntensity = 0.6; return m; })); leaf.rotation.y = -0.12; leaf.receiveShadow = leaf.castShadow = true; leaf.name = 'leaf'; g.add(tagged(leaf, 'tool:banana_leaf'));
   if (!foods.length) return;
-  const sauce = new THREE.Mesh(sauceGeo(), kept('sauceM', () => new THREE.MeshPhysicalMaterial({ color: '#571a08', roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true, opacity: 0.84, depthWrite: false, bumpMap: ripple(), bumpScale: 0.7, envMapIntensity: 1.3, side: THREE.DoubleSide }))); sauce.receiveShadow = true; sauce.renderOrder = 1; g.add(tagged(sauce, 'tool:dressing'));
+  const sauce = new THREE.Mesh(sauceGeo(), kept('sauceM', () => new THREE.MeshPhysicalMaterial({ color: '#5c1a06', roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true, opacity: 0.84, depthWrite: false, bumpMap: ripple(), bumpScale: 0.7, envMapIntensity: 1.3, side: THREE.DoubleSide }))); sauce.receiveShadow = true; sauce.renderOrder = 1; g.add(tagged(sauce, 'tool:dressing'));
   if (has('papaya')) {
     const core = new THREE.Mesh(coreGeo(), kept('coreM', () => new THREE.MeshStandardMaterial({ color: '#8a6a34', roughness: 0.6, side: THREE.DoubleSide }))); core.receiveShadow = true; g.add(tagged(core, 'item:papaya'));
-    const shreds = new THREE.Mesh(shredGeo(), kept('shredM', () => juicy({ color: new THREE.Color(1.5, 1.42, 1.22), vertexColors: true, roughness: 0.2, emissive: '#6a5526', emissiveIntensity: 0.3 }))); shreds.castShadow = shreds.receiveShadow = true; g.add(tagged(shreds, 'item:papaya'));
+    const shreds = new THREE.Mesh(shredGeo(), kept('shredM', () => juicy({ color: new THREE.Color(2.0, 1.86, 1.42), vertexColors: true, roughness: 0.2, emissive: '#7a6420', emissiveIntensity: 0.3 }))); shreds.castShadow = shreds.receiveShadow = true; g.add(tagged(shreds, 'item:papaya'));
   }
   let G = groundOf(g);
   const settle = () => { G = groundOf(g); };
   if (has('tomato')) { const [ge, m, , s] = bitsOf('tomato'), wet = kept('tomatoM', () => { const w = m.clone(); w.roughness = 0.12; return w; }); for (const [key, x, z, turn, k] of WEDGES) lay(g, G, key, 'tomato', ge, wet, place(key, { x, z, turn, size: k }), size(s).multiplyScalar(1.25), { sink: 0.05, roll: 0.5 }); }
-  if (has('long_bean')) { const [ge, m, , s] = bitsOf('long_bean'); ge.computeBoundingBox(); const b = ge.boundingBox.getSize(new THREE.Vector3()), tall = b.y * size(s).y > b.x * size(s).x; for (const [key, x, z, turn, k] of BEANS) lay(g, G, key, 'long_bean', ge, m, place(key, { x, z, turn, size: k }), size(s).multiply(new THREE.Vector3(1.7, 1.7, 1.7)), { sink: 0.02, roll: tall ? Math.PI / 2 : 0 }); }
+  if (has('long_bean')) { const [ge, m, , s] = bitsOf('long_bean'); ge.computeBoundingBox(); const b = ge.boundingBox.getSize(new THREE.Vector3()), tall = b.y * size(s).y > b.x * size(s).x; for (const [key, x, z, turn, k] of BEANS) lay(g, G, key, 'long_bean', ge, m, place(key, { x, z, turn, size: k }), size(s).multiply(new THREE.Vector3(2.5, 2.5, 2.5)), { sink: 0.02, roll: tall ? Math.PI / 2 : 0 }); }
   settle();
   if (has('shrimp')) { for (const [key, x, z, turn, k] of PRAWNS) lay(g, G, key, 'shrimp', prawnGeo(), prawnMat(), place(key, { x, z, turn, size: k }), one, { sink: 0.035 }); settle(); }
   if (has('chili')) {
@@ -164,13 +164,13 @@ export function somtamPlate(g, foods, garnish, { heap, bananaMat, ripple, bitsOf
 
   if (!garnish) return;
   // only once the garnish is chosen: before that the plate must not tell what goes with it
-  for (const [i, [x, z, turn]] of HERBS.entries()) lay(g, G, 'herb' + (i + 1), 'coriander', herb(i % 4), kept('herbM', () => juicy({ vertexColors: true, roughness: 0.38, clearcoat: 0.4 })), place('herb' + (i + 1), { x, z, turn, size: 1 }), one, { sink: 0.008, name: 'side' });
+  for (const [i, [x, z, turn]] of HERBS.entries()) lay(g, G, 'herb' + (i + 1), 'coriander', herb(i % 4), kept('herbM', () => juicy({ vertexColors: true, roughness: 0.5, clearcoat: 0.25, clearcoatRoughness: 0.3 })), place('herb' + (i + 1), { x, z, turn, size: 1 }), one, { sink: 0.008, name: 'side' });
   settle();
   if (garnish === 'cucumber') {
     const [ge, m, , s] = bitsOf('cucumber');
     for (let i = 0; i < 4; i++) { const a = -2.02 - i * 0.2, key = 'cucumber' + (i + 1), d = 1.33; const o = lay(g, G, key, 'cucumber', ge, m, place(key, { x: Math.cos(a) * d, z: Math.sin(a) * d, turn: -a, size: 1.32 }), size(s).multiply(new THREE.Vector3(1.45, 1, 1)), { sink: 0.012, name: 'garnish', lean: true }); if (o) settle(); }
   } else heap(g, garnish, 0.45, 0.4, 0.2, 0.3, 'g', 0.95, { at: [-0.85, -0.95], over: true }).name = 'garnish';
-  const p = place('lime', { x: 1.16, z: 0.62, turn: 0.4, size: 0.5 });
+  const p = place('lime', { x: 1.2, z: 0.66, turn: 0.4, size: 0.5 });
   if (!p.off) { // one half, its cut face up
     const lime = halves('lime'), half = lime.children[0]; for (const o of [...lime.children]) if (o !== half) lime.remove(o);
     half.position.set(0, 0, 0); lime.position.set(p.x, 0, p.z); lime.rotation.y = p.turn; lime.scale.multiplyScalar(p.size); lime.name = 'side'; lime.userData.put = lime.userData.piece = 'lime'; g.add(lime); lime.updateMatrixWorld(true);

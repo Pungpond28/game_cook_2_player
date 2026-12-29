@@ -986,11 +986,11 @@ export class Kitchen {
   replated() { const d = this.desc, old = this.plate; if (!old || !d?.look || !old.parent) return; const p = old.parent; this.plate = makePlate(d.look, d.foods, d.garnish, d.extra); p.add(this.plate); old.removeFromParent(); this.plateShadow?.removeFromParent(); this.plateShadow = this.contact(this.plate.children[0], this.plate); this.plate.rotation.copy(old.rotation); }
 
   // ---- Pictures for menus and cards ----
-  thumb(key, make, size = 192) {
+  thumb(key, make, size = 192, { up = 0.66, back = 0.75, light = 1.12 } = {}) {
     if (this.thumbs.has(key)) return this.thumbs.get(key);
     const r = this.renderer, pr = r.getPixelRatio(), px = Math.min(size, this.canvas.width, this.canvas.height), g = make(), box = new THREE.Box3().setFromObject(g), sp = box.getBoundingSphere(new THREE.Sphere());
-    this.pic.add(g); const c = this.picCam, d = sp.radius / Math.sin(12 * Math.PI / 180) * 0.88; const low = key[0] === "s"; c.position.set(sp.center.x, sp.center.y + d * (low ? 0.24 : 0.66), sp.center.z + d * (low ? 0.97 : 0.75)); c.lookAt(sp.center); // a bottle is seen from the front, so it stands tall
-    r.setViewport(0, 0, px / pr, px / pr); r.setScissor(0, 0, px / pr, px / pr); r.setScissorTest(true); r.clear(); const ex = r.toneMappingExposure; r.toneMappingExposure = 1.12; withTones(this.pic, undefined, () => r.render(this.pic, c)); r.toneMappingExposure = ex;
+    this.pic.add(g); const c = this.picCam, d = sp.radius / Math.sin(12 * Math.PI / 180) * 0.88; const low = key[0] === "s"; c.position.set(sp.center.x, sp.center.y + d * (low ? 0.24 : up), sp.center.z + d * (low ? 0.97 : back)); c.lookAt(sp.center); // a bottle is seen from the front, so it stands tall
+    r.setViewport(0, 0, px / pr, px / pr); r.setScissor(0, 0, px / pr, px / pr); r.setScissorTest(true); r.clear(); const ex = r.toneMappingExposure; r.toneMappingExposure = light; withTones(this.pic, undefined, () => r.render(this.pic, c)); r.toneMappingExposure = ex;
     const out = document.createElement('canvas'); out.width = out.height = px; out.getContext('2d').drawImage(this.canvas, 0, this.canvas.height - px, px, px, 0, 0, px, px);
     r.setScissorTest(false); r.setViewport(0, 0, this.w, this.h); this.pic.remove(g); g.traverse((o) => o.isInstancedMesh && o.dispose());
     { const keep = this.kept(); for (const o of drawnWith(g)) if (!keep.has(o)) o.dispose(); } // only the small picture is wanted
@@ -998,5 +998,5 @@ export class Kitchen {
   }
   itemPic(id) { return this.thumb('i' + id, () => makeItem(id), 128); }
   saucePic(id) { return this.thumb('s' + id, () => makeBottle(id), 192); }
-  dishPic(key, look, foods, garnish) { return this.thumb('d' + key, () => makePlate(look, foods, garnish), 384); } // only for test/bake.mjs; the game shows the files in public/dish
+  dishPic(key, look, foods, garnish) { return this.thumb('d' + key, () => makePlate(look, foods, garnish), 384, key === 'somtam' ? { up: 0.95, back: 0.3, light: 0.72 } : {}); } // only for test/bake.mjs; the game shows the files in public/dish
 }
