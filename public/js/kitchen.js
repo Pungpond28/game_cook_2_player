@@ -43,7 +43,7 @@ const dimAway = (m, old = 0) => { m.onBeforeCompile = (s) => {
 const SLANT = 0.78, DROP = 0.045, LIFT = 0.15, SAW = 0.36, STROKES = 1.5, DRAW = 0.42; // cut food lies across the board, so its cut faces turn to the viewer; seconds the knife takes down through the food and up again
 /** What the food on the board was last drawn from. */
 const CRUMBS = 160, asCut = (d) => [d.cuts, d.prep, d.cross, d.fine?.map((n) => Math.min(n, FINEST))].map((l) => (l ?? []).join()).join('|');
-const PITCH = { chop: 0.8, egg: 0.72, season: 0.7, plate: 0.66, dish: 0.56, pick: 0.78 }, LOW = { tray: 0.7, wok: 0.76, pan: 0.68, pot: 0.64, fryer: 0.64, mortar: 0.7, oven: 0.6 };
+const PITCH = { chop: 0.8, egg: 0.72, season: 0.7, plate: 0.78, dish: 0.56, pick: 0.78 }, LOW = { tray: 0.7, wok: 0.76, pan: 0.68, pot: 0.64, fryer: 0.64, mortar: 0.7, oven: 0.6 };
 // What has to be on screen while cooking: half width, bottom, top and half depth of each vessel.
 const FRAME = { wok: [1.93, 0.5, 1.34, 1.93], pan: [1.75, 0.6, 1.2, 1.75], pot: [1.85, 0.5, 2.1, 1.6], fryer: [1.85, 0.5, 2.1, 1.6], grill: [1.7, 0, 0.8, 1.2], mortar: [1.5, 0, 2.7, 1.4], bowl: [1.8, 0, 1.6, 1.8], mat: [1.6, 0, 0.4, 1.5], tray: [1.85, 0, 0.9, 1.5], oven: [2.1, 0, 2.1, 1.5] };
 const DEEP = new THREE.Color();
@@ -173,7 +173,7 @@ export class Kitchen {
 
   // ---- Building a station ----
   show(desc) {
-    this.clear(); this.desc = desc; this.dish = desc.dish ?? dishOfLook(desc.look)?.id; dress(this); this.burn = this.burnTo = desc.burn ?? 0; const s = this.stage, k = desc.kind; this.wide.visible = k === 'dish' || k === 'plate'; this.top.visible = !this.wide.visible; this.rail.visible = this.brass.visible = k !== 'dish' && k !== 'plate'; this.props.visible = !['dish', 'plate', 'pick'].includes(k); const pb = this.props.getObjectByName('propBottles'); if (pb) pb.visible = k !== 'season'; this.hero = new THREE.Group(); s.add(this.hero); this.box = null; this.steamAt = null; this.spinning = false;
+    this.clear(); this.desc = desc; this.dish = desc.dish ?? dishOfLook(desc.look)?.id; dress(this); this.burn = this.burnTo = desc.burn ?? 0; const s = this.stage, k = desc.kind; this.wide.visible = k === 'dish'; this.top.visible = !this.wide.visible; this.rail.visible = this.brass.visible = k !== 'dish'; this.props.visible = !['dish', 'plate', 'pick'].includes(k); const pb = this.props.getObjectByName('propBottles'); if (pb) pb.visible = k !== 'season'; this.hero = new THREE.Group(); s.add(this.hero); this.box = null; this.steamAt = null; this.spinning = false;
     if (k === 'chop') {
       this.board = makeBoard(); this.hero.add(this.board); this.contact(this.board); this.box = [2.3, 1.5, 2.15]; this.food = null; this.cutting = tagged(new THREE.Group(), 'item:' + desc.item); this.cutting.position.y = 0.42; this.cutting.rotation.y = SLANT; this.hero.add(this.cutting);
       this.bowls = [-1, 1].map((k) => { const b = dishOf(BOWL.r, BOWL.h); b.position.set(k * BOWL.x, 0, BOWL.z); this.hero.add(b); this.contact(b); return b; }); // on the left what goes into the pan, on the right the peel
@@ -208,14 +208,13 @@ export class Kitchen {
       this.sauce.material.color.copy(this.sauceColor);
       this.pourGear();
     }
-    if (k === 'plate' || k === 'dish') { this.plate = makePlate(desc.look, desc.foods, desc.garnish, desc.extra); this.hero.add(this.plate); this.plateShadow = this.contact(this.plate.children[0], this.plate); this.plate.rotation.y = viewOf(desc.look).turn ?? (desc.look[0] === 'steak' ? 0.15 : 0); { const top = new THREE.Box3().setFromObject(this.plate).max.y; const w = desc.look[0] === 'soup' ? 1.85 : desc.look[0] === 'tomyum' ? 2.2 : desc.look[0] === 'krapao' ? PLATE_R + 0.56 : PLATE_R + 0.04; this.box = [w, Math.min(1.7, Math.max(0.7, top)), desc.look[0] === 'steak' ? 2.5 : desc.look[0] === 'krapao' ? PLATE_R + 0.16 : w]; } if (k === 'dish') { this.hero.add(makeSetting(desc.sticks, desc.leaf)); place(this.hero, this.dish); } this.spinning = k === 'dish' && !desc.still; if (desc.steam) this.steamAt = [0, 0.45, 0.1]; this.layPhoto(); if (this.photo) this.box[1] = 0.7; }
+    if (k === 'dish') { this.plate = makePlate(desc.look, desc.foods, desc.garnish, desc.extra); this.hero.add(this.plate); this.plateShadow = this.contact(this.plate.children[0], this.plate); this.plate.rotation.y = viewOf(desc.look).turn ?? (desc.look[0] === 'steak' ? 0.15 : 0); { const top = new THREE.Box3().setFromObject(this.plate).max.y; const w = desc.look[0] === 'soup' ? 1.85 : desc.look[0] === 'tomyum' ? 2.2 : desc.look[0] === 'krapao' ? PLATE_R + 0.56 : PLATE_R + 0.04; this.box = [w, Math.min(1.7, Math.max(0.7, top)), desc.look[0] === 'steak' ? 2.5 : desc.look[0] === 'krapao' ? PLATE_R + 0.16 : w]; } this.hero.add(makeSetting(desc.sticks, desc.leaf)); place(this.hero, this.dish); this.spinning = !desc.still; if (desc.steam) this.steamAt = [0, 0.45, 0.1]; this.layPhoto(); if (this.photo) this.box[1] = 0.7; }
     this.resetView(true);
 
     for (const d of desc.spots ?? []) this.addSpot(d);
-    if (!desc.spots?.length || k === 'pick') this.hero.visible = k !== 'pick';
+    if (!desc.spots?.length || k === 'pick' || k === 'plate') this.hero.visible = k !== 'pick' && k !== 'plate';
     this.arrange();
     if (k === 'cook') { for (const [ref] of desc.stays ?? []) this.addBits(ref, false); for (const [id, n] of desc.before ?? []) if (n) this.seep(id, n, true); if (this.blended) this.soy.set(BLEND); for (const ref of desc.added) this.addBits(ref, false); for (const [id, n] of Object.entries(desc.spoons ?? {})) if (n) this.seep(id, n, true); }
-    if (k === 'plate' && !desc.garnish) this.serve(tipOut(this.plate, ['wok', 'pan', 'mortar', 'bowl'].includes(desc.from) ? makeVessel(desc.from) : null, this.hero));
     if (k === 'plate' || k === 'dish') this.cool(); this.mark(); this.pop(); this.trim();
   }
   /** The food goes brown, then black. What is added later starts out fresh. */
@@ -306,7 +305,7 @@ export class Kitchen {
     if (!this.desc || !this.w) return;
     const cook = this.desc.kind === 'cook'; this.cam.fov = cook ? 34 : 27; if (cook) return this.closeUp();
     const own = this.desc.kind === 'dish' ? viewOf(this.desc.look) : {}; this.pitch = (this.photo ? 1.38 : own.pitch) ?? PITCH[this.desc.kind] ?? LOW[this.desc.vessel] ?? 0.78;
-    const n = this.spots.length, b = this.desc.kind === 'pick' ? null : this.box, gapX = this.desc.kind === 'season' ? (this.h < 480 && this.w > this.h ? 2.4 : 1.75) : 2.5, gapZ = this.desc.kind === 'season' ? 2.75 : 3.1;
+    const n = this.spots.length, b = this.desc.kind === 'pick' || this.desc.kind === 'plate' ? null : this.box, gapX = this.desc.kind === 'season' ? (this.h < 480 && this.w > this.h ? 2.4 : 1.75) : 2.5, gapZ = this.desc.kind === 'season' ? 2.75 : 3.1;
     let best = null;
     for (const side of b && n ? [0, 1] : [0]) for (let c = 1; c <= Math.max(1, n); c++) {
       const rows = Math.ceil(n / c), pos = [], pts = []; if (this.desc.kind === 'season' && rows > 3) continue;
@@ -384,7 +383,7 @@ export class Kitchen {
   play(a) {
     const d = this.desc; if (!d) return;
     if (a.k === 'burn') { this.burnTo = Math.max(this.burnTo, a.v); return; }
-    if (a.k === 'pick') { if (d.kind === 'plate') { d.garnish = a.id; this.served(); const rot = this.plate.rotation.clone(); this.plate.removeFromParent(); this.plate = makePlate(d.look, d.foods, a.id, d.extra); this.hero.add(this.plate); this.plateShadow?.removeFromParent(); this.plateShadow = this.contact(this.plate.children[0], this.plate); this.plate.rotation.copy(rot); const on = ['garnish', 'side'].flatMap((n) => this.plate.getObjectsByProperty('name', n)); if (on.length) this.serve(dropOn(on)); } else d.sel = a.id; }
+    if (a.k === 'pick') { if (d.kind === 'plate') d.garnish = a.id; else d.sel = a.id; }
     if (a.k === 'cut') { this.splitFood(); if (a.w) { d.cross = a.w.cross; d.fine = a.w.fine; } this.toCut = true; this.knifeT = a.at; this.turnKnife(a.x ? this.facing() || this.knifeQ || 1 : 0); } // the food parts when the blade is through it
     if (a.k === 'more') this.nextOne(a.w);
     if (a.k === 'prep') { this.splitFood(); this.turnKnife(0); this.toCut = true; if (!['head', 'trim'].includes(a.step)) this.splitFood(); } // the knife takes the head off, the hands do the rest
