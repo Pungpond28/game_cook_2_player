@@ -7,7 +7,7 @@ export function perfect(task, answer) {
   task.steps.forEach((s, at) => {
     if (skipped(task, picks, s)) return;
     if (s.kind === 'pick') for (const x of s.slots) { picks[x.key] = answer[x.key]; push('pick', { slot: x.key, id: answer[x.key] }); }
-    if (s.kind === 'plate') push('pick', { slot: 'garnish', id: answer.garnish });
+    if (s.kind === 'plate') push('pick', { slot: s.slot.key, id: answer[s.slot.key] });
     if (s.kind === 'chop') {
       for (let n = 0; n < (answer[s.qty] ?? 1); n++) {
         if (n) push('more', { n: n - 1 });

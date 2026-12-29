@@ -59,7 +59,7 @@ export const counted = (task, s) => s?.kind === 'chop' && !!s.qty && task.ask.in
 /** The one on the board is finished, so the next may be taken. */
 export const mayMore = (task, picks, s, w) => counted(task, s) && (w.past?.length ?? 0) + 1 < MOST && touched(byHand(task, picks, s), w) && !nextPrep(task, picks, s, w);
 /** Time to cook. Counting takes longer, by the same amount whatever the count is. */
-export const cookTime = (task) => COOK_MS + 20000 * task.ask.filter((k) => k.endsWith(':qty')).length + (task.steps.some((s) => s.verb === 'sear') ? 60000 : task.dish === 'krapao' ? 45000 : 0); // a steak or hand-minced krapao takes extra time
+export const cookTime = (task) => COOK_MS + 20000 * task.ask.filter((k) => k.endsWith(':qty')).length + (task.steps.some((s) => s.verb === 'sear') ? 60000 : task.dish === 'krapao' ? 45000 : 0) + 8000 * Math.max(0, task.steps.filter((s) => s.kind === 'plate').length - 1); // a steak or hand-minced krapao takes extra time
 
 export function shuffle(list, rng) {
   const a = [...list];
@@ -132,6 +132,8 @@ export function makeRound(dishId, level, rng = Math.random) {
       steps.push({ kind, title: a[0], bottles: shelf(a[1]), ...a[2] });
     } else if (kind === 'plate') {
       steps.push({ kind, slot: { key: 'garnish', label: 'ของแต่งจาน', opts: dish.always ? shuffle([dish.always, ...shuffle(a.filter((x) => x !== dish.always), rng).slice(0, lv.options - 1)], rng) : slot('garnish', a) } }); if (dish.always) answer.garnish = dish.always; fact('garnish');
+      // one more round of choosing for each other thing that goes on the plate
+      (dish.more ?? []).forEach(([right, ...wrong], n) => { const key = `garnish${n + 2}`; answer[key] = right; fact(key); steps.push({ kind, slot: { key, label: 'ของแต่งจาน', opts: shuffle([right, ...shuffle(wrong, rng).slice(0, lv.options - 1)], rng) } }); });
     }
   });
 
@@ -178,7 +180,7 @@ export function ready(task, work) {
   if (s.kind === 'pick') return s.slots.every((x) => work.picks[x.key]);
   if (s.kind === 'chop') return prepared(task, work.picks, s, w).length > 0;
   if (s.kind === 'cook') return !missing(s, w) && w.count > 0 && !unseasoned(s, w);
-  if (s.kind === 'plate') return !!work.picks.garnish;
+  if (s.kind === 'plate') return !!work.picks[s.slot.key];
   return !unseasoned(s, w);
 }
 export const finished = (task, work) => work.at >= task.steps.length;
@@ -353,7 +355,7 @@ export const refName = (task, picks, ref) => itemName(resolve(task, picks, ref))
 
 /** Where a fact belongs and how to say its value. `picks` decides what '@meat' is called. */
 export function describe(task, picks, key) {
-  if (key === 'garnish') return { icon: 'plate', title: 'แต่งจานด้วย', say: itemName };
+  if (/^garnish\d*$/.test(key)) return { icon: 'plate', title: key === 'garnish' ? 'แต่งจานด้วย' : `แต่งจานรอบ ${key.slice(7)} ด้วย`, say: itemName };
   if (key.startsWith('slot:')) { const s = dishById(task.dish).slots[key.slice(5)]; return { icon: 'pick', title: s[0], say: itemName }; }
   if (key.startsWith('sauce:')) return { icon: 'season', title: sauceName(key.slice(6)), say: (v) => (v ? `${v} ช้อน` : 'ไม่ใส่') };
   const i = Number(key.split(':')[0]), s = task.steps[i], where = s.title ?? VESSELS[s.vessel], what = key.split(':')[1];

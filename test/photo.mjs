@@ -19,7 +19,7 @@ function round() {
 }
 const p = await open({ width: 390, height: 780 }), g = round(); await p.put(view(g.r, g.me, 60000));
 let plate = 0; for (const a of g.acts) { handle(g.r, g.me, { t: 'act', n: g.r.n, seq: ++g.seq, a }, 60000); const v = view(g.r, g.me, 60000); await p.put(v); const s = await p.state(); if (s.kind === 'plate') { plate++; if (s.photo) bad.push('the photograph shows while garnishing'); if (plate === 1) { await p.waitForTimeout(1500); await p.screenshot({ path: `${out}/garnish.png` }); } } }
-ok(plate > 0, `${plate} views of the garnish step, all modelled`);
+ok(plate > 0, `${plate} views of the garnish step, only things to choose from`);
 let s = await p.state(); ok(s.photo && s.opacity === 1 && s.seen === 0, 'the photograph is there at once, no modelled food first'); await p.screenshot({ path: `${out}/first.png` });
 ok(s.done && s.seen === 0 && s.pitch === 1.38, `covers ${s.food} modelled parts, camera ${s.pitch}`); await p.waitForTimeout(800); await p.screenshot({ path: `${out}/end.png` });
 // colours: points on the picture, projected to the screen

@@ -209,7 +209,7 @@ function stationDesc() {
     cook: () => ({ kind: 'cook', look: dishById(v.dish).look[0], given: w.count ? [] : (dishById(v.dish).steps[S.work.at][6]?.sauces ?? []).filter((g) => !g.late).flatMap((g) => g.ids).map((id) => [id, S.task.given[`sauce:${id}`]]).filter((x) => x[1]), vessel: s.vessel, verb: s.verb, cracks: !!s.eggs, spots: [...s.items.filter((r) => inTray(s, r) || (s.eggs && r === 'egg')).map((r) => ({ id: r, item: ref(r), label: itemName(ref(r)) })), ...shelfNow(s, w).flatMap((g) => g.bottles).map((id) => ({ id, sauce: id, label: sauceName(id) }))],
       items: Object.fromEntries([...s.items.map((r) => [r, ref(r)]), ...stays]), cutScales, added: w.added, stays, before, sear: searNow(), sides: (s.stays || s.verb === 'rest' ? S.work.st[past[0]] : w).sides?.length ?? 0, done: [...done, ...(s.verb === 'toss' ? stays.map((x) => x[0]) : [])], heat: w.heat, burn: S.v.settings.burn ? Math.max(w.burn ?? 0, ...past.map((i) => S.work.st[i].burn ?? 0)) : 0, count: w.count, needsOil: !!s.oil, oil: w.oil, eggs: w.eggs, spoons: w.spoons }),
     season: () => ({ kind: 'season', on: s.on, dry: w.dry, spots: s.bottles.map((id) => ({ id, sauce: id, label: sauceName(id) })), spoons: w.spoons }),
-    plate: () => ({ kind: 'plate', look: dishById(v.dish).look, foods: foodsOf(dishById(v.dish), allPicks()), spots: s.slot.opts.map(item), garnish: S.work.picks.garnish, steam: hotDish(dishById(v.dish)), extra: served(), from: S.task.steps.some((x) => x.side) ? 'board' : S.task.steps.slice(0, S.work.at).findLast((x) => x.kind === 'cook')?.vessel }),
+    plate: () => ({ kind: 'plate', look: dishById(v.dish).look, foods: foodsOf(dishById(v.dish), allPicks()), spots: s.slot.opts.map(item), garnish: S.work.picks[s.slot.key], steam: hotDish(dishById(v.dish)), extra: served(), from: S.task.steps.some((x) => x.side) ? 'board' : S.task.steps.slice(0, S.work.at).findLast((x) => x.kind === 'cook')?.vessel }),
   })[s.kind]()];
 }
 function station() {
@@ -287,10 +287,10 @@ function card() {
         fact(s.count, count, VERBS[s.verb].timed ? ICON.time : s.verb === 'pound' ? ICON.pound : ICON.cook), s.side ? fact(s.side, `ด้านละ ${minutes(answer[s.side], s.verb)}`, ICON.time) : '', ...groups.filter((g) => g.late).map(pour)];
     },
     season: () => [s.on ? '<span>พักนอกตู้เย็น 30 นาที · ซับให้แห้ง · ทาทั้งสองด้าน</span>' : '', ...raw[i][2].map(sauce)],
-    plate: () => [fact('garnish', name(answer.garnish), shot(answer.garnish)), dishById(task.dish).beside ? `<span>กับ${dishById(task.dish).beside}</span>` : ''],
+    plate: () => [...task.steps.filter((x) => x.kind === 'plate').map(({ slot: { key } }) => fact(key, name(answer[key]), shot(answer[key]))), dishById(task.dish).beside ? `<span>กับ${dishById(task.dish).beside}</span>` : ''],
   })[s.kind]().join(' ');
   const head = (s, i) => ({ pick: () => 'เลือกของ', chop: () => (isShrimpStep(task, picks, s) ? 'เตรียมกุ้ง' : `${cutWord(s)}${name(s.item)}`), cook: () => (answer[`${i}:sauce`] && STEAK_SAUCES[answer[`${i}:sauce`]] ? `ทำ${STEAK_SAUCES[answer[`${i}:sauce`]].title}` : s.title ?? cookTitle(s.verb, s.vessel)), season: () => s.title ?? 'ปรุงรส', plate: () => 'แต่งจาน' })[s.kind]();
-  let no = 0; const rows = task.steps.map((s, i) => skipped(task, picks, s) ? '' : `<li><i>${++no}</i><div><h3>${head(s, i)}</h3><p>${facts(s, i)}</p></div></li>`).join('');
+  let no = 0; const rows = task.steps.map((s, i) => skipped(task, picks, s) || (s.kind === 'plate' && s.slot.key !== 'garnish') ? '' /* every garnish is on one line */ : `<li><i>${++no}</i><div><h3>${head(s, i)}</h3><p>${facts(s, i)}</p></div></li>`).join('');
   return `<div class="card"><div class="cardtop"><h2>${dishById(task.dish).name}</h2><small>${peek ? 'แอบดูได้แป๊บเดียว' : `จานที่ ${v.n} · ${v.solo ? 'จำให้ครบ แล้วลงมือทำเอง' : `คุณเป็นคน<b>จำสูตร</b> แล้วบอก ${who(1 - v.seat)}`}`}</small></div>${v.free && !peek ? '' : '<div class="bar"><i id="bar"></i></div>'}<ul>${rows}</ul>${peek ? '' : btn('ready', 'จำได้แล้ว เริ่มเลย', 'big')}</div>`;
 }
 const sawing = () => { const s = step(); return s?.kind === 'chop' && !s.crush && SAWN.has(resolve(S.task, S.work.picks, s.item)) && !nextPrep(S.task, S.work.picks, s, mine()); };
@@ -318,13 +318,15 @@ function hints() {
     if (s.sauces.length) { out.push(chip(raw[6].sauces.some((g) => g.pick) ? 'ถาม: ซอสอะไร ขวดไหน กี่ช้อน' : 'ถาม: ขวดไหน กี่ช้อน', 'ask')); if (raw[6].sauces.some((g) => (g.ids ?? []).some((id) => `sauce:${id}` in task.given))) out.push(chip('เครื่องปรุงอื่นใส่ให้แล้ว')); }
   }
   if (s.kind === 'season') { out.push(chip('ถาม: ขวดไหน กี่ช้อน', 'ask')); if (raw[2].some((id) => `sauce:${id}` in task.given)) out.push(chip('เครื่องปรุงอื่นใส่ให้แล้ว')); }
-  if (s.kind === 'plate') fact('garnish', 'แต่งจานด้วยอะไร', 'แต่งจานตามใจ');
+  if (s.kind === 'plate') { const [n, all] = plateRound(s); fact(s.slot.key, all > 1 ? `รอบ ${n} แต่งจานด้วยอะไร` : 'แต่งจานด้วยอะไร', 'แต่งจานตามใจ'); }
   return `<div class="hints">${S.v.solo ? out.join('').replaceAll('ถาม:', 'นึก:') : out.join('')}</div>`;
 }
+/** Which round of dressing the plate this is, and how many there are. */
+const plateRound = (s) => { const all = S.task.steps.filter((x) => x.kind === 'plate'); return [all.indexOf(s) + 1, all.length]; };
 function title(s) {
   const p = S.work.picks, id = s.kind === 'chop' ? resolve(S.task, p, s.item) : null;
   const minceTitle = { pork_mince: 'สับเนื้อหมู', chicken_mince: 'สับเนื้อไก่', beef_mince: 'สับเนื้อวัว' }[id];
-  return { pick: () => `เลือก${s.slots.find((x) => x.key === S.slot)?.label ?? 'ของ'}`, chop: () => (isShrimpStep(S.task, p, s) ? 'เตรียมกุ้ง' : minceTitle ?? `${cutWord(s)}${refName(S.task, p, s.item)}`), cook: () => s.title ?? cookTitle(s.verb, s.vessel), season: () => s.title ?? 'ปรุงรส', plate: () => 'แต่งจาน' }[s.kind]();
+  return { pick: () => `เลือก${s.slots.find((x) => x.key === S.slot)?.label ?? 'ของ'}`, chop: () => (isShrimpStep(S.task, p, s) ? 'เตรียมกุ้ง' : minceTitle ?? `${cutWord(s)}${refName(S.task, p, s.item)}`), cook: () => s.title ?? cookTitle(s.verb, s.vessel), season: () => s.title ?? 'ปรุงรส', plate: () => { const [n, all] = plateRound(s); return all > 1 ? `แต่งจาน รอบ ${n}/${all}` : 'แต่งจาน'; } }[s.kind]();
 }
 const ordinal = (s, n) => `${unitOf(resolve(S.task, S.work.picks, s.item))}ที่ ${n}`; // which one is on the board; never how many are wanted
 function progress(s, w) { // one line saying how far this step is
