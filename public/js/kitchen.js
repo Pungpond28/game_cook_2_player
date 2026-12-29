@@ -1015,7 +1015,7 @@ export class Kitchen {
     { const keep = this.kept(); for (const o of drawnWith(g)) if (!keep.has(o)) o.dispose(); } // only the small picture is wanted
     const url = out.toDataURL('image/png'); this.thumbs.set(key, url); return url;
   }
-  itemPic(id) { return this.thumb('i' + id, () => makeItem(id), 128, id === 'river_prawn' ? { light: 3.4 } : {}); } // a raw river prawn is nearly black, and so was its picture
+  itemPic(id) { return this.thumb('i' + id, () => makeItem(id), 128, id === 'river_prawn' ? { light: 1.7 } : {}); } // a raw river prawn is nearly black, and so was its picture
   saucePic(id) { return this.thumb('s' + id, () => makeBottle(id), 192); }
   dishPic(key, look, foods, garnish) { const s = photoOf(key); if (s?.ready) return photoCard(s); return this.thumb('d' + key, () => makePlate(look, foods, garnish), 384, Object.hasOwn(PHOTOS, key) ? { up: 0.95, back: 0.3, light: 1, env: 0.22, dish: key } : {}); } // only for test/bake.mjs; the game shows the files in public/dish
 }
