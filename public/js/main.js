@@ -2,7 +2,7 @@
 import { DISHES, MODES, HEATS, VERBS, DONE, doneOf, STEAK_SAUCES, steakSauceOf, cookTitle, VESSELS, dishById, dishesFor, HIDDEN, READY, readyFor } from './dishes.js';
 import { LEVELS, COOK_MS, PEEKS, PEEK_MS, MEMO_MS, prepOf, nextPrep, cutSpot, SAWN, chops, isShrimpStep, chopScale, apply, finished, ready, resolve, unseasoned, itemName, sauceName, refName, describe, fired, missing, inTray, shelfNow, charring, burnOf, prepared, counted, mayMore, unitOf, byHand, steakOf, clock, minutes, skipped } from './rules.js';
 import { Kitchen, CAM_VIEWS } from './kitchen.js';
-import { photoOf } from './photo.js';
+import { photoOf, ROOM } from './photo.js';
 import { Net, createRoom } from './net.js';
 import { Solo } from './solo.js';
 import { Echo } from './echo.js';
@@ -265,6 +265,26 @@ function lobby() {
     <div class="ways">${way('memo', 'free', 'timed', s.memo === 'free', 'จำอิสระ', `จำได้ ${MEMO_MS / 1000} วิ`, 'ไม่จับเวลา')}${way('cooktime', 'free', 'timed', s.cook === 'free', 'ทำอิสระ', 'จับเวลาทำ', 'ไม่จับเวลา')}${way('heatmode', 'on', 'off', s.burn, 'โหมดไหม้', 'ปิดอยู่', 'ระวังไหม้')}</div>
     <div class="foot">${btn('start', both ? 'เริ่มทำอาหาร' : 'รออีกคนเข้าห้อง', 'big', both ? '' : 'disabled')}</div>`;
 }
+/** The table behind the menu: one picture of a counter, and on it the plate of the dish that is chosen. Only the plate and its name change. */
+const COUNTER = { w: 1449, x: 726, y: 701, plate: 723, flat: 0.92 }; // public/menu/table.webp in its own pixels: where the plate stands, how wide it is, how much the view flattens it
+const LOW = { steak: 0.25, kai_jiao: 0.4, mango_rice: 0.4 }; // how far below its middle a long plate ends; its name lies on that edge
+let plateAt = 0;
+function plateOf(id) {
+  const el = $('plate'); if (el.dataset.dish === id) return; el.dataset.dish = id; const at = ++plateAt; // only the last tap counts, however the pictures arrive
+  const put = document.createElement('div'), img = (src, size) => { const i = new Image(); i.alt = ''; i.draggable = false; i.style.scale = `${size} ${size * (id === 'steak' ? 1 : COUNTER.flat)}`; i.src = src; return i; }, room = (ROOM[id] ?? 1.04) / 1.04;
+  const big = img(id ? `./plate/${id}.webp` : './menu/plate.webp', room), small = id && img(`./dish/${id}.webp`, Math.min(room, 1.12 / 1.04)); // the card's picture is here already; the sharp one takes its place when it has come
+  if (small) put.append(small); else put.insertAdjacentHTML('beforeend', '<span>?</span>');
+  const seen = () => { if (at !== plateAt) return; const old = [...el.children]; el.append(put); $('table').querySelector('b').textContent = id ? dishById(id).name : 'สุ่มเมนู'; $('table').style.setProperty('--low', LOW[id] ?? 0.46); requestAnimationFrame(() => requestAnimationFrame(() => put.classList.add('on'))); setTimeout(() => old.forEach((x) => x.remove()), 320); };
+  const sharp = big.decode().then(() => { put.prepend(big); small?.remove(); }).catch(() => {}); (small ? small.decode().catch(() => sharp) : sharp).then(seen);
+}
+/** The plate stands in the room the menu leaves: the picture slides up under the bar, and only then does the plate get smaller. Sideways the menu has a side of its own. */
+function setTable() {
+  if (document.body.dataset.screen !== 'lobby') return;
+  const p = $('panel').getBoundingClientRect(), bar = $('top').getBoundingClientRect().bottom + 6, side = innerWidth > innerHeight, w = side ? p.left - 12 : innerWidth, end = side ? innerHeight - 24 : p.top - 10, k = w / COUNTER.w;
+  const d = Math.min(COUNTER.plate * k, (end - bar - 8) / COUNTER.flat), half = d * COUNTER.flat / 2, y = Math.max(bar + 4 + half, Math.min(bar + COUNTER.y * k, end - half));
+  for (const [n, v] of Object.entries({ w, bar, d, x: COUNTER.x * k, y, top: y - COUNTER.y * k })) $('table').style.setProperty(`--${n}`, `${v.toFixed(1)}px`);
+}
+new ResizeObserver(setTable).observe($('panel'));
 /** Behind the cover, while the reader has stopped the game. */
 const soon = () => `<div class="hello"><small>จานที่ ${S.v.n}</small><h1>${dishById(S.v.dish).name}</h1></div>`;
 /** The whole recipe, step by step. What the cook will ask for stands out; the rest is there so the method makes sense. */
@@ -451,7 +471,7 @@ function render() {
   if (!['cook', 'watch'].includes(screen) || step()?.kind !== 'cook') document.body.classList.remove('close');
   if (!v || v.phase !== 'cook' || S.work) station();
   html($('panel'), { home, lobby, intro: soon, card, memo: soon, watch: watching, cook: waiting() ? ahead : cooking, result, dish }[screen]());
-  fitCard();
+  fitCard(); if (screen === 'lobby') { plateOf(v.settings.dish || ''); setTable(); }
   html($('where'), !v ? '' : (v.phase === 'cook' || waiting()) && S.work ? `<b>${dishById(v.dish).name}</b><span class="dots">${S.task.steps.map((_, i) => `<i class="${i < S.work.at ? 'did' : i === S.work.at ? 'now' : ''}"></i>`).join('')}</span>` : v.phase === 'lobby' ? '<b>ครัวสองใจ</b>' : v.solo ? '<b>เล่นคนเดียว</b>' : `<b>ห้อง ${v.code}</b>`);
   const views = $('views');
   if (views) { const chop = step()?.kind === 'chop'; views.hidden = !['cook', 'watch'].includes(screen) || !(step()?.kind === 'cook' || (chop && canTurn())); $('cam-name').textContent = chop ? 'หมุนมุมหั่น' : CAM_VIEWS[kitchen.camView]?.name ?? 'มุม'; }
@@ -632,7 +652,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 
 // ---- Every frame ----
 function size() { kitchen.resize(innerWidth, innerHeight); fitCard(); }
-addEventListener('resize', size);
+addEventListener('resize', size); addEventListener('resize', setTable);
 let frames = 0, spent = 0, before = 0, settled = false;
 function tune(dt) { // drop the resolution if this device cannot keep up
   if (settled || dt > 0.2 || kitchen.flowing) return; frames++; spent += dt; if (frames < 100) return;

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { PLATE_R } from './china.js';
 import { charTone } from './models.js';
 export const PHOTOS = { somtam: './plate/somtam.webp', mango_rice: './plate/mango_rice.webp', tomyum: './plate/tomyum.webp', kai_jiao: './plate/kai_jiao.webp', padthai: './plate/padthai.webp', padthai_river: './plate/padthai_river.webp', krapao: './plate/krapao.webp', khao_pad: './plate/khao_pad.webp' };
-const ROOM = { tomyum: 1.4 }; // how far a cut-out reaches, 1 = the plate's rim: feelers may hang far over it ("room" in test/cuts)
+export const ROOM = { tomyum: 1.4 }; // how far a cut-out reaches, 1 = the plate's rim: feelers may hang far over it ("room" in test/cuts)
 const SIDE = PLATE_R * 2, HIGH = 0.332; // a cut-out leaves at least 4% around the rim for leaves that hang over it; it lies just above the rim
 const shots = new Map(); let flat, light;
 /** The picture of a dish's plate: { tex, ready }. Asking for it starts the loading; without a file, or when it cannot be fetched, the modelled plate stays. */
