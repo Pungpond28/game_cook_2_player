@@ -25,8 +25,6 @@ const PRAWNS = [['prawn1', 0.3, -0.42, -0.7, 1.95], ['prawn2', -0.26, 0.36, -0.6
 // Two whole river prawns, posed for this bowl: tails curling down into the broth, heads up, claws over the rim. Name, and the point each one turns about.
 const WHOLE = [['prawn1', -0.2, -1.0], ['prawn2', -0.4, -0.2]];
 const CAPS = [['cap1', -0.79, 0.4, 0.5, 0.7, 0.4, 0.7, 0.2], ['cap2', -0.305, 1.223, 2.2, 0.85, 0.32, 0.69, -0.2], ['cap3', 1.03, -0.03, 0.6, 0.6, 0.36, 0.7, 0.25]];
-// Beside the bowl, on the plate under it.
-const BESIDE = [['side_lemongrass1', 'lemongrass', -2.1, 1.02, 0.75, 1.0], ['side_lemongrass2', 'lemongrass', -1.95, 1.3, 0.95, 0.9], ['side_galangal', 'galangal', -1.72, 1.78, 0.4, 0.29], ['side_galangal2', 'galangal', -1.4, 2.08, 1.4, 0.27], ['side_chili', 'chili', -0.7, 1.98, -0.35, 0.8]];
 
 /** The same shape lying down: its longest side along x, its thinnest upright. */
 const flat = (id, geo) => kept('flat' + id + geo.uuid, () => {
@@ -200,10 +198,5 @@ export function tomyumPlate(g, foods, garnish, { heap, crust, topUV, ripple }) {
   const sprig = garnish === 'coriander' && prawns && pieceOf('coriander', true);
   if (sprig) lay(g, G, 'sprig', 'coriander', flat('coriander', sprig[0]), [kept('sprig_m', () => { const m = sprig[1].clone(); m.color.multiplyScalar(0.8); return m; })], place('sprig', { x: 0.2, z: -0.44, turn: 0.9, size: 0.62, y: 1.36 }), [1, 1, 1], 0.1, SEA, 'garnish');
   else heap(g, garnish, garnish === 'lime' ? 0.3 : 0.45, 0.42, SEA, 0.3, 'g', garnish === 'coriander' ? 1.6 : 0.95, { float: garnish === 'coriander' ? undefined : SEA + 0.02, at: [0.18, -0.4] }).name = 'garnish';
-  // only once the garnish is chosen: before that the table must not tell what goes in
-  const T = levelled(groundOf(new THREE.Group()), 0.12);
-  for (const [key, id, x, z, turn, size] of BESIDE) {
-    const root = id === 'galangal', c = root ? [sliced(topUV), face(id)] : pieceOf(id, true); if (c) lay(g, T, key, id, root ? c[0] : flat(id, c[0]), [c[1]], place(key, { x, z, turn, size }), root ? [1.25, 1, 1] : [1, 1, 1], 0, null, 'side');
-  }
   layCloth(g, crust, topUV); laySpoon(g); if (!partsOf('cutlery')) loadShapes(['cutlery']).then(() => laySpoon(g));
 }

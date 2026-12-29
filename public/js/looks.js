@@ -18,6 +18,6 @@ export const LOOKS = {
     table: { pick: '#98552a', mix: 0.92, mean: 0.1, light: 1.15 },
   },
   tomyum: {
-    table: { light: 0.42, sat: 0.55 },
+    table: { pick: '#84501f', mix: 0.92, mean: 0.1, light: 0.8 },
   },
 };

@@ -290,7 +290,7 @@ function card() {
         fact(s.count, count, VERBS[s.verb].timed ? ICON.time : s.verb === 'pound' ? ICON.pound : ICON.cook), s.side ? fact(s.side, `ด้านละ ${minutes(answer[s.side], s.verb)}`, ICON.time) : '', ...groups.filter((g) => g.late).map(pour)];
     },
     season: () => [s.on ? '<span>พักนอกตู้เย็น 30 นาที · ซับให้แห้ง · ทาทั้งสองด้าน</span>' : '', ...raw[i][2].map(sauce)],
-    plate: () => [fact('garnish', name(answer.garnish), shot(answer.garnish)), dishById(task.dish).always ? `<span>กับ${dishById(task.dish).beside}</span>` : ''],
+    plate: () => [fact('garnish', name(answer.garnish), shot(answer.garnish)), dishById(task.dish).beside ? `<span>กับ${dishById(task.dish).beside}</span>` : ''],
   })[s.kind]().join(' ');
   const head = (s, i) => ({ pick: () => 'เลือกของ', chop: () => (isShrimpStep(task, picks, s) ? 'เตรียมกุ้ง' : `${cutWord(s)}${name(s.item)}`), cook: () => (answer[`${i}:sauce`] && STEAK_SAUCES[answer[`${i}:sauce`]] ? `ทำ${STEAK_SAUCES[answer[`${i}:sauce`]].title}` : s.title ?? cookTitle(s.verb, s.vessel)), season: () => s.title ?? 'ปรุงรส', plate: () => 'แต่งจาน' })[s.kind]();
   let no = 0; const rows = task.steps.map((s, i) => skipped(task, picks, s) ? '' : `<li><i>${++no}</i><div><h3>${head(s, i)}</h3><p>${facts(s, i)}</p></div></li>`).join('');
