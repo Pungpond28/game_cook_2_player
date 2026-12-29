@@ -29,4 +29,10 @@ export const LOOKS = {
   padthai_river: {
     table: { pick: '#75492f', mix: 0.92, mean: 0.1, light: 1 },
   },
+  krapao: {
+    table: { pick: '#6b4a36', mix: 0.92, mean: 0.1, light: 1 },
+  },
+  khao_pad: {
+    table: { pick: '#73503c', mix: 0.92, mean: 0.1, light: 1 },
+  },
 };

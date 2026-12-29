@@ -22,7 +22,7 @@ export const LAYOUT = {
     view: { turn: 0, pitch: 1.38 },
   },
   krapao: {
-    view: { turn: 2.443, zoom: 0.993 },
+    view: { turn: 0, pitch: 1.38 },
     pieces: {
       fork: { x: -2.5, z: 0.74, turn: 2.88 },
       spoon: { x: -2.17, z: 1.17, turn: 3.142 },
