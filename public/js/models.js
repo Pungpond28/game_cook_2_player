@@ -266,7 +266,7 @@ function shapeOf(id) {
       if (id === 'mozzarella') return [sliceGeo(id, a, b, b), vegMat(0.3), 8, [0.3, 0.1, 0.3], lying()];
       return shape === 'ball' && id !== 'none' ? [wedgeGeo(id, a, b, id === 'avocado' ? '#c9d86a' : new THREE.Color(b).lerp(new THREE.Color('#fff3c4'), 0.5).getStyle(), id === 'tomato' ? 1.15 : undefined), vegMat(0.28), id === 'potato' ? 9 : 10, id === 'potato' ? 0.36 : 0.27, lying(0, id === 'tomato' ? 0.6 : 1.6)] : [geo('half', () => new THREE.SphereGeometry(1, 28, 12, 0, TAU, Math.PI / 2, Math.PI / 2)), mat(new THREE.Color(b).lerp(new THREE.Color(a), 0.35).getStyle(), ds), 10, 0.2];
     case 'root':
-      if (id === 'papaya') return [shredGeo(id, '#ffeebb', '#e3eaa2'), vegMat(0.3), 24, 0.7, lying(-Math.PI / 2, 0.9)];
+      if (id === 'papaya') return [shredGeo(id, '#f6f6cf', '#cfe09a'), vegMat(0.3), 24, 0.7, lying(-Math.PI / 2, 0.9)];
       if (id === 'mango') return [cutGeo(id, b, new THREE.Color(b).lerp(new THREE.Color('#fff'), 0.25).getStyle()), vegMat(0.24), 11, 0.34, lying()];
       if (id === 'corn') return [crumbGeo(), mat(a, { roughness: 0.3 }), 46, 0.075];
       if (id === 'baby_corn') return [sliceGeo(id, a, b, b), vegMat(0.35), 14, [0.075, 0.36, 0.075], lying(1.4, 0.8)];
@@ -815,7 +815,7 @@ function crumbled(g, id, at, cut, dark, turn) {
 }
 function heap(g, id, ...a) { const n = g.children.length, o = heapOf(g, id, ...a); for (const c of g.children.slice(n)) tagged(c, 'item:' + id); return o; }
 function heapOf(g, id, n, R, y0, h, seed = 'x', big = 1, { at = [0, 0], float, over = false, tuck = 0, room: own } = {}) { // a pile of bits that lie on the plate, on the mound and on each other
-  const [ge, m, n0, s, lie0 = LIE(id)] = bitsOf(id), lie = { sink: sinkOf(id), ...lie0, ...(tuck && { tuck }), ...(float && { j: 0.35 }) }, c = Math.max(1, Math.round(n0 * n)), im = new THREE.InstancedMesh(ge, id === 'papaya' ? tinted(m, new THREE.Color(1.28, 1.1, 0.74)) : rawPlate && id !== 'shrimp' ? m : cooked(id, m), c), o = new THREE.Object3D(), r = seeded(id + seed), S = (Array.isArray(s) ? s : [s, s, s]).map((k) => k * big), G = groundOf(g), E = R + 0.22, edge = Math.min(1.72, 1.88 - reachOf(ge, S)), far = (x, z) => Math.hypot(x - at[0], z - at[1]);
+  const [ge, m, n0, s, lie0 = LIE(id)] = bitsOf(id), lie = { sink: sinkOf(id), ...lie0, ...(tuck && { tuck }), ...(float && { j: 0.35 }) }, c = Math.max(1, Math.round(n0 * n)), im = new THREE.InstancedMesh(ge, id === 'papaya' ? tinted(m, new THREE.Color(1.2, 1.24, 0.86)) : rawPlate && id !== 'shrimp' ? m : cooked(id, m), c), o = new THREE.Object3D(), r = seeded(id + seed), S = (Array.isArray(s) ? s : [s, s, s]).map((k) => k * big), G = groundOf(g), E = R + 0.22, edge = Math.min(1.72, 1.88 - reachOf(ge, S)), far = (x, z) => Math.hypot(x - at[0], z - at[1]);
   const room = { x: at[0], z: at[1], r: R, float, tries: over ? 3 : 5, even: over, inside: (x, z) => far(x, z) < E && Math.hypot(x, z) < edge && !(over && h > 1 && ledge(G, x, z)), lid: over ? () => y0 + h + 0.3 : (x, z) => y0 + 0.16 + (h + 0.12) * Math.max(0, 1 - (far(x, z) / E) ** 2), ...own }, got = [], tone = new THREE.Color();
   for (let i = 0; i < c; i++) { const p = drop(G, ge, S, lie, room, r, { keep: over && c <= 14 }); got.push(p); o.position.set(p.x, p.y, p.z); o.quaternion.copy(p.q); o.scale.set(...S).multiplyScalar(p.big); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }
   got.forEach((p, i) => im.setColorAt(i, tone.setScalar((0.78 + 0.22 * lightAt(G, p)) * (0.93 + 0.12 * r())))); im.castShadow = im.receiveShadow = true; g.add(im); return im;

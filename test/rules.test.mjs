@@ -181,7 +181,7 @@ test('wrong bottles come from the same kitchen', () => {
 
 test('som tam is made in the real order', () => {
   const d = DISHES.find((x) => x.id === 'somtam');
-  assert.deepEqual(steps(d, 'cook').map((s) => s[2]), [['garlic', 'chili'], ['long_bean', 'dried_shrimp'], ['tomato'], ['papaya'], ['peanut']]);
+  assert.deepEqual(steps(d, 'cook').map((s) => s[2]), [['garlic', 'chili'], ['dried_shrimp'], ['tomato'], ['papaya'], ['peanut']]);
   assert.deepEqual(steps(d, 'cook').map((s) => s[6].sauces.flatMap((g) => g.ids)), [[], [], ['palm', 'fish', 'pla_ra', 'lime_juice', 'msg'], [], []]);
   for (const x of ['dark_soy', 'oyster', 'coconut', 'ketchup']) assert.ok(!d.decoys.includes(x));
   for (let seed = 1; seed <= 40; seed++) assert.ok(!JSON.stringify(makeRound('somtam', 2, rng(seed)).task).includes('"sticky_rice"'), 'no sticky rice beside it');

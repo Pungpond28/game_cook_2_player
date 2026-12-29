@@ -19,7 +19,7 @@ export const SCANS = {
   bell: { at: [[0, 0, 0.85, 0.4]] },
   spring_onion: { at: [[-0.16, 0, 1.15, 0.5, LIE], [0.04, 0.02, 1.2, 0.35, LIE], [0.22, 0, 1.1, 0.6, LIE]] }, lemongrass: { tint: '#fff0b4', at: [[-0.14, 0, 1.2, 0.5, LIE], [0.12, 0.02, 1.2, 0.35, LIE]] },
   galangal: { at: one }, carrot: { at: [[-0.17, 0, 1.05, 0.55], [0.2, 0.04, 1, 0.35]] }, cucumber: { bit: 'cucumber_slice', at: [[0, -0.15, 1, 0.5], [0.05, 0.18, 0.95, 0.35]] }, purple_eggplant: { at: [[-0.2, 0, 1.05, 0.5], [0.22, 0.04, 1, 0.3]] },
-  papaya: { at: [[0, 0, 0.95, 0.35]] }, mango: { at: [[0, 0, 0.9, 0.35]] }, potato: { at: [[-0.2, -0.2, 0.75, 0.3], [0.28, 0.3, 0.65, -0.4]] }, tomato: { bit: 'tomato_slice', at: [[-0.28, -0.15, 0.82, 0], [0.42, 0.24, 0.7, 1]] }, lime: { bit: 'lime_half', at: one },
+  papaya: { tint: [0.7, 0.98, 0.42], at: [[0, 0, 0.95, 0.35]] }, mango: { at: [[0, 0, 0.9, 0.35]] }, potato: { at: [[-0.2, -0.2, 0.75, 0.3], [0.28, 0.3, 0.65, -0.4]] }, tomato: { bit: 'tomato_slice', at: [[-0.28, -0.15, 0.82, 0], [0.42, 0.24, 0.7, 1]] }, lime: { bit: 'lime_half', at: one },
   mushroom: { tint: '#d8cfc4', at: [[-0.32, -0.25, 0.42, 0], [0.32, -0.2, 0.45, 1], [-0.2, 0.32, 0.45, 2], [0.38, 0.36, 0.4, 3], [0.02, 0.02, 0.4, 4]] }, shiitake: { at: [[-0.28, -0.12, 0.72, 0.3], [0.36, 0.2, 0.65, -0.5, -0.9]] },
   basil: { bit: 'sweet_basil_leaf', at: [[0, 0, 0.9, 0]] }, mint: { at: [[-0.25, 0, 0.85, 0.4, LIE - 0.15], [0.25, 0.05, 0.85, -0.4, LIE - 0.2]] }, kaffir: { file: 'lemon_leaf', at: [[-0.02, -0.15, 0.95, 0.3, LIE - 0.12], [0.06, 0.2, 0.85, 2.8, LIE - 0.12]] },
   cabbage: { at: [[0, 0, 0.88, 0.5]] }, lettuce: { at: [[0, 0, 0.95, 0]] }, kimchi: { file: 'napa', tint: '#ff7a48', at: [[0, 0, 0.85, 0.5, -0.4]] }, peas: { at: [[-0.2, 0, 1, 0.5], [0.32, 0.05, 0.9, 0.2]] },
@@ -51,6 +51,8 @@ const patient = (get, wait = 1000) => get().catch((e) => { if (wait > 4000) thro
 function fetchFile(name) {
   if (!files.has(name)) files.set(name, patient(() => loader.loadAsync(`./models/${name}.glb`)).then(({ scene }) => {
     let m = null; scene.traverse((o) => { if (o.isMesh) m ??= o; }); m.removeFromParent(); m.castShadow = m.receiveShadow = true; m.material.envMapIntensity = 1; if (m.material.map) m.material.map.anisotropy = 4;
+    const paint = m.geometry.attributes.color; // some scans bring an all-white coat in bytes: cut up it would count 255 times over and burn the fruit out to white
+    if (paint?.normalized && paint.array.every((v) => v === 255)) { m.geometry.deleteAttribute('color'); m.material.vertexColors = false; }
     ready.set(name, m); for (const f of listeners) f(Object.keys(SCANS).filter((id) => fileOf(id) === name || bitOf(id) === name));
   }).catch((e) => console.warn('model', name, e?.message)));
   return files.get(name);

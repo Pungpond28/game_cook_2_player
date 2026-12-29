@@ -129,6 +129,7 @@ export class Kitchen {
     this.soy = new THREE.Color('#4a2210');
     Object.assign(this, { canvas, layer, onTap, spots: [], tweens: [], bits: [], time: 0, desc: null, rect: { x: 0, y: 0, w: 1, h: 1 }, thumbs: new Map(), quality: 1, running: false, knife: null, live: false, camView: 0, camYaw: 0, targetYaw: 0, viewPitch: 0, targetPitch: 0, viewDist: 1, targetDist: 1, plateHold: 0 });
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, context: context(canvas), antialias: true, alpha: true });
+    { const draw = r.render.bind(r); r.render = (...a) => { r.info.render.frame++; draw(...a); }; } // three.js hands a shape over once per frame number, and a shape that cast a shadow already holds the next number: given back and then drawn first, it stayed invisible for good (test/firstpic.mjs)
     this.lost = false; // the phone may take the graphics away while the page is in the background, and give them back later
     canvas.addEventListener('webglcontextlost', () => { this.lost = true; }); canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.lamps(); });
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.setClearColor(0, 0);
