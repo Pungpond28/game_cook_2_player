@@ -35,9 +35,9 @@ import { TOMYUM_BROTH } from './tomyum.js';
 
 const TAU = Math.PI * 2, SPOT = 1.12;
 // The lamp hangs over the food: the table sinks into the dark away from it, soonest towards the viewer.
-const dimAway = (m, old = 0) => { if (old) m.transparent = true; m.onBeforeCompile = (s) => {
-  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAway; varying float vEdge;').replace('#include <project_vertex>', '#include <project_vertex>\nvEdge = -position.y; vAway = (modelMatrix * vec4(transformed, 1.)).xyz;');
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAway; varying float vEdge;').replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb *= mix(1., .3, smoothstep(2., 8., length(vec2(vAway.x, vAway.z > 0. ? vAway.z * 1.5 : vAway.z))));' + (old ? '\n{ float l = dot(gl_FragColor.rgb, vec3(.35, .5, .15)); gl_FragColor.rgb = mix(gl_FragColor.rgb, l * vec3(1.07, 1., .94), .62); gl_FragColor.a *= smoothstep(0., .8, vEdge); }' : ''));
+const dimAway = (m, old = 0) => { m.onBeforeCompile = (s) => {
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAway;').replace('#include <project_vertex>', '#include <project_vertex>\nvAway = (modelMatrix * vec4(transformed, 1.)).xyz;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAway;').replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb *= mix(1., ' + (old ? '.62' : '.3') + ', smoothstep(2., 8., length(vec2(vAway.x, vAway.z > 0. ? vAway.z * 1.5 : vAway.z))));' + (old ? '\n{ float l = dot(gl_FragColor.rgb, vec3(.35, .5, .15)); gl_FragColor.rgb = mix(gl_FragColor.rgb, l * vec3(1.07, 1., .94), .62); }' : ''));
 }; m.customProgramCacheKey = () => 'away' + old; };
 // How steeply each station is seen: low over the fire so the market shows, high over the cutting board.
 const SLANT = 0.78, DROP = 0.045, LIFT = 0.15, SAW = 0.36, STROKES = 1.5, DRAW = 0.42; // cut food lies across the board, so its cut faces turn to the viewer; seconds the knife takes down through the food and up again
@@ -142,6 +142,8 @@ export class Kitchen {
     // The table: a thick top with a raised rail along the far side. `bench` stands at the far edge; aim() says where that is.
     const bench = this.bench = new THREE.Group(); this.scene.add(bench); const wood = new THREE.MeshStandardMaterial({ ...counterMaps(), bumpScale: 1.2 }), planks = wood.clone(); planks.color.set('#6a5a50'); planks.roughness = 0.8; loadWood(wood); loadWood(planks, WOODS.planks); dimAway(wood); dimAway(planks, 1); wood.userData.tone = planks.userData.tone = 'table';
     const slab = new THREE.PlaneGeometry(78, 40); slab.translate(0, -20, 0); slab.attributes.uv.array.forEach((v, i, a) => (a[i] = v * 3)); { const top = mesh(slab, wood, 0, 0, 0, bench); top.rotation.x = -Math.PI / 2; top.castShadow = false; top.renderOrder = -1; this.top = top; }
+    // The finished dish and its garnish are seen from above: there the same planks fill the whole picture, far past what any camera height shows, so no table edge and no market.
+    { const far = new THREE.PlaneGeometry(160, 120), P = far.attributes.position, U = far.attributes.uv; far.translate(0, -60, 0); for (let i = 0; i < P.count; i++) U.setXY(i, P.getX(i) * 3 / 78 + 1.5, P.getY(i) * 3 / 40); const all = mesh(far, planks, 0, 0, -84, this.scene); all.rotation.x = -Math.PI / 2; all.castShadow = false; all.renderOrder = -1; all.visible = false; this.wide = all; }
     { const w = 0.34, h = 0.3, c = 0.09, s = new THREE.Shape(); s.moveTo(0, -0.5); s.lineTo(w, -0.5); s.lineTo(w, h - c); s.quadraticCurveTo(w, h, w - c, h); s.lineTo(c, h); s.quadraticCurveTo(0, h, 0, h - c); s.lineTo(0, -0.5); // w points to the cook
       const g = new THREE.ExtrudeGeometry(s, { depth: 78, bevelEnabled: false, curveSegments: 6 }), P = g.attributes.position, U = g.attributes.uv; for (let i = 0; i < P.count; i++) U.setXY(i, P.getZ(i) / 26, (P.getX(i) + P.getY(i)) / 13 + 0.37); g.translate(0, 0, -39); g.rotateY(-Math.PI / 2); // its x becomes depth
       const rail = mesh(g, wood, 0, 0, -w, bench); rail.castShadow = true; this.rail = rail; } this.woods = { wood, planks };
@@ -171,7 +173,7 @@ export class Kitchen {
 
   // ---- Building a station ----
   show(desc) {
-    const was = this.desc, wasDish = this.dish; this.clear(); this.desc = desc; this.dish = desc.dish ?? dishOfLook(desc.look)?.id; if (desc.kind !== 'dish' || was?.kind !== 'dish' || wasDish !== this.dish) this.photoFrom = desc.kind === 'dish' && was?.kind === 'plate' ? performance.now() + 450 : 0; dress(this); this.burn = this.burnTo = desc.burn ?? 0; const s = this.stage, k = desc.kind; this.top.material = this.rail.material = this.woods[k === 'dish' || k === 'plate' ? 'planks' : 'wood']; this.rail.visible = this.brass.visible = k !== 'dish' && k !== 'plate'; this.props.visible = !['dish', 'plate', 'pick'].includes(k); const pb = this.props.getObjectByName('propBottles'); if (pb) pb.visible = k !== 'season'; this.hero = new THREE.Group(); s.add(this.hero); this.box = null; this.steamAt = null; this.spinning = false;
+    const was = this.desc, wasDish = this.dish; this.clear(); this.desc = desc; this.dish = desc.dish ?? dishOfLook(desc.look)?.id; if (desc.kind !== 'dish' || was?.kind !== 'dish' || wasDish !== this.dish) this.photoFrom = desc.kind === 'dish' && was?.kind === 'plate' ? performance.now() + 450 : 0; dress(this); this.burn = this.burnTo = desc.burn ?? 0; const s = this.stage, k = desc.kind; this.wide.visible = k === 'dish' || k === 'plate'; this.top.visible = !this.wide.visible; this.rail.visible = this.brass.visible = k !== 'dish' && k !== 'plate'; this.props.visible = !['dish', 'plate', 'pick'].includes(k); const pb = this.props.getObjectByName('propBottles'); if (pb) pb.visible = k !== 'season'; this.hero = new THREE.Group(); s.add(this.hero); this.box = null; this.steamAt = null; this.spinning = false;
     if (k === 'chop') {
       this.board = makeBoard(); this.hero.add(this.board); this.contact(this.board); this.box = [2.3, 1.5, 2.15]; this.food = null; this.cutting = tagged(new THREE.Group(), 'item:' + desc.item); this.cutting.position.y = 0.42; this.cutting.rotation.y = SLANT; this.hero.add(this.cutting);
       this.bowls = [-1, 1].map((k) => { const b = dishOf(BOWL.r, BOWL.h); b.position.set(k * BOWL.x, 0, BOWL.z); this.hero.add(b); this.contact(b); return b; }); // on the left what goes into the pan, on the right the peel
@@ -326,7 +328,7 @@ export class Kitchen {
     this.view = best; best.pos.forEach(([x, z], i) => { this.spots[i].home.set(x, 0, z); this.spots[i].g.position.set(x, 0, z); });
     this.aim();
   }
-  /** A finished dish: nearly the whole width, with the market above it. */
+  /** A finished dish: nearly the whole width, on a table that fills the picture. */
   dishRoom() { const R = this.rect, tall = this.h > this.w, up = R.h * 0.13; return { x: tall ? this.w * 0.04 : R.x, w: tall ? this.w * 0.92 : R.w, y: R.y + up, h: R.h - up - 6 }; }
   /** Cooking: the vessel fills the width of the free area, the ingredients sit in rows under it. */
   closeUp() {
