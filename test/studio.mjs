@@ -8,7 +8,7 @@ const state = () => S((S) => JSON.stringify(S.state())), shot = async (n) => { i
 const say = async (t) => { await p.fill('#order', t); await p.press('#order', 'Enter'); await p.waitForTimeout(250); await idle(); const a = await text('answer'); console.log(`  ${t} → ${a}`); return a; };
 let bad = 0; const ok = (what, x) => { console.log((x ? 'ok   ' : 'FAIL ') + what); if (!x) bad++; };
 try {
-  if (part === '1') for (const [dish, key, change] of [['khao_pad', 'garnish_lime', { x: 1.8, z: 0.5 }], ['steak', 'cherry2', { x: 2.3, z: 0.6 }]].filter((x) => !process.argv[3] || x[0] === process.argv[3])) {
+  if (part === '1') for (const [dish, key, change] of [['khao_pad', 'garnish_coriander', { x: 1.8, z: 0.5 }], ['steak', 'cherry2', { x: 2.3, z: 0.6 }]].filter((x) => !process.argv[3] || x[0] === process.argv[3])) {
     await open(dish); await p.click('#inspect'); ok(dish + ' starts clean: ' + await text('answer'), (await p.locator('#faults button').count()) === 0);
     await S((S, [k, o]) => S.set(k, o), [key, change]); await p.click('#inspect'); const n = await p.locator('#faults button').count(); console.log('  ', await text('faults')); ok(dish + ' finds the fault', n > 0); await shot(dish + '-fault');
     await p.click('#settle'); await p.waitForTimeout(200); await idle(); console.log('  ', await text('answer')); ok(dish + ' set down', (await p.locator('#faults button').count()) === 0); await shot(dish + '-set');

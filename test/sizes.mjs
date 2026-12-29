@@ -10,7 +10,7 @@ const put = (v) => p.evaluate((x) => { cook.S.status = 'open'; cook.net.on.messa
 const clip = { x: 0, y: height * 0.2, width, height: height * 0.5 };
 for (const pair of pairs.split(';')) for (const n of cuts.split(',').map(Number)) {
   const [meat, veg] = pair.split(','), r = newRoom('1234', 0); join(r, { token: 'aaaaaaaa', name: 'a' }, 0); join(r, { token: 'bbbbbbbb', name: 'b' }, 0);
-  handle(r, 0, { t: 'set', mode: 'mix' }, 0); handle(r, 0, { t: 'set', dish: 'khao_pad', level: 2 }, 0); handle(r, 0, { t: 'start', n: 0 }, 0); tick(r, 4000);
+  handle(r, 0, { t: 'set', mode: 'mix' }, 0); handle(r, 0, { t: 'set', dish: process.env.DISH ?? 'padseeew', level: 2 }, 0); handle(r, 0, { t: 'start', n: 0 }, 0); tick(r, 4000);
   const me = 1 - view(r, 0, 4000).holder, rec = view(r, 1 - me, 4000).recipe, answer = { ...rec.answer, 'slot:meat': meat, 'slot:veg': veg }; // cooks what the row asks for, whatever the round wanted
   tick(r, 60000); let seq = 0, wok = false; const send = (a) => handle(r, me, { t: 'act', n: r.n, seq: ++seq, a }, 60000);
   for (const a of perfect(rec.task, answer)) {

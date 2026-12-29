@@ -8,7 +8,7 @@ const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d
 p.on('pageerror', (e) => errs.push(e.stack.slice(0, 400))); p.on('console', (m) => m.type() === 'warning' && /model|sheet|tile/.test(m.text()) && errs.push(m.text()));
 await p.goto((process.env.URL_ ?? 'http://127.0.0.1:8160/') + '#debug'); await p.waitForFunction(() => window.cook, null, { timeout: 90000 });
 const put = (v) => p.evaluate((x) => { cook.S.status = 'open'; cook.net.on.message({ t: 'view', v: x }); }, v), shot = async (t) => shots.push([t, (await p.screenshot({ type: 'jpeg', quality: 90, clip: { x: 0, y: height * 0.22, width, height: height * 0.36 } })).toString('base64')]);
-for (const [dish, garnish] of [['khao_pad', 'lime'], ['somtam']]) {
+for (const [dish, garnish] of [['khao_pad', 'coriander'], ['somtam']]) {
   const r = newRoom('1234', 0); join(r, { token: 'aaaaaaaa', name: 'a' }, 0); join(r, { token: 'bbbbbbbb', name: 'b' }, 0); handle(r, 0, { t: 'set', mode: 'mix' }, 0); handle(r, 0, { t: 'set', dish, level: 2 }, 0); handle(r, 0, { t: 'start', n: 0 }, 0); tick(r, 4000);
   const holder = view(r, 0, 4000).holder, me = 1 - holder, { task, answer: want } = view(r, holder, 4000).recipe, answer = { ...want }; if (garnish) answer.garnish = garnish;
   tick(r, 60000); let seq = 0, last = 0;

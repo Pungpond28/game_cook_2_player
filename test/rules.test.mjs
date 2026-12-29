@@ -189,8 +189,8 @@ test('som tam is made in the real order', () => {
 
 /** The order in the pan, the bottles, the choices: written out once more, so that a slip in dishes.js is noticed. */
 const REAL = {
-  khao_pad: { order: [['garlic', '@meat', 'egg', 'rice', 'sauce_mix', '@veg']], bottles: ['soy', 'sugar', 'pepper'], never: ['palm', 'pla_ra', 'coconut', 'ketchup', 'chili_sauce', 'sesame_oil'], meat: ['shrimp', 'pork', 'chicken', 'ham', 'chinese_sausage'] },
-  krapao: { order: [['garlic', 'chili'], ['pounded', '@meat'], ['sauce_mix'], ['basil']], bottles: ['fish', 'oyster', 'soy', 'sugar'], never: ['dark_soy', 'palm', 'pepper', 'msg', 'chili_flake', 'salt', 'ketchup', 'mayo'], meat: ['pork_mince', 'chicken_mince', 'beef_mince', 'shrimp', 'squid'] },
+  khao_pad: { order: [['garlic', 'onion', 'carrot', 'shrimp', 'egg', 'rice', 'sauce_mix', 'spring_onion']], swap: [['onion', 'carrot']], bottles: ['soy', 'sugar', 'pepper'], never: ['palm', 'pla_ra', 'coconut', 'ketchup', 'chili_sauce', 'sesame_oil'] },
+  krapao: { order: [['garlic', 'chili'], ['pounded', 'pork_mince'], ['sauce_mix'], ['basil']], bottles: ['fish', 'oyster', 'soy', 'sugar'], never: ['dark_soy', 'palm', 'pepper', 'msg', 'chili_flake', 'salt', 'ketchup', 'mayo'] },
   kai_jiao: { order: [['egg', 'pork_mince', 'spring_onion', 'shallot', 'chili'], ['egg_mix']], bottles: ['fish', 'pepper', 'oyster'], never: ['soy', 'chili_sauce', 'coconut'], swap: [['pork_mince', 'spring_onion', 'shallot', 'chili'], []] },
   padthai: { order: [['shallot', 'tofu', 'dried_shrimp', 'shrimp'], ['thin_noodle', 'sauce_mix', 'egg', 'sprout', 'chive']], bottles: ['tamarind', 'fish', 'palm'], never: ['sugar', 'lime_juice', 'chili_flake', 'ketchup', 'pla_ra'], swap: [['tofu', 'dried_shrimp', 'shrimp'], ['sprout', 'chive']] },
   padthai_river: { order: [['river_prawn'], ['shallot', 'tofu', 'dried_shrimp'], ['thin_noodle', 'sauce_mix', 'egg', 'sprout', 'chive']], bottles: ['tamarind', 'fish', 'palm'], never: ['sugar', 'lime_juice', 'chili_flake', 'ketchup', 'pla_ra'], swap: [[], ['tofu', 'dried_shrimp'], ['sprout', 'chive']] },
@@ -207,32 +207,24 @@ for (const [id, real] of Object.entries(REAL)) test(`${id} is made in the real o
   for (const x of d.look[2] ?? []) assert.ok(!d.steps.at(-1).includes(x), `${x} is on the plate anyway`);
 });
 
-test('krapao follows authentic no-veg order and scores 100 across all meats and levels', () => {
-  const seen = new Set();
+test('krapao follows authentic no-veg order and scores 100 on every level', () => {
   for (const level of [0, 1, 2]) for (let seed = 1; seed <= 30; seed++) {
     const { task, answer } = makeRound('krapao', level, rng(seed)), w = newWork(task);
-    assert.deepEqual(task.steps.map((s) => s.verb ?? s.kind), ['pick', 'chop', 'pound', 'stir', 'toss', 'toss', 'plate']);
+    assert.deepEqual(task.steps.map((s) => s.verb ?? s.kind), ['chop', 'chop', 'pound', 'stir', 'toss', 'toss', 'plate']);
     assert.equal(cookTime(task), COOK_MS + 45000);
     for (const a of perfect(task, answer)) apply(task, w, a);
     const r = score(task, answer, w, { left: COOK_MS, burn: true });
     assert.equal(r.total, 100, JSON.stringify(r));
-    seen.add(answer['slot:meat']);
   }
-  assert.deepEqual([...seen].sort(), ['beef_mince', 'chicken_mince', 'pork_mince', 'shrimp', 'squid']);
 });
 
 test('krapao minced meat supports both coarse and fine hand-mincing with full score', () => {
-  let found = null;
-  for (let seed = 1; seed <= 60 && !found; seed++) {
-    const round = makeRound('krapao', 2, rng(seed));
-    if (round.answer['slot:meat'] === 'pork_mince') found = round;
-  }
-  assert.ok(found, 'expected a pork_mince krapao round');
+  const found = makeRound('krapao', 2, rng(1)); assert.equal(found.task.steps[0].item, 'pork_mince');
   const runWith = (cuts) => {
     const w = newWork(found.task);
     for (const a of perfect(found.task, found.answer)) {
-      if (a.k === 'cut') continue;
-      if (a.k === 'done' && a.at === 1) for (const c of cuts) assert.ok(apply(found.task, w, c));
+      if (a.k === 'cut' && w.at === 0) continue;
+      if (a.k === 'done' && a.at === 0) for (const c of cuts) assert.ok(apply(found.task, w, c));
       assert.ok(apply(found.task, w, a));
     }
     return { w, r: score(found.task, found.answer, w, { left: COOK_MS, burn: true }) };
@@ -244,8 +236,8 @@ test('krapao minced meat supports both coarse and fine hand-mincing with full sc
   ]);
   assert.equal(coarse.r.total, 100, JSON.stringify(coarse.r));
   assert.equal(fine.r.total, 100, JSON.stringify(fine.r));
-  assert.ok((fine.w.st[1].fine ?? []).some((n) => n > 0), 'repeated chops should mince into fine zones');
-  assert.ok(chopScale(chops(fine.w.st[1])) < chopScale(chops(coarse.w.st[1])), 'fine mince should be smaller than coarse mince');
+  assert.ok((fine.w.st[0].fine ?? []).some((n) => n > 0), 'repeated chops should mince into fine zones');
+  assert.ok(chopScale(chops(fine.w.st[0])) < chopScale(chops(coarse.w.st[0])), 'fine mince should be smaller than coarse mince');
 });
 
 // The owner's recipe: all 5 steakhouse doneness levels (Rare through Well Done) + 4 steak pan sauces, then butter baste and 5 minutes of rest.
@@ -331,11 +323,11 @@ test('free-chop removes piece-count memorization and scales wok piece sizes', ()
 test('wrong veg pick costs accuracy and flows into chop/cook; shrimp uses 3-step prep', () => {
   let picked;
   for (let seed = 1; seed <= 50; seed++) {
-    const r = makeRound('khao_pad', 2, rng(seed));
+    const r = makeRound('pizza', 2, rng(seed));
     if (r.answer['slot:meat'] === 'shrimp') { picked = r; break; }
   }
-  assert.ok(picked, 'found a khao_pad round with shrimp');
-  const { task, answer } = picked, w = newWork(task);
+  assert.ok(picked, 'found a pizza round with shrimp');
+  const { task, answer } = picked, w = newWork(task); task.steps[1].item = '@meat'; // no dish chops both of its picks any more
   const wrongVeg = task.steps[0].slots.find((s) => s.key === 'slot:veg').opts.find((id) => id !== answer['slot:veg']);
   assert.ok(apply(task, w, { k: 'pick', slot: 'slot:meat', id: 'shrimp' }));
   assert.ok(apply(task, w, { k: 'pick', slot: 'slot:veg', id: wrongVeg }));
@@ -347,7 +339,7 @@ test('wrong veg pick costs accuracy and flows into chop/cook; shrimp uses 3-step
   assert.ok(ready(task, w)); // can continue early, but gets teased in prepNotes
   assert.ok(apply(task, w, { k: 'done', at: 1 }));
   // Next chop steps use garlic and the wrong veg that the cook actually picked
-  assert.equal(resolve(task, w.picks, task.steps[3].item), wrongVeg);
+  assert.equal(resolve(task, w.picks, task.steps[2].item), wrongVeg);
   const r = score(task, answer, w, { left: COOK_MS / 2 });
   assert.deepEqual(r.prepNotes, ['ลืมแกะเปลือกกุ้ง!', 'ลืมเอาขี้กุ้งออก!']);
   assert.ok(r.lines.find((l) => l.key === 'slot:veg').g === 0);
@@ -376,34 +368,35 @@ test('a round from before the peeling goes on', () => {
   const { task } = makeRound('khao_pad', 2, rng(3)), w = newWork(task); w.at = 1; task.steps[1].item = 'garlic'; w.st[1] = { cuts: [0.3, 0.6] };
   assert.ok(ready(task, w)); assert.ok(apply(task, w, { k: 'cut', at: 0.8 })); assert.equal(w.st[1].n, 3);
 });
-const withMeat = (meat, level) => { for (let seed = 1; ; seed++) { const r = makeRound('khao_pad', level, rng(seed)); if (r.answer['slot:meat'] === meat) return r; } };
+/** Fried rice: its shrimps are step 0, its garlic step 1. */
+const friedRice = (level) => makeRound('khao_pad', level, rng(1));
 /** The perfect cook, but with `n` things prepared in step `at`. */
 const cookWith = ({ task, answer }, at, n, extra = []) => { const w = newWork(task); for (const a of perfect(task, { ...answer, [task.steps[at].qty]: n })) { if (a.k === 'done' && a.at === at) for (const x of extra) assert.ok(apply(task, w, x), x.k); assert.ok(apply(task, w, a), `${a.k} ${a.at}`); } return w; };
 test('a wrong number of things costs points on every level, the right number none', () => {
   for (const level of [0, 1, 2]) {
-    const r = withMeat('shrimp', level), { task, answer } = r, total = (n) => score(task, answer, cookWith(r, 1, n), { left: COOK_MS }).total;
-    answer['1:qty'] = 6;
+    const r = friedRice(level), { task, answer } = r, total = (n) => score(task, answer, cookWith(r, 0, n), { left: COOK_MS }).total;
+    answer['0:qty'] = 6;
     assert.equal(total(6), 100); assert.ok(total(7) < 100, `7 on ${level}`); assert.ok(total(4) < total(7), `4 on ${level}`); assert.ok(total(1) <= total(4));
-    assert.equal(describe(task, { 'slot:meat': 'shrimp' }, '1:qty').say(6), '6 ตัว');
+    assert.equal(describe(task, {}, '0:qty').say(6), '6 ตัว');
   }
 });
 test('one more taken but not touched neither counts nor stops the cook', () => {
-  const r = withMeat('shrimp', 1), at = 2, n = r.answer[`${at}:qty`]; // garlic
+  const r = friedRice(1), at = 1, n = r.answer[`${at}:qty`]; // garlic
   const w = cookWith(r, at, n, [{ k: 'more', n: n - 1 }]); assert.equal(score(r.task, r.answer, w, { left: COOK_MS }).total, 100);
   assert.equal(w.st[at].past.length, n); assert.deepEqual(w.st[at].prep, ['break']);
 });
 test('the next one only comes after this one is finished, once per tap, and never without end', () => {
-  const { task } = withMeat('shrimp', 1), w = newWork(task); w.at = 1; w.picks['slot:meat'] = 'shrimp';
+  const { task } = friedRice(1), w = newWork(task);
   assert.ok(!apply(task, w, { k: 'more', n: 0 })); for (const step of ['head', 'peel']) apply(task, w, { k: 'prep', step }); assert.ok(!apply(task, w, { k: 'more', n: 0 }));
   apply(task, w, { k: 'prep', step: 'vein' }); assert.ok(apply(task, w, { k: 'more', n: 0 })); assert.ok(!apply(task, w, { k: 'more', n: 0 }));
   for (let i = 1; i < 40; i++) { for (const step of ['head', 'peel', 'vein']) apply(task, w, { k: 'prep', step }); apply(task, w, { k: 'more', n: i }); }
-  assert.equal(w.st[1].past.length, MOST - 1); assert.ok(ready(task, w));
+  assert.equal(w.st[0].past.length, MOST - 1); assert.ok(ready(task, w));
 });
 test('the cook is never told a number, and an older round without numbers goes on', () => {
   for (const d of DISHES) for (let seed = 1; seed <= 20; seed++) { const { task, answer } = makeRound(d.id, 1, rng(seed)), same = makeRound(d.id, 1, rng(seed)); 
     for (const s of task.steps) if (s.qty) { same.answer[s.qty] = 99; assert.ok(answer[s.qty] >= 1 && answer[s.qty] < MOST); for (const k of Object.keys(s)) assert.ok(['kind', 'item', 'key', 'qty', 'crush'].includes(k), k); }
     assert.equal(cookTime(task), cookTime(same.task)); }
-  const { task, answer } = withMeat('shrimp', 1); task.ask = task.ask.filter((k) => !k.endsWith(':qty')); answer.facts = answer.facts.filter((f) => !f.key.endsWith(':qty')); for (const s of task.steps) delete s.qty;
+  const { task, answer } = friedRice(1); task.ask = task.ask.filter((k) => !k.endsWith(':qty')); answer.facts = answer.facts.filter((f) => !f.key.endsWith(':qty')); for (const s of task.steps) delete s.qty;
   const w = newWork(task); for (const x of w.st) delete x.past; for (const a of perfect(task, answer)) assert.ok(apply(task, w, a)); assert.equal(score(task, answer, w, { left: COOK_MS }).total, 100); assert.equal(cookTime(task), COOK_MS);
 });
 test('more chops, smaller pieces, never a worse score', () => {
@@ -466,9 +459,9 @@ test('cutting across: counts as chopping, never runs out, and stays with the pie
   assert.ok(apply(task, w, { k: 'more', n: 0 })); assert.equal(st.cross, undefined); assert.deepEqual(st.past[0].cross, own); assert.equal(chops(st), 0);
 });
 
-test('krapao: shrimp is peeled and minced meat is hand-minced before the mortar', () => {
+test('krapao: the meat is hand-minced (a shrimp would be peeled) before the mortar', () => {
   for (const meat of ['pork_mince', 'chicken_mince', 'shrimp']) {
-    const { task, answer } = makeRound('krapao', 1, rng(3)); answer['slot:meat'] = meat; const pick = task.steps[0].slots[0]; if (!pick.opts.includes(meat)) pick.opts[0] = meat;
+    const { task, answer } = makeRound('krapao', 1, rng(3)); task.steps[0].item = meat;
     const w = newWork(task), at = []; for (const a of perfect(task, answer)) { if (a.k === 'done') at.push(w.at); assert.ok(apply(task, w, a), meat + ' ' + JSON.stringify(a)); }
     assert.deepEqual(at, [0, 1, 2, 3, 4, 5, 6]); assert.ok(finished(task, w)); assert.equal(score(task, answer, w, { left: COOK_MS / 2 }).total, 100, meat);
   }
@@ -477,7 +470,7 @@ test('krapao: shrimp is peeled and minced meat is hand-minced before the mortar'
 test('krapao: medium fire, then high for the sauce, and the basil goes in last', () => {
   for (let seed = 1; seed <= 30; seed++) {
     const { task, answer } = makeRound('krapao', 2, rng(seed)), [fry, sauce, basil] = task.steps.filter((s) => s.kind === 'cook' && s.vessel === 'wok');
-    assert.deepEqual([answer[fry.heat], answer[sauce.heat]], [1, 2]); assert.deepEqual(answer[fry.order], ['pounded', '@meat']); assert.deepEqual(basil.items, ['basil']); assert.equal(task.steps.indexOf(basil), task.steps.length - 2);
+    assert.deepEqual([answer[fry.heat], answer[sauce.heat]], [1, 2]); assert.deepEqual(answer[fry.order], ['pounded', 'pork_mince']); assert.deepEqual(basil.items, ['basil']); assert.equal(task.steps.indexOf(basil), task.steps.length - 2);
     assert.ok(answer[basil.count] <= 2); assert.ok(sauce.stays && basil.stays); // one wok, never emptied
   }
 });
