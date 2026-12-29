@@ -25,7 +25,7 @@ export const ITEMS = {
   rice: ['ข้าวสวย', 'rice', '#fbf8ef'], sticky_rice: ['ข้าวเหนียว', 'rice', '#f4efe0'], brown_rice: ['ข้าวกล้อง', 'rice', '#c79c70'],
   thin_noodle: ['เส้นจันท์', 'noodle', '#f2e3c4'], wide_noodle: ['เส้นใหญ่', 'noodle', '#fbf4e6'], egg_noodle: ['บะหมี่', 'noodle', '#f3c853'], glass_noodle: ['วุ้นเส้น', 'noodle', '#dfe8e6'], spaghetti: ['สปาเกตตี', 'noodle', '#f5cf6a'], macaroni: ['มักกะโรนี', 'nuts', '#f3c95c'], udon: ['อุด้ง', 'noodle', '#fdf8ee'],
   egg: ['ไข่ไก่', 'egg', '#e8b48a', '#ffb81c'], bun: ['ขนมปังเบอร์เกอร์', 'bread', '#d98a35', '#fbe6b8'], toast: ['ขนมปังแผ่น', 'cube', '#c98a48', '#fdf1d6'],
-  peanut: ['ถั่วลิสง', 'nuts', '#c98f4e'], cashew: ['เม็ดมะม่วงหิมพานต์', 'nuts', '#ecd2a2'], sesame: ['งาขาว', 'nuts', '#f3e6c4'], dried_shrimp: ['กุ้งแห้ง', 'nuts', '#e8804e'], toasted_rice: ['ข้าวคั่ว', 'nuts', '#b98448'],
+  peanut: ['ถั่วลิสง', 'nuts', '#c98f4e'], cashew: ['เม็ดมะม่วงหิมพานต์', 'nuts', '#ecd2a2'], sesame: ['งาขาว', 'nuts', '#f3e6c4'], mung: ['ถั่วทอง', 'nuts', '#e9b93c'], dried_shrimp: ['กุ้งแห้ง', 'nuts', '#e8804e'], toasted_rice: ['ข้าวคั่ว', 'nuts', '#b98448'],
   cheese: ['ชีส', 'cube', '#fcc53a', '#ffd86a'], mozzarella: ['มอสซาเรลลา', 'ball', '#fdf8ea', '#fffdf6'], butter: ['เนยก้อน', 'cube', '#ffe07a', '#ffeca4'],
   seaweed: ['สาหร่าย', 'leaf', '#1c3a2a'], kimchi: ['กิมจิ', 'leaf', '#dd4a26'], olive: ['มะกอกดำ', 'nuts', '#2c2a2e'], pineapple: ['สับปะรด', 'cube', '#f9cf2e', '#fde67a'], choco: ['ช็อกโกแลต', 'cube', '#4a2616', '#6b3a22'],
   fried_egg: ['ไข่ดาว', 'fried', '#fffaf0', '#ffb81c'], boiled_egg: ['ไข่ต้ม', 'egg', '#fffaf2', '#ffb81c'], pork_rind: ['แคบหมู', 'nuts', '#efc07c'], fried_shallot: ['หอมเจียว', 'nuts', '#b5662a'], fried_garlic: ['กระเทียมเจียว', 'nuts', '#dba23c'], fried_chili: ['พริกทอด', 'chili', '#7c1a14', '#a93a24'],
@@ -197,11 +197,10 @@ export const DISHES = [
     steps: [pick('meat', 'root'), chop('@root'), chop('onion'),
       cook('pot', ['massaman_mix', '@meat', '@root', 'onion', 'peanut'], 'boil', { n: [5, 10], heat: [0, 1], swap: ['onion', 'peanut'], sauces: [sauce('ผัดพริกแกงกับกะทิ', ['curry_mas', 'coconut'], { ref: 'massaman_mix' }), sauce('ปรุงรส', ['tamarind', 'palm', 'fish'], { late: true })] }),
       plate('cashew', 'fried_shallot', 'chili', 'coriander', 'cucumber')] },
-  { id: 'mango_rice', mode: 'th', name: 'ข้าวเหนียวมะม่วง', look: ['dessert', '#fbf6e6'], spoons: { sugar: [2, 3] }, avoid: ['palm'], fresh: ['mango'],
-    slots: { rice: ['ข้าวเหนียว', 'sticky_rice', 'black_rice', 'pandan_rice', 'pea_rice'] },
-    steps: [pick('rice'), cook('pot', ['@rice'], 'steam', { as: 'นึ่งข้าวเหนียว' }),
-      cook('pot', ['coco_sauce'], 'stir', { as: 'อุ่นน้ำกะทิ', heat: [0, 1], sauces: [sauce('น้ำกะทิ', ['coconut', 'sugar', 'salt'], { ref: 'coco_sauce' })] }), cook('bowl', ['@rice', 'coco_sauce'], 'stir', { as: 'มูนข้าว' }), chop('mango'),
-      plate('sesame', 'mint', 'cashew', 'peanut', 'strawberry')] },
+  { id: 'mango_rice', mode: 'th', name: 'ข้าวเหนียวมะม่วง', look: ['dessert', '#fbf6e6'], always: 'mung', beside: 'มะม่วงสุก ใบเตย และถ้วยน้ำกะทิ', spoons: { sugar: [2, 3] }, avoid: ['palm'], decoys: ['milk', 'cream', 'honey', 'syrup', 'butter_melt', 'cocoa'], fresh: ['mango'],
+    slots: {}, steps: [cook('pot', ['sticky_rice'], 'steam', { as: 'นึ่งข้าวเหนียว' }),
+      cook('pot', ['coco_sauce'], 'stir', { as: 'อุ่นน้ำกะทิ', heat: [0, 1], sauces: [sauce('น้ำกะทิ', ['coconut', 'sugar', 'salt'], { ref: 'coco_sauce' })] }), cook('bowl', ['sticky_rice', 'coco_sauce'], 'stir', { as: 'มูนข้าวตอนร้อนๆ แล้วปิดฝาพักไว้' }), chop('mango'),
+      plate('mung', 'sesame', 'mint', 'cashew', 'peanut')] },
   { id: 'kaeng_som', mode: 'th', name: 'แกงส้ม', look: ['soup', '#e07a2a'], avoid: ['curry_sour', 'lime_juice'],
     slots: { sea: ['ปลาหรือซีฟู้ด', 'shrimp', 'salmon', 'squid', 'fish_ball'], veg: ['ผัก', 'papaya', 'long_bean', 'cabbage', 'morning_glory'] },
     steps: [pick('sea', 'veg'), chop('@veg'), chop('shallot'), cook('mortar', ['chili', 'shallot', 'garlic'], 'pound', { as: 'โขลกเครื่องแกง', swap: ['shallot', 'garlic'] }),
@@ -265,6 +264,6 @@ export const DISHES = [
 
 export const dishById = (id) => DISHES.find((d) => d.id === id);
 /** The dishes that are finished and can be chosen. The others wait in the list until they have been checked one by one. */
-export const READY = ['somtam', 'khao_pad', 'steak', 'krapao', 'tomyum'];
+export const READY = ['somtam', 'khao_pad', 'steak', 'krapao', 'tomyum', 'mango_rice'];
 export const readyFor = (mode) => { const l = dishesFor(mode).filter((d) => READY.includes(d.id)); return l.length ? l : READY.map(dishById); };
 export const dishesFor = (mode) => (mode === 'mix' ? DISHES : DISHES.filter((d) => d.mode === mode));

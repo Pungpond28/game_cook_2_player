@@ -191,6 +191,7 @@ test('som tam is made in the real order', () => {
 const REAL = {
   khao_pad: { order: [['garlic', '@meat', 'egg', 'rice', 'sauce_mix', '@veg']], bottles: ['soy', 'sugar', 'pepper'], never: ['palm', 'pla_ra', 'coconut', 'ketchup', 'chili_sauce', 'sesame_oil'], meat: ['shrimp', 'pork', 'chicken', 'ham', 'chinese_sausage'] },
   krapao: { order: [['garlic', 'chili'], ['pounded', '@meat'], ['sauce_mix'], ['basil']], bottles: ['fish', 'oyster', 'soy', 'sugar'], never: ['dark_soy', 'palm', 'pepper', 'msg', 'chili_flake', 'salt', 'ketchup', 'mayo'], meat: ['pork_mince', 'chicken_mince', 'beef_mince', 'shrimp', 'squid'] },
+  mango_rice: { order: [['sticky_rice'], ['coco_sauce'], ['sticky_rice', 'coco_sauce']], bottles: ['coconut', 'sugar', 'salt'], never: ['palm', 'fish', 'pla_ra', 'soy', 'chili_flake'] },
   steak: { order: [['beef'], ['garlic', 'rosemary', 'butter'], [], ['stock', 'sauce_mix']], bottles: ['salt', 'olive_oil', 'pepper', 'cream', 'mustard', 'soy', 'red_wine', 'oregano', 'parmesan', 'ketchup', 'honey', 'vinegar'], never: ['pla_ra', 'fish', 'tamarind', 'coconut', 'palm', 'gochujang', 'miso', 'butter_melt', 'milk'] },
 };
 for (const [id, real] of Object.entries(REAL)) test(`${id} is made in the real order`, () => {
@@ -361,6 +362,12 @@ test('garlic and onion are peeled first, and can then be chopped for ever', () =
     assert.deepEqual(st.cuts, twin.cuts); assert.equal(st.n, 200); assert.ok(st.cuts.length <= DRAWN && st.cuts.length > 8); assert.equal(st.fine.reduce((a, b) => a + b), 200 - st.cuts.length, 'the rest chop it finer'); assert.ok(ready(task, w));
     const e = [0, ...st.cuts, 1]; for (let i = 1; i < e.length; i++) assert.ok(e[i] - e[i - 1] > THIN - 1e-6);
   }
+});
+test('a mango is peeled first, and only once', () => {
+  const { task } = makeRound('khao_pad', 2, rng(3)), w = newWork(task); w.at = 1; task.steps[1].item = 'mango';
+  assert.equal(apply(task, w, { k: 'cut', at: 0.5 }), false, 'not with its skin on'); assert.equal(apply(task, w, { k: 'prep', step: 'head' }), false); assert.ok(!ready(task, w));
+  assert.ok(apply(task, w, { k: 'prep', step: 'peel' })); assert.equal(apply(task, w, { k: 'prep', step: 'peel' }), false); assert.ok(!ready(task, w), 'peeled is not cut');
+  for (let i = 1; i < 9; i++) assert.ok(apply(task, w, { k: 'cut', at: i / 9 })); assert.ok(ready(task, w));
 });
 test('a round from before the peeling goes on', () => {
   const { task } = makeRound('khao_pad', 2, rng(3)), w = newWork(task); w.at = 1; task.steps[1].item = 'garlic'; w.st[1] = { cuts: [0.3, 0.6] };

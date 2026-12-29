@@ -145,3 +145,30 @@ export function peelBody(id, cuts, old, prep = [], cross, fine) {
   D.slow = now('trim') ? 1.1 : now('break') ? 1 : now('peel') ? 1.15 : undefined; D.top = flesh?.userData.top ?? 0.6; D.across = flesh?.userData.across; D.place = bare && flesh ? (t) => flesh.position.x + flesh.userData.place(t) : () => (onion ? ENDS[0] : 0);
   D.settle = (t) => { if (!same) lay(t); flesh?.userData.settle(t); }; lay(1); return g;
 }
+
+// ---- Mango ----
+/** Four strips of the mango's skin, taken off its own outline, so nothing jumps when they come away. */
+const mangoStrips = (o, at) => once('mangoStrips', () => {
+  const n = 40, pts = [...Array(n + 1)].map((_, k) => new THREE.Vector2(Math.max(0.001, o.r(k / n) * 1.015), (k / n - 0.5) * o.L * 1.01)), g = new THREE.LatheGeometry(pts, 36), U = g.attributes.uv, P = g.attributes.position;
+  for (let i = 0; i < U.count; i++) U.setXY(i, U.getX(i) * 2, (P.getY(i) / o.L + 0.5) * 2);
+  g.rotateZ(-Math.PI / 2); g.translate(0, at, 0); return tear(g.toNonIndexed(), 4, at, 0.4, 2).map(([q, mid], i) => [curl(q, mid, at, [0.5, 0.56, 0.46, 0.52][i], i * 2 + 1), mid]);
+});
+function mangoBits(o, at) {
+  const bits = new THREE.Group(), [out, inside] = once('mangoSkin', () => [front(o.skin), new THREE.MeshStandardMaterial({ color: '#f3cf6a', roughness: 0.6, side: THREE.BackSide })]); bits.userData.list = [];
+  mangoStrips(o, at).forEach(([c, mid], i) => { const to = [[-0.35, 0.16], [2.6, -0.22], [0.6, 0.3], [1.7, 0.9]][i]; mover(bits, 'peel', [[c.q, out], [c.q, inside]], [c.c, still()], toBin(i, to[0] - mid, to[1], 0), { hop: 0.95, off: true, size: 0.5, when: [[0, 0.55], [0.15, 0.7], [0.3, 0.85], [0.45, 1]][i], set: c.set, end: c.end }); });
+  return bits;
+}
+/** A mango on the board: whole, then peeled, then cut at `cuts`. o: its outline (r, L), its skin, and how to make it peeled (flesh) and whole. */
+export function mangoBody(cuts, old, prep = [], cross, o) {
+  const g = new THREE.Group(), D = g.userData, was = old?.userData.steps, chopped = cuts.length > 0 || cross?.length > 0; prep ||= [];
+  if (chopped && !prep.length) prep = was?.length ? was : ['peel'];
+  D.steps = [...prep]; D.hand = false; if (!chopped) D.prep = [...prep];
+  if (!prep.length) { const whole = o.whole(); g.add(whole); D.top = whole.userData.top; D.place = () => 0; D.settle = () => {}; return g; }
+  const now = was && !was.includes('peel'), at0 = Math.max(...[...Array(20)].map((_, i) => o.r(i / 19))), flesh = D.flesh = o.flesh(old?.userData.flesh); g.add(flesh);
+  const same = was && was.join() === prep.join() && old.userData.bits, bits = D.bits = same || mangoBits(o, at0); g.add(bits);
+  let at = [0, 0, 1]; const to = V(), put = () => { for (const { o: q, a, b, hop, k } of bits.userData.list) { const s = at[2]; to.copy(b[0]); to.x -= at[0]; to.z -= at[1]; to.divideScalar(s); q.position.lerpVectors(a[0], to, k); q.position.y += hop * 4 * k * (1 - k); q.scale.setScalar(mix(a[2] ?? 1, (b[2] ?? 1) / s, k)); } };
+  D.sat = (s) => { at = s; put(); };
+  const lay = (t) => { for (const m of bits.userData.list) { const k = m.k = now ? ease(clamp((t - m.when[0]) / (m.when[1] - m.when[0]))) : 1; m.o.quaternion.slerpQuaternions(m.a[1], m.b[1], k); m.set?.(Math.min(1, k * 1.25)); } put(); };
+  D.slow = now ? 1.15 : undefined; D.top = flesh.userData.top; D.across = flesh.userData.across; D.place = flesh.userData.place;
+  D.settle = (t) => { if (!same) lay(t); flesh.userData.settle?.(t); }; lay(1); return g;
+}

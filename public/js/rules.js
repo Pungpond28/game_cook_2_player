@@ -10,7 +10,7 @@ export const COOK_MS = 180000, MEMO_MS = 40000, FREE_MS = 3600000, PEEK_MS = 500
 /** Garlic that is only pressed flat under the knife. */
 export const CRUSH = ['break', 'peel', 'crush'];
 /** What is done to a thing before (for the shrimp: instead of) cutting it. */
-export const PREP = { shrimp: ['head', 'peel', 'vein'], garlic: ['break', 'peel'], onion: ['trim', 'peel'] };
+export const PREP = { shrimp: ['head', 'peel', 'vein'], garlic: ['break', 'peel'], onion: ['trim', 'peel'], mango: ['peel'] };
 /** How many of a thing the recipe takes: from, to, and what one is called. A thing that is not here is simply cut. */
 export const QTY = {
   shrimp: [3, 6, 'ตัว'], pork: [2, 4, 'ชิ้น'], chicken: [1, 3, 'ชิ้น'], beef: [2, 4, 'ชิ้น'], squid: [1, 3, 'ตัว'], ham: [2, 5, 'แผ่น'], bacon: [2, 5, 'แผ่น'], chinese_sausage: [1, 3, 'แท่ง'], sausage: [2, 4, 'แท่ง'],

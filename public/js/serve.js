@@ -1,7 +1,7 @@
 // Serving: the wok tips the food onto the plate, and the garnish is sprinkled over it piece by piece.
 // Everything lands exactly where makePlate() laid it; only the way there is made here.
 import * as THREE from 'three';
-const M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), T = new THREE.Quaternion(), A = new THREE.Vector3(), B = new THREE.Vector3(), O = new THREE.Vector3();
+const M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), T = new THREE.Quaternion(), A = new THREE.Vector3(), B = new THREE.Vector3(), O = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const clamp = (x) => Math.min(1, Math.max(0, x)), ease = (x) => { const k = clamp(x); return k * k * (3 - 2 * k); };
 const noise = (i, k) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
 const still = (im) => { im.frustumCulled = false; return im.instanceMatrix.array.slice(); }; // where every piece ends up
@@ -22,6 +22,10 @@ export function tipOut(plate, vessel, hero) {
     else if (o.isMesh) solids.push({ o, s: o.scale.clone() });
   }));
   let top = 0.1; for (const r of runs) { r.y = []; for (let i = 0; i < r.im.count; i++) { P.fromArray(r.end, i * 16 + 12).applyMatrix4(r.rel); r.y.push(P.y); top = Math.max(top, P.y); } }
+  for (const r of runs) if (r.im.userData.clump) { // sticky rice: grains that end up side by side travel as one ball
+    const cells = new Map(), n = r.im.count; r.ball = []; for (let i = 0; i < n; i++) { P.fromArray(r.end, i * 16 + 12); const key = [P.x, P.y, P.z].map((v) => Math.round(v / 0.34)).join(); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(i); }
+    let id = 0; for (const c of cells.values()) { const size = 0.075 + 0.0075 * Math.sqrt(c.length); c.forEach((i, j) => { const y = 1 - 2 * (j + 0.5) / c.length, a = j * 2.39996, s = Math.sqrt(1 - y * y); r.ball[i] = { id, size, dir: new THREE.Vector3(Math.cos(a) * s, y, Math.sin(a) * s) }; }); id++; }
+  }
   // the heap grows as a whole, always covered: a piece that has landed rides up with it to its final place
   const C = new THREE.Vector3(0, Math.min(0.1, ...runs.flatMap((r) => r.y)), 0); if (solids[0]) C.setFromMatrixPosition(solids[0].o.matrixWorld).applyMatrix4(home);
   const wok = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1).multiplyScalar(K), X = new THREE.Vector3(1, 0, 0);
@@ -37,17 +41,18 @@ export function tipOut(plate, vessel, hero) {
   const pts = [...Array(24)].map((_, i) => { const a = i / 24 * Math.PI * 2; return [Math.cos(a) * 2.5, 0.1, Math.sin(a) * 2.5]; }); if (g) { place(1.2); for (const a of [-0.6, 0, 0.6]) pts.push(B.set(Math.sin(a) * R, H, -Math.cos(a) * R).applyMatrix4(wok).toArray()); }
   return { time, pts, near: (k) => 1 - ease((k * last - 1.95) / 0.6), at(k) {
     const s = k * last, full = runs.length ? clamp((s - 1.02) / 0.78) : ease((s - 0.7) / 0.7), wide = Math.max(0.12, full ** 0.42), high = Math.max(0.02, full ** 0.6);
-    for (const { im, end, y, rel, back } of runs) {
+    for (const { im, end, y, rel, back, ball } of runs) {
       for (let i = 0; i < im.count; i++) {
-        const e = noise(i, 1), f = noise(i, 2), h = noise(i, 3), off = 0.5 + 0.75 * clamp(0.2 * y[i] / top + 0.8 * e), slide = (s - off) / 0.22, fall = (s - off - 0.22) / 0.3;
+        const b = ball?.[i], w = b ? b.id : i, e = noise(w, 1), f = noise(w, 2), h = noise(w, 3), off = 0.5 + 0.75 * clamp(0.2 * (b ? 0.5 : y[i] / top) + 0.8 * e), slide = (s - off) / 0.22, fall = (s - off - 0.22) / 0.3;
         M.fromArray(end, i * 16); if (full >= 1) { im.setMatrixAt(i, M); continue; }
         M.decompose(P, Q, S); A.copy(P).applyMatrix4(rel); A.set(C.x + (A.x - C.x) * wide, C.y + (A.y - C.y) * high, C.z + (A.z - C.z) * wide);
         if (fall >= 1) { im.setMatrixAt(i, M.compose(A.applyMatrix4(back), Q, S)); continue; }
         const a = f * Math.PI * 2, q = Math.sqrt(h) * W, lipX = Math.cos(a) * q * 0.6; B.set(Math.cos(a) * q, F + 0.06 + (H - F) * (q / R) ** 2 + e * 0.3, Math.sin(a) * q);
         if (slide > 0) { const u = ease(slide); B.lerp(P.set(lipX, H + 0.05, R * 0.93), u); B.y = Math.max(F, F + (H - F) * (B.x * B.x + B.z * B.z) / (R * R)) + 0.06 + e * 0.3 * (1 - u * 0.6); } // along the bowl and over the lip
         place(fall > 0 ? off + 0.22 : s); B.applyMatrix4(wok); // it left the lip where the lip was then
+        if (b) B.addScaledVector(b.dir, b.size);
         if (fall > 0) { B.x += (A.x - B.x) * fall; B.z += (A.z - B.z) * fall; B.y += (A.y - B.y) * fall * fall; }
-        T.setFromAxisAngle(P.set(e - 0.5, f - 0.5, h - 0.5).normalize(), (1 - clamp(fall)) * 5 * e); Q.multiply(T); B.applyMatrix4(back); im.setMatrixAt(i, M.compose(B, Q, S));
+        if (b) Q.slerp(T.setFromUnitVectors(UP, b.dir), 1 - clamp(fall)); else { T.setFromAxisAngle(P.set(e - 0.5, f - 0.5, h - 0.5).normalize(), (1 - clamp(fall)) * 5 * e); Q.multiply(T); } B.applyMatrix4(back); im.setMatrixAt(i, M.compose(B, Q, S));
       }
       im.instanceMatrix.needsUpdate = true;
     }

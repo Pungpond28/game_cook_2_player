@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newRoom, join, setOnline, handle, stirring, tick, nextAlarm, view } from '../public/js/room.js';
 import { cookTime } from '../public/js/rules.js';
+import { READY } from '../public/js/dishes.js';
 import { rng, perfect } from './rules.test.mjs';
 
 const cookMs = (r) => cookTime(r.round.task); // dishes differ, and which one is drawn changes as dishes are added
@@ -133,7 +134,7 @@ test('skipping goes to another dish at once and keeps the parts', () => {
   assert.equal(handle(r, 0, { t: 'skip', n: 0, dish: 'somtam' }, 5000), null); assert.equal(handle(r, 0, { t: 'skip', n: 1, dish: 'padthai' }, 5000), null); assert.equal(r.n, 1);
   assert.equal(handle(r, 1, { t: 'skip', n: 1, dish: 'somtam' }, 5000), 'view'); assert.deepEqual([r.n, r.phase, r.round.task.dish, r.holder, r.round.seq], [2, 'intro', 'somtam', holder, 0]);
   assert.equal(handle(r, 0, { t: 'skip', n: 1, dish: null }, 5001), null); // the other one tapped at the same moment
-  assert.equal(handle(r, 0, { t: 'skip', n: 2, dish: null }, 6000), 'view'); assert.ok(['khao_pad', 'krapao', 'tomyum'].includes(r.round.task.dish), r.round.task.dish); assert.equal(r.history.length, 0);
+  assert.equal(handle(r, 0, { t: 'skip', n: 2, dish: null }, 6000), 'view'); assert.ok(READY.includes(r.round.task.dish) && r.round.task.dish !== 'somtam', r.round.task.dish); assert.equal(r.history.length, 0);
   setOnline(r, 1, false, 7000); assert.equal(handle(r, 0, { t: 'skip', n: 3, dish: null }, 7000), null);
 });
 

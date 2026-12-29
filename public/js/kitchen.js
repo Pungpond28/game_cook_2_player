@@ -182,14 +182,14 @@ export class Kitchen {
       { const b = dishOf(1.75, 0.95); this.hero.add(b); this.contact(b); } this.box = [1.9, 2.5, 1.85]; this.eggs = 0; this.holdEgg(); desc.eggs.forEach((q) => this.addYolk(q, false));
     }
     if (k === 'cook') {
-      const v = this.vessel = makeVessel(desc.vessel); this.hero.add(v.group);
+      const v = this.vessel = makeVessel(desc.vessel, desc.verb === 'steam'); this.hero.add(v.group);
       if (desc.verb === 'sear' && !(desc.sides > 0)) this.faces = [0, 0]; else if (SLAB.includes(desc.verb) && !this.faces?.some((x) => x > 0)) this.faces = [(desc.sear ?? 4) * 2.2, (desc.sear ?? 4) * 2.2]; if (desc.verb === 'sear') this.turned = (desc.sides ?? 0) % 2;
       if (SLAB.includes(desc.verb)) v.tool = void v.tool?.removeFromParent(); // tongs turn a steak, not a spatula
       if (this.saucy) { v.tool?.removeFromParent(); v.tool = paddle(v.group); v.corners = PADDLE; } // a pan sauce is stirred with wood
       if (v.fire) { this.stove = makeStove(); this.hero.add(this.stove); v.group.position.y = 0.72; }
       this.contact(this.stove ?? (v.body ?? v.group));
       v.top = v.group.position.y; this.box = [desc.vessel === 'grill' ? 1.75 : 2.1, v.fire ? 2.1 : desc.vessel === 'mortar' ? 2.6 : 1.9, 1.9]; this.heat = desc.heat; this.swing = 1; this.turn = 0; this.strokes = 0; this.blending = 1; this.queue = null; this.blade = undefined; this.flowing = null; this.flareT = 1;
-      this.boiling = desc.vessel === 'pot'; this.frying = desc.vessel === 'wok' && desc.verb === 'fry'; if (this.frying || this.boiling || this.saucy) { this.fizz = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 6, 0, TAU, 0, Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: this.boiling ? '#fff8e6' : this.saucy ? '#d4ae7a' : '#f3c56a', roughness: 0.08, transparent: true, opacity: this.saucy ? 0.42 : 0.55, depthWrite: false }), this.saucy ? 56 : 110); this.fizz.frustumCulled = false; this.fizz.visible = false; this.hero.add(this.fizz); } else this.fizz = null;
+      this.boiling = desc.vessel === 'pot' && desc.verb !== 'steam'; this.frying = desc.vessel === 'wok' && desc.verb === 'fry'; if (this.frying || this.boiling || this.saucy) { this.fizz = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 6, 0, TAU, 0, Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: this.boiling ? '#fff8e6' : this.saucy ? '#d4ae7a' : '#f3c56a', roughness: 0.08, transparent: true, opacity: this.saucy ? 0.42 : 0.55, depthWrite: false }), this.saucy ? 56 : 110); this.fizz.frustumCulled = false; this.fizz.visible = false; this.hero.add(this.fizz); } else this.fizz = null;
       if (['wok', 'pan'].includes(desc.vessel) && !this.frying) { const wok = desc.vessel === 'wok', o = this.pool = new Oil(this.ground().G, wok ? 0.74 : 0.8, wok ? 1.12 : 1.2, wok ? 1.72 : 1.36, !wok); v.group.add(o.group); if (desc.oil || !desc.needsOil && desc.verb !== 'sear') { o.pour(false); if (this.blended) o.soak(false); } } // drawn from the start, so that nothing has to be prepared when it is poured
       if (this.saucy) { this.broth = new Sauce(this.ground().G, 1.25, v.z ?? 0, broth()); v.group.add(this.broth.group); }
       if (this.frying) { // under an omelette
@@ -644,8 +644,8 @@ export class Kitchen {
   /** The pieces themselves; again when their scanned model comes in. They hang on the vessel, so they tilt with it. */
   fill(b) {
     const whole = b.whole = SLAB.includes(this.desc.verb) && ITEMS[b.id]?.[1] === 'slab', egg = b.id === 'egg', inMortar = this.desc.vessel === 'mortar', [geo, m, n0, s, lie = LIE(b.id)] = whole ? ((w) => [w[0], w[1], 1, w[2], LIE(b.id)])(wholeCut(b.id)) : egg ? flakes() : SLAB.includes(this.desc.verb) && b.id === 'garlic' ? [half(), halfMat().clone(), 6, [0.15, 0.17, 0.18]] : inMortar ? mortarBits(b.id, b.stage ?? 0, b.id in (this.desc.cutScales ?? {})) : bitsOf(b.id), cs = inMortar && (b.stage ?? 0) > 0 ? 1 : (this.desc.cutScales?.[b.id] ?? 1), n = whole ? 1 : n0 < 60 ? Math.round(n0 * manyOf(cs)) : n0, im = new THREE.InstancedMesh(geo, whole ? m : living(m, b.id, this.desc.vessel === 'pot', this.soy), n); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; this.vessel.group.add(im);
-    const rice = ITEMS[b.id]?.[1] === 'rice'; if (b.im) { b.im.removeFromParent(); b.im.material.dispose(); b.im.dispose(); }
-    Object.assign(b, { im, lie, S: Array.isArray(s) ? s : [s, s, s], rad: rice ? 0.024 : girth(geo, s) * (ITEMS[b.id]?.[1] === 'noodle' && b.id !== 'sprout' ? 0.5 : 1), reach: egg ? 0 : reachOf(geo, Array.isArray(s) ? s : [s, s, s]), soak: soak(b.id) });
+    const rice = ITEMS[b.id]?.[1] === 'rice' && b.id !== 'sticky_rice'; if (b.im) { b.im.removeFromParent(); b.im.material.dispose(); b.im.dispose(); }
+    Object.assign(b, { im, lie, S: Array.isArray(s) ? s : [s, s, s], rad: rice ? 0.024 : girth(geo, s) * (b.id === 'sticky_rice' ? 0.46 : ITEMS[b.id]?.[1] === 'noodle' && b.id !== 'sprout' ? 0.5 : 1), reach: egg ? 0 : reachOf(geo, Array.isArray(s) ? s : [s, s, s]), soak: soak(b.id) });
     if (cs !== 1 && !b.pool && !egg && !rice && !strands(b)) { b.S = b.S.map((x) => x * cs); b.rad *= cs; b.reach *= cs; }
     if (this.desc.vessel === 'wok' && !b.pool && !egg && b.reach > 0.13 && n0 < 60 && !strands(b)) { b.S = b.S.map((x) => x * 0.8); b.rad *= 0.8; b.reach *= 0.8; } this.flowing = null; const old = b.heat === 1, sauced = old && this.desc.done.some((r) => r === 'sauce_mix');
     const had = b.list; b.list = [...Array(n)].map(() => ({ wait: Math.random() * 0.25, ph: Math.random() * 6, size: RAW[b.id] ? lumpSize(Math.random()) : 0.84 + Math.random() * 0.32, long: rice ? lengthOf(Math.random()) : 1, hue: (Math.random() - 0.5) * 0.12, light: 0.8 + Math.random() * 0.3, up: 1, s: Math.random(), lag: Math.random(), sauce: sauced ? 1 : 0, fly: 0, roll: ITEMS[b.id]?.[1] === 'noodle' ? (b.id === 'sprout' ? 0.3 : 0.06) : lie.soft ? 0.3 : 1 }));
@@ -712,7 +712,7 @@ export class Kitchen {
     const v = this.vessel; this.wake(); const f = this.flowing; f.quiet = 0;
     for (const b of this.bits) { if (b.pool || b.t < 1) continue; if (b.sheet) this.tearEgg(b); }
     if (finger !== undefined) { f.to = finger; f.held = 0.12; f.left = 0; return; }
-    this.strokes++; const sauce = this.bits.find((b) => b.pool && !b.firm && this.desc.vessel !== 'bowl' && b.t > 0.8), coat = this.bits.find((b) => b.pool && !b.firm); if (coat) this.soy.set(ITEMS[coat.id][2]).lerp(AMBER, 0.42);
+    this.strokes++; const sauce = this.bits.find((b) => b.pool && !b.firm && this.desc.vessel !== 'bowl' && b.t > 0.8), coat = this.bits.find((b) => b.pool && !b.firm); if (coat) this.soy.set(ITEMS[coat.id][2]).lerp(AMBER, coat.id === 'coco_sauce' ? 0 : 0.42);
     if (coat) for (const b of this.bits) if (!b.pool) for (const p of b.list) p.soak = Math.min(0.9, (p.soak ?? p.sauce) + 0.1 + p.lag * 0.32);
     this.seasoned();
     if ((coat || this.coat) && this.desc.vessel === 'wok' && this.desc.stays?.length) { if (this.pool && !this.pool.sinking) this.pool.soak(); this.soy.lerp(BLENDED, 0.45); }
