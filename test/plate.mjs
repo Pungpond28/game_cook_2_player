@@ -1,13 +1,15 @@
 // Turns a top-down picture of a finished plate into the game's plate: finds the rim, cuts the table away, makes the rim a true circle.
 // node test/plate.mjs <picture> <dish> [x0,y0,x1,y1 = where something green hangs over the rim]
+// An oval plate (or a rim it cannot find by itself): RIM_AT=x,y,a,b,degrees in picture pixels, a = the longer half. The picture then keeps its
+// shape and its slant: the longer half reaches the game's plate edge, the shorter one stays shorter.
 // Writes public/plate/<dish>.webp (on the table, 2048) and public/dish/<dish>.webp (menu card, 384).
 import sharp from 'sharp';
-const [src, id, over] = process.argv.slice(2), N = 2048, ROOM = 1.04, IN = 2.5, RIM = N / 2 / ROOM;
+const [src, id, over] = process.argv.slice(2), N = 2048, ROOM = 1.04, IN = 2.5, RIM = N / 2 / ROOM, OWN = process.env.RIM_AT?.split(',').map(Number);
 const { data: a, info: { width: W, height: H } } = await sharp(src).removeAlpha().raw().toBuffer({ resolveWithObject: true });
 const at = (x, y, c) => a[(Math.min(H - 1, Math.max(0, y)) * W + Math.min(W - 1, Math.max(0, x))) * 3 + c];
 // 1. the rim: along each ray, the strongest step near the outside
 let e = { x: W / 2, y: H / 2, a: W * 0.477, b: H * 0.477 }, left = 0;
-for (let pass = 0; pass < 4; pass++) {
+for (let pass = OWN ? 4 : 0; pass < 4; pass++) {
   const pts = [], reach = pass ? 0.012 : 0.022;
   for (let d = 0; d < 360; d += 2) {
     const t = d * Math.PI / 180, v = [], n = Math.round(e.a * reach);
@@ -23,13 +25,15 @@ for (let pass = 0; pass < 4; pass++) {
     const off = ([x, y]) => Math.abs(Math.hypot((x - e.x) / e.a, (y - e.y) / e.b) - 1) * e.a, sorted = pts.map(off).sort((p, q) => p - q), lim = Math.max(2, sorted[Math.floor(sorted.length * 0.6)] * 2); use = pts.filter((p) => off(p) < lim); left = [use.length, pts.length, +sorted[Math.floor(sorted.length / 2)].toFixed(2)];
   }
 }
-console.log('rim', Object.fromEntries(Object.entries(e).map(([k, v]) => [k, +v.toFixed(1)])), 'rays used/found, middle miss px', left.join(' '));
+let turn = 0, flat = 1; if (OWN) { const [x, y, a, b, deg = 0] = OWN; e = { x, y, a, b: a }; flat = b / a; turn = deg * Math.PI / 180; }
+const far = (u, w) => { const c = Math.cos(turn), s = Math.sin(turn), p = u * c + w * s, q = (w * c - u * s) / flat, h = Math.hypot(p, q); return h && Math.hypot(u, w) * (1 - 1 / h); }; // how far outside the rim, in half widths
+console.log('rim', Object.fromEntries(Object.entries(e).map(([k, v]) => [k, +v.toFixed(1)])), 'rays used/found, middle miss px', OWN ? 'given, ' + flat.toFixed(4) + ' oval' : left.join(' '));
 // 2. resample so that the rim is a circle of radius RIM
 const rgb = Buffer.alloc(N * N * 3), solid = new Uint8Array(N * N), box = over?.split(',').map(Number);
 for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
   const u = (x + 0.5 - N / 2) / RIM, w = (y + 0.5 - N / 2) / RIM, sx = e.x + u * e.a - 0.5, sy = e.y + w * e.b - 0.5, x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0, i = y * N + x;
   for (let c = 0; c < 3; c++) rgb[i * 3 + c] = Math.round((at(x0, y0, c) * (1 - fx) + at(x0 + 1, y0, c) * fx) * (1 - fy) + (at(x0, y0 + 1, c) * (1 - fx) + at(x0 + 1, y0 + 1, c) * fx) * fy);
-  const inside = Math.hypot(u, w) * RIM < RIM - IN, r = rgb[i * 3], g = rgb[i * 3 + 1], b = rgb[i * 3 + 2];
+  const inside = far(u, w) * RIM < -IN, r = rgb[i * 3], g = rgb[i * 3 + 1], b = rgb[i * 3 + 2];
   solid[i] = inside || (box && sx > box[0] && sy > box[1] && sx < box[2] && sy < box[3] && sx >= 1 && g > r + 12 && g > b + 12 && g > 45) ? 1 : 0;
 }
 if (box) { // only green that is joined to the plate, holes closed

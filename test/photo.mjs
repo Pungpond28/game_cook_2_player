@@ -27,7 +27,7 @@ let s = await p.state(); ok(s.done && s.seen === 0 && s.pitch === 1.38, `covers 
 const src = sharp(`public/plate/${dish}.webp`).removeAlpha().raw(), { data, info } = await src.toBuffer({ resolveWithObject: true });
 const at = (d, w, x, y, n) => { const t = [0, 0, 0]; let c = 0; for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const k = ((y + j) * w + x + i) * 3; t[0] += d[k]; t[1] += d[k + 1]; t[2] += d[k + 2]; c++; } return t.map((v) => v / c); };
 async function colours(turn) {
-  const pts = [[.35, .4], [.65, .4], [.5, .55], [.35, .7], [.65, .7], [.5, .25], [.5, .06]];
+  const pts = [[.35, .4], [.65, .4], [.5, .55], [.35, .7], [.65, .7], [.5, .25], [.06, .5]];
   const xy = await p.evaluate(async ([t, L]) => { const T = await import('three'), k = cook.kitchen; k.plate.rotation.y = t; k.stale = true; for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame); k.plate.updateWorldMatrix(true, true); const b = k.canvas.getBoundingClientRect(); return L.map(([u, v]) => { const q = new T.Vector3(u - .5, .5 - v, 0).applyMatrix4(k.photo.plane.matrixWorld), a = q.clone().project(k.cam); return [b.x + (a.x + 1) / 2 * b.width, b.y + (1 - a.y) / 2 * b.height]; }); }, [turn, pts]);
   const buf = await p.screenshot({ path: `${out}/turn${Math.round(turn * 57.3)}.png` }), shot = await sharp(buf).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   return pts.map(([u, v], i) => { const a = at(data, info.width, Math.round(u * info.width), Math.round(v * info.height), 12), b = at(shot.data, shot.info.width, Math.round(xy[i][0]), Math.round(xy[i][1]), 2); return Math.round(Math.max(...a.map((c, j) => Math.abs(c - b[j])))); });

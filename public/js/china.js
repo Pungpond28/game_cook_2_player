@@ -24,6 +24,7 @@ const STYLES = {
   stone: { well: '#4a555c', rim: '#434e56', wave: 0, line: 0, rough: 0.42, paint(x, r) { grain(x, 9000, ['#1f272c', '#7d8a90', '#8f7f66'], r); } },
   celadon: { well: '#b4c0a4', rim: '#a6b596', wave: 0.02, n: 4, line: 6, paint(x, r) { for (let i = 0; i < 22; i++) { const a = ((i + r() * 0.5) / 22) * W, y = H * (0.35 + r() * 0.35), t = r() * TAU; for (const [d, L] of [[0, 92], [0.8, 66], [-0.8, 66]]) leaf(x, a, y, t + d, L, 17, i % 2 ? '#4f6b45' : '#6b855a', '#8fa27c'); } } },
   cream: { well: '#e9e2d2', rim: '#e4dccb', wave: 0, line: 6, paint(x) { x.fillStyle = '#2f4668'; for (let i = 0; i < 64; i++) { const a = ((i + 0.5) / 64) * W; leaf(x, a - 22, H / 2, 0, 44, 13, '#2f4668'); x.fillStyle = GOLD; x.beginPath(); x.arc(a + 32, H / 2, 5, 0, TAU); x.fill(); } x.fillRect(0, H / 2 - 40, W, 3); x.fillRect(0, H / 2 + 38, W, 3); } },
+  onyx: { well: '#141312', rim: '#161514', wave: 0, line: 6, edge: '#1b1a18', rough: 0.3, oval: 0.847, paint() {} },
   ivory: { well: '#f4f0e6', rim: '#efeae0', wave: 0, line: 0, edge: '#dfd8ca', paint(x) { for (let i = 0; i < 60; i++) { const a = (i / 60) * W, w = W / 60, g = x.createLinearGradient(a, 0, a + w, 0); g.addColorStop(0, 'rgba(168,158,140,0.16)'); g.addColorStop(0.5, 'rgba(255,255,255,0.22)'); g.addColorStop(1, 'rgba(168,158,140,0.16)'); x.fillStyle = g; x.fillRect(a, 14, w, H - 28); } } },
 };
 const rimMap = (id) => {
@@ -50,7 +51,7 @@ function chinaPlateOf(id) {
     return { well: turned(WELL, f), rim: turned(RIM, f), under: turned([[R, 0.29], [1.95, 0.17], [1.6, 0.07], [1.45, 0.05], [1.4, 0], [1.32, 0], [1.28, 0.04], [0.001, 0.04]], f), edge: new THREE.TubeGeometry(edge, 360, 0.026, 8, true) };
   });
   const m = once('m' + id, () => { const rustic = !!s.rough, o = { roughness: rough, clearcoat: rustic ? 0.16 : 0.72, clearcoatRoughness: rustic ? 0.44 : 0.14, side: THREE.DoubleSide, envMapIntensity: rustic ? 0.85 : 1.05 }; return { well: new THREE.MeshPhysicalMaterial({ ...o, color: s.well }), rim: new THREE.MeshPhysicalMaterial({ ...o, map: rimMap(id) }), edge: s.edge ? new THREE.MeshStandardMaterial({ color: s.edge, roughness: 0.5 }) : new THREE.MeshStandardMaterial({ color: '#d9a64e', metalness: 0.9, roughness: 0.26 }) }; });
-  add(g, e.well, m.well); add(g, e.rim, m.rim); add(g, e.under, m.well); add(g, e.edge, m.edge); for (const o of g.children) o.scale.set(FIT, 1, FIT); return g;
+  add(g, e.well, m.well); add(g, e.rim, m.rim); add(g, e.under, m.well); add(g, e.edge, m.edge); for (const o of g.children) o.scale.set(FIT, 1, FIT * (s.oval ?? 1)); g.userData.oval = s.oval ?? 1; return g;
 }
 // A square of banana leaf laid in the middle.
 export const leafSquare = () => once('leafsq', () => { const e = new THREE.PlaneGeometry(2.62, 2.62, 30, 30), p = e.attributes.position;

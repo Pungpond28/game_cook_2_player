@@ -28,7 +28,7 @@ import { wholeCut, half, halfMat } from './steak.js';
 import { tagged, withTones } from './tone.js';
 import { dishOfLook } from './plating.js';
 import { makeTongs } from './tongs.js';
-import { photoOf, photoPlane, photoLight, photoCard } from './photo.js';
+import { PHOTOS, photoOf, photoPlane, photoLight, photoCard } from './photo.js';
 
 import { PLATE_R } from './china.js';
 import { TOMYUM_BROTH } from './tomyum.js';
@@ -992,7 +992,7 @@ export class Kitchen {
     this.photo?.light.removeFromParent(); this.photo = null; const d = this.desc, s = this.photos === false ? null : photoOf(this.dish); if (!s || !['plate', 'dish'].includes(d.kind)) return;
     if (!s.ready) { s.wait.then(() => { if (s.ready && this.desc === d && this.plate && !this.photo) { this.photoFrom ||= performance.now(); this.layPhoto(); this.arrange(); } }); return; }
     if (d.kind !== 'dish' || d.undone) return;
-    const food = this.plate.children.slice(1).filter((o) => o !== this.plateShadow), plane = photoPlane(s, d.extra?.burn), light = photoLight(); this.plate.add(plane); this.hero.add(light);
+    const food = this.plate.children.slice(1).filter((o) => o !== this.plateShadow), plane = photoPlane(s, d.extra?.burn), light = photoLight(this.plate.children[0].userData.oval); this.plate.add(plane); this.hero.add(light);
     this.photo = { food, plane, light, tex: s.tex, done: false };
   }
   fadePhoto() {
@@ -1015,5 +1015,5 @@ export class Kitchen {
   }
   itemPic(id) { return this.thumb('i' + id, () => makeItem(id), 128); }
   saucePic(id) { return this.thumb('s' + id, () => makeBottle(id), 192); }
-  dishPic(key, look, foods, garnish) { const s = photoOf(key); if (s?.ready) return photoCard(s); return this.thumb('d' + key, () => makePlate(look, foods, garnish), 384, key === 'somtam' ? { up: 0.95, back: 0.3, light: 1, env: 0.22, dish: key } : {}); } // only for test/bake.mjs; the game shows the files in public/dish
+  dishPic(key, look, foods, garnish) { const s = photoOf(key); if (s?.ready) return photoCard(s); return this.thumb('d' + key, () => makePlate(look, foods, garnish), 384, Object.hasOwn(PHOTOS, key) ? { up: 0.95, back: 0.3, light: 1, env: 0.22, dish: key } : {}); } // only for test/bake.mjs; the game shows the files in public/dish
 }
