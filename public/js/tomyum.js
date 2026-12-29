@@ -170,8 +170,8 @@ export function tomyumPlate(g, foods, garnish, { heap, crust, topUV, ripple }) {
   deep.name = 'leaf'; g.add(tagged(deep, 'tool:broth'));
   const G = levelled(groundOf(g), 0.2); for (const o of g.children) G.seen.add(o);
 
-  const whole = foods.includes('shrimp') && partsOf('river_prawn'), prawns = !!whole?.prawn1; // then what is in the soup lies in it, beside them
-  if (foods.includes('shrimp')) {
+  const both = foods.includes('shrimp') || foods.includes('river_prawn'), whole = both && partsOf('river_prawn'), prawns = !!whole?.prawn1; // then what is in the soup lies in it, beside them
+  if (both) {
     const p = pieceOf('shrimp', true);
     if (prawns) for (const [key, x, z] of WHOLE) lay(g, G, key, 'river_prawn', kept('whole_' + key, () => whole[key].clone().translate(-x, 0, -z)), [kept('river_m', () => { const m = whole[key].userData.mat.clone(); m.color.set('#e8cfcf'); m.roughness = 1; m.envMapIntensity = 0.8; return m; })], place(key, { x, z, turn: 0, size: 1, y: 0 }), [1, 1, 1], 0, SEA);
     else if (p) for (const [key, x, z, turn, size] of PRAWNS) lay(g, G, key, 'shrimp', p[0], [boiled(p[1])], place(key, { x, z, turn, size }), [1, 1, 1], 0, SEA);
@@ -179,7 +179,7 @@ export function tomyumPlate(g, foods, garnish, { heap, crust, topUV, ripple }) {
   }
   const caps = foods.includes('mushroom') ? Object.values(partsOf('champignon') ?? {}) : [];
   if (caps.length) CAPS.forEach(([key, x, z, turn, lean, size, y, roll], i) => { const c = caps[i % caps.length]; lay(g, G, key, 'mushroom', kept('cap' + i, () => { const e = flat('cap', c).clone(); e.computeBoundingBox(); const b = e.boundingBox, m = b.getCenter(new THREE.Vector3()), l = 1 / (b.max.x - b.min.x); return e.translate(-m.x, -m.y, -m.z).scale(l, 0.4 / (b.max.y - b.min.y), l); }), [kept('cap_m', () => { const m = c.userData.mat.clone(); m.color.set('#dcb48a'); return m; })], place(key, { x, z, turn, size, y: prawns ? y : undefined, roll: prawns ? roll : undefined }), [1, 1, 1], lean, SEA + 0.05, undefined, prawns); });
-  for (const id of foods) if (!['shrimp', 'lemongrass', 'galangal', 'kaffir', 'chili', caps.length && 'mushroom'].includes(id)) heap(g, id, 0.8, 1.2, SEA, 0.12, 'tomyum', 1.35, { float: SEA });
+  for (const id of foods) if (!['shrimp', 'river_prawn', 'lemongrass', 'galangal', 'kaffir', 'chili', caps.length && 'mushroom'].includes(id)) heap(g, id, 0.8, 1.2, SEA, 0.12, 'tomyum', 1.35, { float: SEA });
   groundOf(g);
   for (const [key, id, x, z, turn, lean, size, long, y, roll] of SLICES) if (foods.includes(id)) lay(g, G, key, id, sliced(topUV), [face(id)], place(key, { x, z, turn, size, y: prawns ? y : undefined, roll: prawns ? roll : undefined }), [long, 0.5, 1], lean, SEA, undefined, prawns, 0.3);
   const leaf = foods.includes('kaffir') && pieceOf('kaffir', true);

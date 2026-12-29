@@ -163,7 +163,7 @@ const surface = (id, key, o) => { const map = tileOf(id); if (!map) return null;
 const TRIM = { ham: [2, 0.58], chinese_sausage: [1.9, 0.55], sausage: [2, 0.55], chashu: [1.3, 0.72], garlic: [2, 0.45], onion: [1.9, 0.48], shallot: [1.5, 0.62], bell: [1.9, 0.48], spring_onion: [3, [0.74, 0.44, 0.74]], chive: [3, [0.6, 0.44, 0.6]], lemongrass: [1.7, [0.72, 0.4, 0.72]], chili: [1.8, 0.6], green_chili: [1.8, 0.6], long_bean: [1.4, 0.74], sprout: [1.6, 0.7],
   morning_glory: [1.5, 0.7], kale: [1.3, 0.75], baby_corn: [1.4, 0.8], shiitake: [1.3, 0.75], basil: [1.4, 0.78], sweet_basil: [1.4, 0.78], tofu: [1.7, 0.74], squid: [1.4, 0.7], crab: [1.3, 0.72], fish_ball: [1.2, 0.85],
   eggplant: [1.6, 0.62], avocado: [1.5, 0.62], pumpkin: [1.6, 0.62], potato: [2, 0.5], lime: [1, 0.62], tomato: [1.1, 0.8], peas: [2.2, 0.45], peanut: [1.8, 0.55], cashew: [1.2, 0.78], strawberry: [1.2, 0.8], papaya: [1.7, [0.5, 0.72, 0.5]], mushroom: [1.2, 0.85],
-  galangal: [1, 0.8], carrot: [1.6, 0.62], cucumber: [1, 0.85], egg: [2.6, 0.5], rice: [0.95, [0.76, 0.76, 0.86]], brown_rice: [0.95, [0.76, 0.76, 0.86]] };
+  galangal: [1, 0.8], ginger: [1, 0.8], carrot: [1.6, 0.62], cucumber: [1, 0.85], egg: [2.6, 0.5], rice: [0.95, [0.76, 0.76, 0.86]], brown_rice: [0.95, [0.76, 0.76, 0.86]] };
 const TRIMS = { slab: [2, 0.54], mince: [1.9, 0.56] };
 export const blockShape = (id) => (meatMat(id, 'face') ? [barGeo(), meatMat(id, 'face')] : null);
 /** The pieces of one meat as they were cut on the board: half their size each way, thinnest first. Nothing for foods that are not cut from a block. */

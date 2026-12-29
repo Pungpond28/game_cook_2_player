@@ -271,6 +271,7 @@ function card() {
   const v = S.v, { task, answer } = v.recipe, picks = picksOf(answer), peek = v.phase === 'cook', raw = dishById(task.dish).steps;
   const fact = (key, text, img = '') => (task.ask.includes(key) ? `<b>${img}${text}</b>` : `<span>${text}</span>`);
   const say = (key) => describe(task, picks, key).say(answer[key]), name = (ref) => refName(task, picks, ref), shot = (ref) => pic('i:' + resolve(task, picks, ref));
+  const whole = (id) => (dishById(task.dish).whole?.[id] ? ` ${dishById(task.dish).whole[id]}` : ''); // goes in as it is, so nobody counts it on the board
   const sauce = (id) => fact(`sauce:${id}`, `${sauceName(id)} ${answer[`sauce:${id}`]} ช้อน`, pic('s:' + id));
   const facts = (s, i) => ({
     pick: () => raw[i].slice(1).map((x) => fact(`slot:${x}`, `<small>${dishById(task.dish).slots[x][0]}</small> ${name('@' + x)}`, shot('@' + x))),
@@ -282,7 +283,7 @@ function card() {
       const groups = raw[i][6].sauces.map(resolveG), pour = (g) => `<small>${g.title}</small> ${g.ids.map(sauce).join(' ')}`;
       const plainItems = items.filter((x) => !groups.some((g) => g.ref === x));
       const fire = `${i}:heat` in answer ? fact(`${i}:heat`, `${s.stays ? 'เปลี่ยนเป็น' : ''}${HEATS[answer[`${i}:heat`]]}`, ICON.heat) : ''; // food that is cooking already gets its sauce first, then the other fire
-      return [s.hot ? fact(s.hot, `${HEATS[answer[s.hot]]} จนควันขึ้น`, ICON.heat) : s.stays ? '' : fire, s.oil ? '<span>ใส่น้ำมัน</span>' : '', order ? `<b class="chain">${items.map((x) => `<em>${shot(x)}${name(x)}</em>`).join('')}</b>` : plainItems.length ? `<span>ใส่ ${plainItems.map(name).join(', ')}</span>` : '',
+      return [s.hot ? fact(s.hot, `${HEATS[answer[s.hot]]} จนควันขึ้น`, ICON.heat) : s.stays ? '' : fire, s.oil ? '<span>ใส่น้ำมัน</span>' : '', order ? `<b class="chain">${items.map((x) => `<em>${shot(x)}${name(x)}${whole(x)}</em>`).join('')}</b>` : plainItems.length ? `<span>ใส่ ${plainItems.map((x) => name(x) + whole(x)).join(', ')}</span>` : '',
         s.hot && s.heat ? fact(s.heat, `ลดเป็น${HEATS[answer[s.heat]]}`, ICON.heat) : '', s.eggs ? fact(s.eggs, say(s.eggs), pic('i:egg')) : '', ...groups.filter((g) => !g.late).map(pour), s.stays ? fire : '',
         fact(s.count, count, VERBS[s.verb].timed ? ICON.time : s.verb === 'pound' ? ICON.pound : ICON.cook), s.side ? fact(s.side, `ด้านละ ${minutes(answer[s.side], s.verb)}`, ICON.time) : '', ...groups.filter((g) => g.late).map(pour)];
     },

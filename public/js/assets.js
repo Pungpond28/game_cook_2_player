@@ -18,7 +18,7 @@ export const SCANS = {
   garlic: { at: [[-0.3, -0.15, 0.72, 0], [0.36, 0.15, 0.62, 1.4]] }, shallot: { at: [[-0.38, -0.1, 0.62, 0], [0.1, -0.34, 0.56, 2], [0.32, 0.22, 0.6, 1, 1.2]] }, onion: { at: one },
   bell: { at: [[0, 0, 0.85, 0.4]] },
   chive: { file: 'spring_onion', tint: '#a9c98c', at: [[-0.16, 0, 1.15, 0.5, LIE], [0.04, 0.02, 1.2, 0.35, LIE], [0.22, 0, 1.1, 0.6, LIE]] }, spring_onion: { at: [[-0.16, 0, 1.15, 0.5, LIE], [0.04, 0.02, 1.2, 0.35, LIE], [0.22, 0, 1.1, 0.6, LIE]] }, lemongrass: { tint: '#fff0b4', at: [[-0.14, 0, 1.2, 0.5, LIE], [0.12, 0.02, 1.2, 0.35, LIE]] },
-  galangal: { at: one }, carrot: { at: [[-0.17, 0, 1.05, 0.55], [0.2, 0.04, 1, 0.35]] }, cucumber: { bit: 'cucumber_slice', at: [[0, -0.15, 1, 0.5], [0.05, 0.18, 0.95, 0.35]] }, purple_eggplant: { at: [[-0.2, 0, 1.05, 0.5], [0.22, 0.04, 1, 0.3]] },
+  galangal: { at: one }, ginger: { file: 'galangal', tint: [1.05, 0.9, 0.55], at: one }, carrot: { at: [[-0.17, 0, 1.05, 0.55], [0.2, 0.04, 1, 0.35]] }, cucumber: { bit: 'cucumber_slice', at: [[0, -0.15, 1, 0.5], [0.05, 0.18, 0.95, 0.35]] }, purple_eggplant: { at: [[-0.2, 0, 1.05, 0.5], [0.22, 0.04, 1, 0.3]] },
   papaya: { tint: [0.7, 0.98, 0.42], at: [[0, 0, 0.95, 0.35]] }, mango: { at: [[0, 0, 0.9, 0.35]] }, potato: { at: [[-0.2, -0.2, 0.75, 0.3], [0.28, 0.3, 0.65, -0.4]] }, tomato: { bit: 'tomato_slice', at: [[-0.28, -0.15, 0.82, 0], [0.42, 0.24, 0.7, 1]] }, lime: { bit: 'lime_half', at: one },
   mushroom: { tint: '#d8cfc4', at: [[-0.32, -0.25, 0.42, 0], [0.32, -0.2, 0.45, 1], [-0.2, 0.32, 0.45, 2], [0.38, 0.36, 0.4, 3], [0.02, 0.02, 0.4, 4]] }, shiitake: { at: [[-0.28, -0.12, 0.72, 0.3], [0.36, 0.2, 0.65, -0.5, -0.9]] },
   basil: { bit: 'sweet_basil_leaf', at: [[0, 0, 0.9, 0]] }, mint: { at: [[-0.25, 0, 0.85, 0.4, LIE - 0.15], [0.25, 0.05, 0.85, -0.4, LIE - 0.2]] }, kaffir: { file: 'lemon_leaf', at: [[-0.02, -0.15, 0.95, 0.3, LIE - 0.12], [0.06, 0.2, 0.85, 2.8, LIE - 0.12]] },
@@ -60,7 +60,7 @@ function fetchFile(name) {
 /** Ask for the models of these items; resolves when each has arrived or failed. */
 export const loadModels = (ids) => Promise.all([...[...new Set(ids.filter((id) => SCANS[id]).flatMap((id) => [fileOf(id), bitOf(id)]))].map(fetchFile), ...ids.filter((id) => TILES.has(id)).map(fetchTile)]);
 // Close-ups of the scans' surfaces, for cut meat and for whole vegetables under the knife. Mirrored where they repeat, so no seam shows.
-const TILES = new Set(['pork', 'chicken', 'beef', 'salmon', 'tuna', 'duck', 'ham', 'cucumber', 'carrot', 'lime', 'mango', 'potato', 'onion', 'papaya', 'sweet_potato', 'pumpkin', 'shallot', 'strawberry', 'cabbage', 'galangal']);
+const TILES = new Set(['pork', 'chicken', 'beef', 'salmon', 'tuna', 'duck', 'ham', 'cucumber', 'carrot', 'lime', 'mango', 'potato', 'onion', 'papaya', 'sweet_potato', 'pumpkin', 'shallot', 'strawberry', 'cabbage', 'galangal', 'ginger']);
 const tiles = new Map(), pictures = new THREE.TextureLoader();
 function fetchTile(id) {
   if (!tiles.has(id)) { const t = { map: null }; tiles.set(id, t); t.wait = patient(() => pictures.loadAsync(`./models/t_${id}.webp`)).then((m) => { m.colorSpace = THREE.SRGBColorSpace; m.wrapS = m.wrapT = THREE.MirroredRepeatWrapping; m.anisotropy = 4; t.map = m; for (const f of listeners) f([id]); }).catch((e) => console.warn('tile', id, e?.message)); }

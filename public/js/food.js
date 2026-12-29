@@ -308,7 +308,7 @@ const CRUSH_TONES = {
   garlic: { skin: ['#f5e8c8', '#e8cf94', '#faf2dc'], inner: '#dec07c' },
   shallot: { skin: ['#9c385a', '#c96f8e', '#ecd4df'], inner: '#f3e3ea' },
   lemongrass: { skin: ['#b6c674', '#d8e0a4', '#8ea352'], inner: '#eff2d4' },
-  galangal: { skin: ['#d6b482', '#ebd4ae', '#b9925c'], inner: '#f5ead2' },
+  galangal: { skin: ['#d6b482', '#ebd4ae', '#b9925c'], inner: '#f5ead2' }, ginger: { skin: ['#d2b06a', '#e4c98c', '#a98444'], inner: '#f3df9a' },
   peanut: { skin: ['#c98d4b', '#e6c690', '#9f6830'], inner: '#f3dfb8' },
   dried_shrimp: { skin: ['#e47644', '#f2a472', '#c85a2d'], inner: '#f7c29c' },
   long_bean: { skin: ['#448a30', '#69ab4c', '#336c23'], inner: '#b9d88e' },
