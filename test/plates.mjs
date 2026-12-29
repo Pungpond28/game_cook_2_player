@@ -27,7 +27,7 @@ for (const d of DISHES.filter((x) => !only || only.split(',').includes(x.id))) {
     let id = 0; const names = [];
     g.traverse((o) => { if (!o.isMesh || !o.visible) return; const base = new T.Matrix4().multiplyMatrices(inv, o.matrixWorld); if (!o.isInstancedMesh) { let q = o; while (q && !q.userData.put) q = q.parent; if (q && !/^(flakes|seeds|nuts)$/.test(q.userData.put)) names[id] = q.userData.put; raster(o.geometry, base, id++); return; } for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); if (Math.abs(M.determinant()) < 1e-9) continue; names[id] = o.name || 'bits'; raster(o.geometry, M.premultiply(base), id++); } });
     const r = { n: 0, air: 0, max: 0, half: 0 };
-    for (let i = 0; i < id; i++) { if (!names[i]) continue; r.n++; const gaps = []; for (const [k, y] of own[i]) { const e = cells.get(k); let top = -9; for (let j = 0; j < e.length; j += 2) if (e[j + 1] !== i && e[j] < y + 0.06 && e[j] > top) top = e[j]; gaps.push(y - top); } gaps.sort((x, y) => x - y); if (gaps[0] > 0.04) { r.air++; if (process.env.ZOOM) (r.who ??= []).push(names[i]); } r.max = Math.max(r.max, gaps[0]); if (gaps[gaps.length >> 2] > 0.12) r.half++; }
+    for (let i = 0; i < id; i++) { if (!names[i]) continue; r.n++; const gaps = []; for (const [k, y] of own[i]) { const e = cells.get(k); let top = -9; for (let j = 0; j < e.length; j += 2) if (e[j + 1] !== i && e[j] < y + 0.06 && e[j] > top) top = e[j]; gaps.push(y - top); } gaps.sort((x, y) => x - y); if (gaps[0] > 0.04) { r.air++; (r.who ??= []).push(names[i]); } r.max = Math.max(r.max, gaps[0]); if (gaps[gaps.length >> 2] > 0.12) r.half++; }
     return r;
   });
   if (!res) { bad.push(`${d.id}: no plate`); continue; } total += res.n; hang += res.air;
