@@ -199,7 +199,7 @@ test('som tam is made in the real order', () => {
 const REAL = {
   khao_pad: { order: [['garlic', 'onion', 'carrot', 'shrimp', 'egg', 'rice', 'sauce_mix', 'spring_onion']], swap: [['onion', 'carrot']], bottles: ['soy', 'sugar', 'pepper'], never: ['palm', 'pla_ra', 'coconut', 'ketchup', 'chili_sauce', 'sesame_oil'] },
   krapao: { order: [['garlic', 'chili'], ['pounded', 'pork_mince'], ['sauce_mix'], ['basil']], bottles: ['fish', 'oyster', 'soy', 'sugar'], never: ['dark_soy', 'palm', 'pepper', 'msg', 'chili_flake', 'salt', 'ketchup', 'mayo'] },
-  kai_jiao: { order: [['egg', 'pork_mince', 'spring_onion', 'shallot', 'chili'], ['egg_mix']], bottles: ['fish', 'pepper', 'oyster'], never: ['soy', 'chili_sauce', 'coconut'], swap: [['pork_mince', 'spring_onion', 'shallot', 'chili'], []] },
+  kai_jiao: { order: [['egg', 'pork_mince'], ['egg_mix']], bottles: ['fish', 'pepper', 'oyster'], never: ['soy', 'chili_sauce', 'coconut'] },
   padthai: { order: [['shallot', 'tofu', 'dried_shrimp', 'shrimp'], ['thin_noodle', 'sauce_mix', 'egg', 'sprout', 'chive']], bottles: ['tamarind', 'fish', 'palm'], never: ['sugar', 'lime_juice', 'chili_flake', 'ketchup', 'pla_ra'], swap: [['tofu', 'dried_shrimp', 'shrimp'], ['sprout', 'chive']] },
   padthai_river: { order: [['river_prawn'], ['shallot', 'tofu', 'dried_shrimp'], ['thin_noodle', 'sauce_mix', 'egg', 'sprout', 'chive']], bottles: ['tamarind', 'fish', 'palm'], never: ['sugar', 'lime_juice', 'chili_flake', 'ketchup', 'pla_ra'], swap: [[], ['tofu', 'dried_shrimp'], ['sprout', 'chive']] },
   mango_rice: { order: [['sticky_rice'], ['coco_sauce'], ['sticky_rice', 'coco_sauce']], bottles: ['coconut', 'sugar', 'salt'], never: ['palm', 'fish', 'pla_ra', 'soy', 'chili_flake'] },

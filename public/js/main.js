@@ -274,7 +274,7 @@ function card() {
   const sauce = (id) => fact(`sauce:${id}`, `${sauceName(id)} ${answer[`sauce:${id}`]} ช้อน`, pic('s:' + id));
   const facts = (s, i) => ({
     pick: () => raw[i].slice(1).map((x) => fact(`slot:${x}`, `<small>${dishById(task.dish).slots[x][0]}</small> ${name('@' + x)}`, shot('@' + x))),
-    chop: () => [counted(task, s) ? fact(s.qty, say(s.qty)) : '', s.crush ? '<span>แกะกลีบ · ปอกเปลือก · บุบ</span>' : s.cooked ? '<span>หั่นบางๆ</span>' : isShrimpStep(task, picks, s) ? '<span>ปาดหัว · แกะเปลือก · ดึงเส้นดำ</span>' : `<span>${prepOf(task, picks, s).length ? 'ปอกเปลือก · ' : ''}${cutWord(s)}ละเอียดตามใจ</span>`],
+    chop: () => [counted(task, s) ? fact(s.qty, say(s.qty)) : '', task.ask.includes(s.key) ? fact(s.key, say(s.key)) : '', s.crush ? '<span>แกะกลีบ · ปอกเปลือก · บุบ</span>' : s.cooked ? '<span>หั่นบางๆ</span>' : isShrimpStep(task, picks, s) ? '<span>ปาดหัว · แกะเปลือก · ดึงเส้นดำ</span>' : `<span>${prepOf(task, picks, s).length ? 'ปอกเปลือก · ' : ''}${task.ask.includes(s.key) ? `${cutWord(s)}เป็นแผ่น` : `${cutWord(s)}ละเอียดตามใจ`}</span>`],
     cook: () => {
       const order = s.order && task.ask.includes(s.order), items = s.order ? answer[s.order] : s.items, v = VERBS[s.verb], dn = v.doneness ? doneOf(answer[s.count], answer[s.side]) : null;
       const count = dn ? `${dn.name}${dn.th ? ` (${dn.th})` : ''}</b> <span>${dn.temp}</span> <b>พลิก ${answer[s.count]} ครั้ง` : v.min ? `${v.do} ${minutes(answer[s.count], s.verb)}${v.atLeast ? 'ขึ้นไป' : ''}` : `${v.do} ${answer[s.count]} ${v.unit}`;
@@ -287,7 +287,7 @@ function card() {
         fact(s.count, count, VERBS[s.verb].timed ? ICON.time : s.verb === 'pound' ? ICON.pound : ICON.cook), s.side ? fact(s.side, `ด้านละ ${minutes(answer[s.side], s.verb)}`, ICON.time) : '', ...groups.filter((g) => g.late).map(pour)];
     },
     season: () => [s.on ? '<span>พักนอกตู้เย็น 30 นาที · ซับให้แห้ง · ทาทั้งสองด้าน</span>' : '', ...raw[i][2].map(sauce)],
-    plate: () => [...task.steps.filter((x) => x.kind === 'plate').map(({ slot: { key } }) => fact(key, name(answer[key]), shot(answer[key]))), dishById(task.dish).beside ? `<span>กับ${dishById(task.dish).beside}</span>` : ''],
+    plate: () => [...task.steps.filter((x) => x.kind === 'plate').map(({ slot: { key } }) => fact(key, `${name(answer[key])}${dishById(task.dish).serve?.[answer[key]] ? ` ${dishById(task.dish).serve[answer[key]]}` : ''}`, shot(answer[key]))), dishById(task.dish).beside ? `<span>กับ${dishById(task.dish).beside}</span>` : ''],
   })[s.kind]().join(' ');
   const head = (s, i) => ({ pick: () => 'เลือกของ', chop: () => (isShrimpStep(task, picks, s) ? 'เตรียมกุ้ง' : `${cutWord(s)}${name(s.item)}`), cook: () => (answer[`${i}:sauce`] && STEAK_SAUCES[answer[`${i}:sauce`]] ? `ทำ${STEAK_SAUCES[answer[`${i}:sauce`]].title}` : s.title ?? cookTitle(s.verb, s.vessel)), season: () => s.title ?? 'ปรุงรส', plate: () => 'แต่งจาน' })[s.kind]();
   let no = 0; const rows = task.steps.map((s, i) => skipped(task, picks, s) || (s.kind === 'plate' && s.slot.key !== 'garnish') ? '' /* every garnish is on one line */ : `<li><i>${++no}</i><div><h3>${head(s, i)}</h3><p>${facts(s, i)}</p></div></li>`).join('');
@@ -295,8 +295,8 @@ function card() {
 }
 const sawing = () => { const s = step(); return s?.kind === 'chop' && !s.crush && SAWN.has(resolve(S.task, S.work.picks, s.item)) && !nextPrep(S.task, S.work.picks, s, mine()); };
 const isMinceItem = (id) => ['pork_mince', 'chicken_mince', 'beef_mince'].includes(id);
-const cutWord = (s) => { const id = S.task && S.work ? resolve(S.task, S.work.picks, s.item) : s.item; return s.crush ? 'บุบ' : s.cooked ? 'หั่น' : ['papaya', 'garlic'].includes(id) || isMinceItem(id) ? 'สับ' : SAWN.has(id) ? 'เฉือน' : 'หั่น'; };
-const ASK = { pieces: 'หั่นกี่ชิ้น', eggs: 'กี่ฟอง', heat: 'ใช้ไฟแค่ไหน', order: 'ใส่อะไรก่อนหลัง' };
+const cutWord = (s) => { const id = S.task && S.work ? resolve(S.task, S.work.picks, s.item) : s.item; return s.crush ? 'บุบ' : s.cooked ? 'หั่น' : id === 'mango' ? 'ปาด' : ['papaya', 'garlic'].includes(id) || isMinceItem(id) ? 'สับ' : SAWN.has(id) ? 'เฉือน' : 'หั่น'; };
+const ASK = { pieces: 'ปาดกี่ชิ้น', eggs: 'กี่ฟอง', heat: 'ใช้ไฟแค่ไหน', order: 'ใส่อะไรก่อนหลัง' };
 const PREP_BTN = { shrimp: { head: 'ปาดหัวกุ้ง', peel: 'แกะเปลือกกุ้ง', vein: 'ผ่าหลังดึงเส้นดำ' }, garlic: { break: 'แกะกลีบกระเทียม', peel: 'ปอกเปลือกกระเทียม', crush: 'บุบกระเทียม' }, onion: { trim: 'ตัดหัวตัดท้าย', peel: 'ปอกเปลือกหอม' }, mango: { peel: 'ปอกเปลือกมะม่วง' } };
 const PREP_HINT = { shrimp: 'ปาดหัว → แกะเปลือก → ดึงเส้นดำ', garlic: 'แกะกลีบ → ปอกเปลือก → สับ', onion: 'ตัดหัวท้าย → ปอกเปลือก → หั่น', mango: 'ปอกเปลือก → หั่น' };
 /** Food that is ready for the knife can be cut from another side. */
@@ -306,7 +306,7 @@ function hints() {
   const { task, work: { at } } = S, s = task.steps[at], raw = dishById(task.dish).steps[at], out = [];
   const fact = (key, ask, free) => out.push(task.ask.includes(key) ? chip(`ถาม: ${ask}`, 'ask') : chip(free));
   if (s.kind === 'pick') { out.push(chip('ถาม: ใช้อะไร', 'ask')); if (s.slots.length < raw.length - 1) out.push(chip('อย่างอื่นเตรียมให้แล้ว')); }
-  if (s.kind === 'chop') { const id = resolve(task, S.work.picks, s.item); if (counted(task, s)) out.push(chip(`ถาม: ใช้กี่${unitOf(id)}`, 'ask')); out.push(chip(s.crush ? 'แกะกลีบ → ปอกเปลือก → บุบ' : id === 'shrimp' || nextPrep(task, S.work.picks, s, mine()) ? PREP_HINT[id] : s.cooked ? 'หั่นบางๆ ทีละชิ้น · ลากมีดไปมา หรือแตะครั้งเดียวก็ได้' : isMinceItem(id) ? 'สับกี่ทีก็ได้ แบบหยาบหรือละเอียดตามใจ · หมุนกล้องแล้วสับอีกทางได้' : SAWN.has(id) ? 'ลากมีดไปมาเพื่อเฉือน · แตะครั้งเดียวก็ได้ · หมุนกล้องแล้วเฉือนอีกทางได้' : `${cutWord(s)}กี่ทีก็ได้ สับซ้ำให้ละเอียดได้เรื่อยๆ · หมุนกล้องแล้วหั่นอีกทางได้`)); }
+  if (s.kind === 'chop') { const id = resolve(task, S.work.picks, s.item); if (counted(task, s)) out.push(chip(`ถาม: ใช้กี่${unitOf(id)}`, 'ask')); if (task.ask.includes(s.key)) out.push(chip(`ถาม: ${ASK.pieces}`, 'ask')); out.push(chip(s.crush ? 'แกะกลีบ → ปอกเปลือก → บุบ' : id === 'shrimp' || nextPrep(task, S.work.picks, s, mine()) ? PREP_HINT[id] : s.cooked ? 'หั่นบางๆ ทีละชิ้น · ลากมีดไปมา หรือแตะครั้งเดียวก็ได้' : isMinceItem(id) ? 'สับกี่ทีก็ได้ แบบหยาบหรือละเอียดตามใจ · หมุนกล้องแล้วสับอีกทางได้' : SAWN.has(id) ? 'ลากมีดไปมาเพื่อเฉือน · แตะครั้งเดียวก็ได้ · หมุนกล้องแล้วเฉือนอีกทางได้' : `${cutWord(s)}กี่ทีก็ได้ สับซ้ำให้ละเอียดได้เรื่อยๆ · หมุนกล้องแล้วหั่นอีกทางได้`)); }
   if (s.kind === 'cook') {
     const t = VERBS[s.verb], unit = t.min ? 'นาที' : t.timed ? 'วินาที' : 'ที';
     if (s.hot) fact(s.hot, 'ไฟตอนวางเนื้อ กับไฟตอนย่าง', '');

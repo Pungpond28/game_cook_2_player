@@ -37,13 +37,14 @@ export const SLICE = 1 / 15;
 /** Where a chop on `id` leaves a new cut, or null: then what lies there is chopped again. `x`: the other way, across the slices. */
 export function cutSpot(id, w, at, x, cooked) {
   if (cooked && !x) { const next = Math.min(1, ...(w.cuts ?? [])) - SLICE; return next < SLICE - 1e-6 ? null : next; }
+  if (x && id === 'mango') return null; // sliced, never diced
   const list = (x ? w.cross : w.cuts) ?? []; if (x) return placeCross(list, at); if (SAWN.has(id)) return placeCut(list, at); // across, cubes come first: only when they are all there is it minced
   const bit = ITEMS[id]?.[1] === 'mince' ? 0.06 : BIT;
   const i = list.filter((c) => c <= at).length, a = (i ? list[i - 1] : 0) + bit, b = (i < list.length ? list[i] : 1) - bit;
   return list.length >= DRAWN || b < a ? null : Math.min(b, Math.max(a, at));
 }
 /** Food that is sliced with a pulling blade. Everything else is chopped, and chopped again over what is cut already. */
-export const SAWN = new Set(['pork', 'chicken', 'beef', 'ham', 'chinese_sausage', 'sausage', 'bacon', 'chashu', 'duck', 'squid']);
+export const SAWN = new Set(['pork', 'chicken', 'beef', 'ham', 'chinese_sausage', 'sausage', 'bacon', 'chashu', 'duck', 'squid', 'mango']);
 /** A vegetable's slices get no thinner than BIT; a chop on one that thin minces that stretch of it (one of ZONES) instead, up to FINEST times to be seen. */
 export const BIT = 0.04, ZONES = 8, FINEST = 8;
 /** The same for a chop the other way, with the camera turned a quarter round: `cross` are the cuts across the first ones, which make cubes of the slices. */
@@ -97,9 +98,10 @@ export function makeRound(dishId, level, rng = Math.random) {
     if (kind === 'pick') {
       steps.push({ kind, slots: a.map((s) => { const key = `slot:${s}`; const [label, ...opts] = dish.slots[s]; fact(key); return { key, label, opts: slot(key, opts) }; }) });
     } else if (kind === 'chop') {
-      const s = { kind, item: a[0], key: `${p}pieces`, ...a[1] }, slotted = a[0][0] === '@' && a[0].slice(1);
-      if (!s.cooked && !s.only && (slotted ? dish.slots[slotted].slice(1) : [a[0]]).every((id) => QTY[id])) { // all or none: whether it is counted must not tell what was picked
-        s.qty = `${p}qty`; answer[s.qty] = between(rng, ...QTY[slotted ? answer[`slot:${slotted}`] : a[0]]); fact(s.qty);
+      const s = { kind, item: a[0], key: `${p}pieces`, ...a[1] }, slotted = a[0][0] === '@' && a[0].slice(1), many = (id) => (dish.count?.[id] ? [dish.count[id], dish.count[id]] : QTY[id]);
+      if (s.pieces) { answer[s.key] = s.pieces; delete s.pieces; fact(s.key); } // one of it, sliced into so many: the number stays off the cook's screen
+      if (!s.cooked && !s.only && (slotted ? dish.slots[slotted].slice(1) : [a[0]]).every(many)) { // all or none: whether it is counted must not tell what was picked
+        s.qty = `${p}qty`; answer[s.qty] = between(rng, ...many(slotted ? answer[`slot:${slotted}`] : a[0])); fact(s.qty);
       }
       steps.push(s);
     } else if (kind === 'cook') {
@@ -286,6 +288,7 @@ function made(task, work, answer) {
   task.steps.forEach((s, i) => {
     const w = work.st[i], reached = i < work.at;
     if (s.kind === 'cook') { if (s.order) m[s.order] = w.added.length ? w.added : undefined; m[s.count] = w.count || undefined; if (s.heat) m[s.heat] = w.heat ?? undefined; if (s.hot) m[s.hot] = w.hot; if (s.side) { const want = answer?.[s.side] ?? VERBS[s.verb].min; m[s.side] = w.sides?.reduce((a, b) => (Math.abs(b - want) > Math.abs(a - want) ? b : a)); } if (s.eggs) m[s.eggs] = w.eggs.length || undefined; }
+    if (s.kind === 'chop' && task.ask.includes(s.key)) m[s.key] = w.cuts?.length ? w.cuts.length + 1 : undefined;
     if (counted(task, s)) m[s.qty] = prepared(task, work.picks, s, w).length || undefined;
     for (const id of bottlesOf(s)) m[`sauce:${id}`] = reached || w.spoons[id] ? w.spoons[id] ?? 0 : undefined;
   });
@@ -359,7 +362,7 @@ export function describe(task, picks, key) {
   if (key.startsWith('slot:')) { const s = dishById(task.dish).slots[key.slice(5)]; return { icon: 'pick', title: s[0], say: itemName }; }
   if (key.startsWith('sauce:')) return { icon: 'season', title: sauceName(key.slice(6)), say: (v) => (v ? `${v} ช้อน` : 'ไม่ใส่') };
   const i = Number(key.split(':')[0]), s = task.steps[i], where = s.title ?? VESSELS[s.vessel], what = key.split(':')[1];
-  if (what === 'pieces') return { icon: 'chop', title: `หั่น${refName(task, picks, s.item)}`, say: (v) => `${v} ชิ้น` };
+  if (what === 'pieces') return { icon: 'chop', title: `${resolve(task, picks, s.item) === 'mango' ? 'ปาด' : 'หั่น'}${refName(task, picks, s.item)}`, say: (v) => `${v} ชิ้น` };
   if (what === 'qty') { const id = resolve(task, picks, s.item); return { icon: 'chop', title: `ใช้${itemName(id)}`, say: (v) => `${v} ${unitOf(id)}` }; }
   if (what === 'eggs') return { icon: 'egg', title: 'ตอกไข่', say: (v) => `${v} ฟอง` };
   if (what === 'inheat') return { icon: 'heat', title: `ไฟตอนวาง${refName(task, picks, s.items[0])}`, say: (v) => HEATS[v] };

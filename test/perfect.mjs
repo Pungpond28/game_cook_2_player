@@ -12,7 +12,7 @@ export function perfect(task, answer) {
       for (let n = 0; n < (answer[s.qty] ?? 1); n++) {
         if (n) push('more', { n: n - 1 });
         for (const step of prepOf(task, picks, s)) if (!n || step !== 'break') push('prep', { step });
-        if (!isShrimpStep(task, picks, s) && !s.crush) for (let i = 1; i <= 4; i++) push('cut', { at: i / 5 });
+        if (!isShrimpStep(task, picks, s) && !s.crush) { const all = answer[s.key] ?? 5; for (let i = 1; i < all; i++) push('cut', { at: i / all }); }
       }
     }
     if (s.kind === 'cook') {
