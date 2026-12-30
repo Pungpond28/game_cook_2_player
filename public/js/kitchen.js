@@ -237,7 +237,8 @@ export class Kitchen {
     const p = potPicture(), v = this.vessel; if (!p || !v || this.inPot) return; this.inPot = { frame: null, glow: 0 }; this.scene.background = p.back;
     for (const o of v.group.children) if (o.userData.pot) o.visible = false;
     for (const o of [this.bench, this.decor, this.stove]) if (o) o.visible = false; for (const o of this.hero.children) if (o.material === this.touch) o.visible = false;
-    if (v.liquid) soupSkin(v.liquid.material); this.hero.add(potWall()); this.hero.add(this.inPot.fire = potFire(p.fire));
+    if (v.liquid) soupSkin(v.liquid.material); for (const b of this.bits ?? []) if (b.pool && /^coco/.test(b.id)) soupSkin(b.im.material, true); this.potTone?.to.set('#cc5210'); // the picture may come after the food
+    this.hero.add(potWall()); this.hero.add(this.inPot.fire = potFire(p.fire));
   }
   /** What pours out of a bottle: a stream, or grains. */
   pourGear() {
