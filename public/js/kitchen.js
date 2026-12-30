@@ -859,7 +859,7 @@ export class Kitchen {
     h.quaternion.setFromRotationMatrix(hm.makeBasis(X, Y, Z)); let low = 0; for (const [a, b, c] of v.corners ?? CORNERS) low = Math.min(low, a * X.y + b * Y.y + c * Z.y); h.position.set(p.x, p.y - low - 0.02, p.z); if (v.corners) h.position.addScaledVector(hy.set(Y.x, 0, Y.z), 0.28); /* the end of the blade is what touches */ v.tool.position.set(0, 0, 0); v.tool.rotation.y = 0; // its near edge is down in the food
   }
   /** The pictured turner shows its face, whichever way it leans. */
-  facing(t) {
+  turnFace(t) {
     const h = t.children[0], v = this.vessel, at = at3.copy(h.position).add(t.position); t.rotation.y = 0; const Y = hy.set(...HAND).sub(at).normalize(), Z = hz.copy(this.cam.position).sub(at.setY(at.y + v.top)); Z.addScaledVector(Y, -Z.dot(Y)).normalize(); h.quaternion.setFromRotationMatrix(hm.makeBasis(hx.crossVectors(Y, Z), Y, Z));
   }
   /** The blade goes there, as seen from the middle of the vessel. */
@@ -961,7 +961,7 @@ export class Kitchen {
       this.stove.flames.forEach((f, i) => { f.visible = lit; if (!lit) return; f.scale.set(0.9 + s * 0.26, s * (0.85 + 0.25 * Math.sin(T * 22 + i * 1.9)), 0.9 + s * 0.26); });
     }
     if (this.vessel?.tool && this.loose) { this.holdTool(dt);
-    } else if (this.vessel?.tool) { const k = this.swing < 1 ? Math.sin(this.swing * TAU) : 0, t = this.vessel.tool; t.rotation.y = this.turn * 0.25 % 0.5 + k * 0.5; t.position.x = -Math.abs(k) * 0.35; t.position.y = d.verb === 'toss' && this.swing < 1 ? 0.5 * Math.sin(this.swing * Math.PI) : 0; if (this.frying && this.inPot) { t.position.x += 0.62 * (1 - Math.abs(k)); t.position.y += 0.24; } /* beside what fries in the photographed wok, not on it */ if (this.vessel.card) this.facing(t); }
+    } else if (this.vessel?.tool) { const k = this.swing < 1 ? Math.sin(this.swing * TAU) : 0, t = this.vessel.tool; t.rotation.y = this.turn * 0.25 % 0.5 + k * 0.5; t.position.x = -Math.abs(k) * 0.35; t.position.y = d.verb === 'toss' && this.swing < 1 ? 0.5 * Math.sin(this.swing * Math.PI) : 0; if (this.frying && this.inPot) { t.position.x += 0.62 * (1 - Math.abs(k)); t.position.y += 0.24; } /* beside what fries in the photographed wok, not on it */ if (this.vessel.card) this.turnFace(t); }
     const trays = this.spots.filter((s) => s.el.classList.contains('tray')), bare = trays.find((s) => !s.el.firstChild.getAttribute('src')) ?? trays.find((s) => 'stale' in s.el.firstChild.dataset); if (bare) delete bare.el.firstChild.dataset.stale, bare.el.firstChild.src = bare.sauce ? this.saucePic(bare.sauce) : this.itemPic(bare.item); // one a frame, before the scene is drawn
     if (d?.kind === 'cook') for (const p of [...this.pourers]) this.carry(p, dt);
     if (this.pool) { const f = this.flowing; if (this.saucy) this.pool.group.visible = !this.bits.some((b) => b.id === 'stock' && b.t > 0.9); /* under the sauce, not pushed up through it */ { const bu = this.bits.find((b) => b.id === 'butter'); this.pool.froth(bu ? ease(bu.heat) * (this.heat === null ? 0.45 : 1) : this.saucy ? 0.3 : 0, dt); } this.pool.tick(dt, f?.push ?? null, this.heat === null ? 0 : [0.4, 1, 1.5][this.heat ?? 1]); if (this.pool.soaked) for (const b of this.bits) if (fine(b)) { const u = b.im.material.userData.oil; if (u) u.value = this.pool.soaked; } }
