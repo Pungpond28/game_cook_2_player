@@ -100,6 +100,8 @@ const brewed = new THREE.Color(), browned = new THREE.Color(PAN_SAUCE);
 const PADDLE = [[-0.38, -0.31, 0], [0.38, -0.31, 0], [-0.33, 0.2, 0], [0.33, 0.2, 0]]; // the edges of the wooden spatula
 const CORNERS = [[-0.38, -0.36, 0.17], [0.38, -0.36, 0.17], [-0.25, 0.34, -0.16], [0.25, 0.34, -0.16]]; // of the blade
 const HAND = [3.4, 1.45, 0.35], REST = [0.98, -0.45], LEAN = 0.25, hx = new THREE.Vector3(), hy = new THREE.Vector3(), hz = new THREE.Vector3(), hm = new THREE.Matrix4(); // where the hand is that holds the spatula, and where the blade rests
+/** How high the hand is for a turner whose blade is at p, so that the shaft goes over the lip of the wok and not through its wall. */
+const overLip = (v, p) => { const [r, y] = v.rim, u = (r + 0.04 - p.x) / (HAND[0] - p.x); return v.card && u > 0.05 ? clamp(p.y + (y + 0.12 - p.y) / u, HAND[1], 3.6) : HAND[1]; };
 const UP = new THREE.Vector3(0, 1, 0), tint = new THREE.Color(), tmp = new THREE.Object3D(), v3 = new THREE.Vector3(), tq = new THREE.Vector3(), tq4 = new THREE.Quaternion(), at3 = new THREE.Vector3(), ALONG = new THREE.Vector3(1, 0, 0);
 /** How big a piece is to its neighbours: half its middle measure. */
 const fall = (u) => u * (2 - u); // the last bit down: at once, then softly
@@ -855,12 +857,12 @@ export class Kitchen {
     const p = this.toolAt?.of === v ? this.toolAt : (this.toolAt = { of: v, x: REST[0], z: REST[1] + cz, y: 0.2 }), away = this.idle > 0.6 || (!f && !busy), to = away ? { x: REST[0], z: REST[1] + cz } : f ?? { x: p.x, z: p.z }, k = 1 - Math.exp(-dt * (away ? 5 : 45));
     p.x += (to.x - p.x) * k; p.z += (to.z - p.z) * k; if (away) { this.blade = { x: p.x, z: p.z }; if (f) { f.to = null; f.x = p.x; f.z = p.z; } }
     const far = away ? Math.hypot(to.x - p.x, to.z - p.z) : 0, ground = !away && v.at ? v.at[1] : Math.max(0, heightAt(G, p.x, p.z)), y = ground + Math.min(0.4, far * 0.8); p.y += (y - p.y) * Math.min(1, dt * 14);
-    const Y = hy.set(HAND[0] - p.x, HAND[1] - p.y, HAND[2] + cz - p.z).normalize(), Z = (v.card ? hz.copy(this.cam.position).sub(at3.set(p.x, p.y + v.top, p.z)) : hz.set(0, 1, 0)), X = hx; Z.addScaledVector(Y, -Z.dot(Y)).normalize(); X.crossVectors(Y, Z); if (!v.card) Z.addScaledVector(X, X.z > 0 ? -LEAN : LEAN).normalize(); X.crossVectors(Y, Z);
+    const Y = hy.set(HAND[0] - p.x, overLip(v, p) - p.y, HAND[2] + cz - p.z).normalize(), Z = (v.card ? hz.copy(this.cam.position).sub(at3.set(p.x, p.y + v.top, p.z)) : hz.set(0, 1, 0)), X = hx; Z.addScaledVector(Y, -Z.dot(Y)).normalize(); X.crossVectors(Y, Z); if (!v.card) Z.addScaledVector(X, X.z > 0 ? -LEAN : LEAN).normalize(); X.crossVectors(Y, Z);
     h.quaternion.setFromRotationMatrix(hm.makeBasis(X, Y, Z)); let low = 0; for (const [a, b, c] of v.corners ?? CORNERS) low = Math.min(low, a * X.y + b * Y.y + c * Z.y); h.position.set(p.x, p.y - low - 0.02, p.z); if (v.corners) h.position.addScaledVector(hy.set(Y.x, 0, Y.z), 0.28); /* the end of the blade is what touches */ v.tool.position.set(0, 0, 0); v.tool.rotation.y = 0; // its near edge is down in the food
   }
   /** The pictured turner shows its face, whichever way it leans. */
   turnFace(t) {
-    const h = t.children[0], v = this.vessel, at = at3.copy(h.position).add(t.position); t.rotation.y = 0; const Y = hy.set(...HAND).sub(at).normalize(), Z = hz.copy(this.cam.position).sub(at.setY(at.y + v.top)); Z.addScaledVector(Y, -Z.dot(Y)).normalize(); h.quaternion.setFromRotationMatrix(hm.makeBasis(hx.crossVectors(Y, Z), Y, Z));
+    const h = t.children[0], v = this.vessel, at = at3.copy(h.position).add(t.position); t.rotation.y = 0; const Y = hy.set(HAND[0], overLip(v, at), HAND[2]).sub(at).normalize(), Z = hz.copy(this.cam.position).sub(at.setY(at.y + v.top)); Z.addScaledVector(Y, -Z.dot(Y)).normalize(); h.quaternion.setFromRotationMatrix(hm.makeBasis(hx.crossVectors(Y, Z), Y, Z));
   }
   /** The blade goes there, as seen from the middle of the vessel. */
   lead(to) { if (this.loose) this.move({ x: to.x, z: to.z + (this.vessel.z ?? 0) }); }

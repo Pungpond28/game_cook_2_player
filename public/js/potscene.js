@@ -8,9 +8,9 @@ const round = (r, y, pts) => { for (let i = 0; i < 24; i++) { const a = i / 24 *
 export const POT = { W: 2000, H0: 1242, TOP: 240, FOOT: 1400, F: 2379.67, CX: 1016.07, CY: 467.69, lift: 0.72, pitch: 0.5726, d: 7.836, at: 1.72, r: 1.5, deep: 1,
   SEEN: { x0: 418, x1: 1612, y0: 118, y1: 1000 }, MOUTH: { x0: 527, x1: 1500, y0: 40, y1: 716 }, FIRE: { x: 560, y: 760, w: 912, h: 320 }, src: ['./scene/pot.webp', './scene/pot_fire.webp'] };
 /** The wok: `deep` is how much deeper the photographed one is than ours, measured from its floor. */
-const DEEP = 1.6;
-export const WOK = { W: 1866, H0: 1121, TOP: 970, FOOT: 1069, F: 2079.51, CX: 932, CY: 397.75, lift: 0.72, pitch: 0.69893, d: 6.24563, at: 0.72 + 0.12 + 0.51 * DEEP, r: 1.94, deep: DEEP,
-  SEEN: { x0: 267, x1: 1597, y0: 30, y1: 1130 }, MOUTH: { x0: 267, x1: 1597, y0: 20, y1: 960 }, FIRE: { x: 430, y: 750, w: 1010, h: 480 }, src: ['./scene/wok.webp', './scene/wok_fire.webp', './scene/wok_food.webp', './scene/turner.webp'] };
+const DEEP = 1.75;
+export const WOK = { W: 2688, H0: 1512, TOP: 330, FOOT: 480, F: 1817.4, CX: 1341.5, CY: 713.3, lift: 0.72, pitch: 0.6596, d: 8.9881, at: 0.72 + 0.12 + 0.51 * DEEP, r: 1.94, deep: DEEP,
+  SEEN: { x0: 868, x1: 1815, y0: 470, y1: 1110 }, MOUTH: { x0: 900, x1: 1783, y0: 470, y1: 1060 }, FIRE: { x: 1021, y: 920, w: 640, h: 300 }, src: ['./scene/wok.webp', './scene/wok_fire.webp', './scene/wok_food.webp', './scene/turner.webp'] };
 
 const wait = new Map(), ready = new Map();
 export const picture = (src) => { const i = new Image(); i.src = src; return i.decode().then(() => { const t = new THREE.Texture(i); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; return t; }); };
