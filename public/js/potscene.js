@@ -9,7 +9,7 @@ const SEEN = { x0: 418, x1: 1612, y0: 118, y1: 1000 }, MOUTH = { x0: 527, x1: 15
 const SRC = './scene/pot.webp', GLOW = './scene/pot_fire.webp', FIRE = { x: 560, y: 760, w: 912, h: 320 };
 
 let wait, ready = null;
-const picture = (src) => { const i = new Image(); i.src = src; return i.decode().then(() => { const t = new THREE.Texture(i); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; return t; }); };
+export const picture = (src) => { const i = new Image(); i.src = src; return i.decode().then(() => { const t = new THREE.Texture(i); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; return t; }); };
 /** Fetches the picture once. Until it is here (or if it never comes) the pot stands in the kitchen as built. */
 export function loadPot() { return wait ??= Promise.all([picture(SRC), picture(GLOW)]).then(([back, fire]) => { ready = { back, fire }; return ready; }).catch(() => { wait = null; return null; }); }
 export const potPicture = () => ready;

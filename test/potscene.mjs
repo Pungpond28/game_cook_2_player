@@ -1,11 +1,11 @@
-// The owner's pot picture comes and goes with the pot step, and the old kitchen stands in when it cannot be fetched. Usage: [BLOCK=1] node test/potscene.mjs <out dir> <dish,dish> [WxH]
+// The owner's pot picture comes and goes with the pot step, and the old kitchen stands in when it cannot be fetched. Usage: [BLOCK=1, or broth for the soup pictures only] node test/potscene.mjs <out dir> <dish,dish> [WxH]
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
 import { newRoom, join, handle, tick, view } from '../public/js/room.js';
 import { perfect, force } from './perfect.mjs';
-const [out, ids, size = '390x844'] = process.argv.slice(2), [width, height] = size.split('x').map(Number), block = !!process.env.BLOCK, bad = []; mkdirSync(out, { recursive: true });
+const [out, ids, size = '390x844'] = process.argv.slice(2), [width, height] = size.split('x').map(Number), block = process.env.BLOCK === '1', block2 = process.env.BLOCK === 'broth' ? /scene\/(broth|prawn)/ : '**/scene/pot*', bad = []; mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11'] }), p = await (await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true })).newPage();
-p.on('pageerror', (e) => bad.push(e.stack.slice(0, 300))); if (block) await p.route('**/scene/pot*', (r) => r.abort());
+p.on('pageerror', (e) => bad.push(e.stack.slice(0, 300))); if (process.env.BLOCK) await p.route(block2, (r) => r.abort());
 await p.goto((process.env.URL_ ?? 'http://127.0.0.1:8160/') + '#debug'); await p.waitForFunction(() => window.cook);
 const look = () => p.evaluate(() => { const k = cook.kitchen; return { vessel: k.desc?.vessel ?? null, photo: !!k.inPot, market: k.scene.background === k.market, bench: k.bench.visible, decor: k.decor?.visible ?? true, glow: +(k.inPot?.glow ?? 0).toFixed(2), heat: k.heat }; });
 for (const id of ids.split(',')) {
