@@ -31,7 +31,7 @@ import { tagged, withTones } from './tone.js';
 import { dishOfLook } from './plating.js';
 import { makeTongs } from './tongs.js';
 import { loadBroth, brothPicture, makeBroth, prawnAt, prawnMesh, PRAWN, isHerb, herbCount, herbMesh, herbSize, herbAt } from './broth.js';
-import { loadPot, potPicture, framePot, potView, cutPot, potWall, potFire, soupSkin, POT } from './potscene.js';
+import { loadScene, sceneOf, pictureOf, framePot, potView, cutPot, potWall, wokShade, potFire, soupSkin, WOK } from './potscene.js';
 import { loadPlates, platesReady, plateOf, makeTable } from './garnishscene.js';
 import { PHOTOS, photoOf, photoPlane, photoLight, photoCard } from './photo.js';
 
@@ -54,7 +54,7 @@ const FRAME = { wok: [1.93, 0.5, 1.34, 1.93], pan: [1.75, 0.6, 1.2, 1.75], pot: 
 const DEEP = new THREE.Color();
 const SLICED = 1 / 15, COLD = ['mortar', 'bowl', 'mat', 'tray'], SLAB = ['sear', 'baste', 'rest'], BROWN = (s) => 1 - Math.exp(-s / 3), WARM = new THREE.Color('#ff9a50'), WHITE = new THREE.Color('#ffffff'), SMOKE = new THREE.Color('#37322f'), DAMP = new THREE.Color('#e3b9ae'), SOOT = new THREE.Color(), AMBER = new THREE.Color('#b5672a');
 /** A flat puddle with an uneven edge, the way oil lies in a hot wok. */
-const raggedDisc = (R, n = 96) => { const g = new THREE.CircleGeometry(R, n), p = g.attributes.position; for (let i = 1; i < p.count; i++) { const a = ((i - 1) / n) * Math.PI * 2, k = 1 + 0.07 * Math.sin(a * 3 + 1) + 0.05 * Math.sin(a * 7 + 2.4) + 0.025 * Math.sin(a * 17); p.setXY(i, Math.cos(a) * R * k, Math.sin(a) * R * k); } return g; };
+const raggedDisc = (R, n = 96, rough = 1) => { const g = new THREE.CircleGeometry(R, n), p = g.attributes.position; for (let i = 1; i < p.count; i++) { const a = ((i - 1) / n) * Math.PI * 2, k = 1 + rough * (0.07 * Math.sin(a * 3 + 1) + 0.05 * Math.sin(a * 7 + 2.4) + 0.025 * Math.sin(a * 17)); p.setXY(i, Math.cos(a) * R * k, Math.sin(a) * R * k); } return g; };
 /** Hot oil: clear and golden, thin at its edge, with the light caught along the rim and in ripples. */
 let filmTex; const oilFilm = () => {
   if (filmTex) return filmTex; const c = document.createElement('canvas'), x = c.getContext('2d'), S = 512, H = S / 2; c.width = c.height = S;
@@ -65,8 +65,16 @@ let filmTex; const oilFilm = () => {
   for (let i = 0; i < 46; i++) { const a = i * 2.4, r = H * 0.9 * Math.sqrt(((i * 0.754) % 1)), px = H + Math.cos(a) * r, py = H + Math.sin(a) * r, s = 1.5 + (i % 5); x.lineWidth = 1; x.strokeStyle = 'rgba(255,214,130,.5)'; x.beginPath(); x.arc(px, py, s, 0, TAU); x.stroke(); } // tiny bubbles
   filmTex = new THREE.CanvasTexture(c); filmTex.colorSpace = THREE.SRGBColorSpace; filmTex.anisotropy = 4; return filmTex;
 };
+/** The same oil in the photographed wok: it only darkens and warms the metal under it, and thins out to nothing at its edge. */
+let clearTex; const clearFilm = () => {
+  if (clearTex) return clearTex; const c = document.createElement('canvas'), x = c.getContext('2d'), S = 512, H = S / 2; c.width = c.height = S;
+  const g = x.createRadialGradient(H, H, 0, H, H, H); for (const [at, col] of [[0, 'rgba(122,78,12,.6)'], [0.6, 'rgba(108,68,10,.54)'], [0.88, 'rgba(84,54,10,.42)'], [0.96, 'rgba(150,106,34,.3)'], [1, 'rgba(120,84,24,0)']]) g.addColorStop(at, col); x.fillStyle = g; x.fillRect(0, 0, S, S);
+  for (let i = 0; i < 60; i++) { const a = i * 2.4, r = H * (0.5 + 0.4 * ((i * 0.754) % 1)), s = 0.9 + (i % 4) * 0.7; x.lineWidth = 0.8; x.strokeStyle = 'rgba(255,220,150,.34)'; x.beginPath(); x.arc(H + Math.cos(a) * r, H + Math.sin(a) * r, s, 0, TAU); x.stroke(); }
+  clearTex = new THREE.CanvasTexture(c); clearTex.colorSpace = THREE.SRGBColorSpace; clearTex.anisotropy = 4; return clearTex;
+};
 /** Height of the hot oil and of the metal around it, under an omelette 1.12 wide. */
 const wokFloor = (d) => { const r = d * 1.12, w = r < 0.95 ? 0.125 + 0.05 * (r / 0.95) ** 2 : 0.175 + (r - 0.95) * 0.3; return Math.max(0.185, w + 0.015); };
+const deep = (y) => 0.12 + (y - 0.12) * WOK.deep, OILY = 1.22, OILTOP = deep(0.175 + (OILY - 0.95) * 0.3) + 0.012, deepFloor = (d) => Math.max(deep(wokFloor(d)), OILTOP + 0.012); // the wok of the owner's picture is deeper than ours: the oil fills it 1.22 wide, and what fries floats on it
 /** How far a long piece sticks out from its middle; nothing for crumbs. */
 /** Moves a turning piece out of the wall of the vessel: none of its corners may lie below the metal or outside the rim. */
 const corner = new THREE.Vector3();
@@ -180,7 +188,7 @@ export class Kitchen {
 
   // ---- Building a station ----
   show(desc) {
-    this.clear(); this.desc = desc; this.dish = desc.dish ?? dishOfLook(desc.look)?.id; dress(this); if (potDish(this.dish)) loadPot().then((p) => { if (p && this.desc?.vessel === 'pot' && !this.inPot) { this.intoPicture(); this.stale = true; this.arrange(); } if (this.desc?.look === 'tomyum') loadBroth().then(() => this.intoBroth()); }); this.burn = this.burnTo = desc.burn ?? 0; const s = this.stage, k = desc.kind; this.wide.visible = k === 'dish'; this.top.visible = !this.wide.visible; this.rail.visible = this.brass.visible = k !== 'dish'; this.props.visible = !['dish', 'plate', 'pick'].includes(k); const pb = this.props.getObjectByName('propBottles'); if (pb) pb.visible = k !== 'season'; this.hero = new THREE.Group(); s.add(this.hero); this.box = null; this.steamAt = null; this.spinning = false;
+    this.clear(); this.desc = desc; this.dish = desc.dish ?? dishOfLook(desc.look)?.id; dress(this); if (potDish(this.dish)) loadScene(sceneOf('pot')).then((p) => { if (p && this.desc?.vessel === 'pot' && !this.inPot) { this.intoPicture(); this.stale = true; this.arrange(); } if (this.desc?.look === 'tomyum') loadBroth().then(() => this.intoBroth()); }); this.burn = this.burnTo = desc.burn ?? 0; const s = this.stage, k = desc.kind; this.wide.visible = k === 'dish'; this.top.visible = !this.wide.visible; this.rail.visible = this.brass.visible = k !== 'dish'; this.props.visible = !['dish', 'plate', 'pick'].includes(k); const pb = this.props.getObjectByName('propBottles'); if (pb) pb.visible = k !== 'season'; this.hero = new THREE.Group(); s.add(this.hero); this.box = null; this.steamAt = null; this.spinning = false;
     if (k === 'chop') {
       this.board = makeBoard(); this.hero.add(this.board); this.contact(this.board); this.box = [2.3, 1.5, 2.15]; this.food = null; this.cutting = tagged(new THREE.Group(), 'item:' + desc.item); this.cutting.position.y = 0.42; this.cutting.rotation.y = SLANT; this.hero.add(this.cutting);
       this.bowls = [-1, 1].map((k) => { const b = dishOf(BOWL.r, BOWL.h); b.position.set(k * BOWL.x, 0, BOWL.z); this.hero.add(b); this.contact(b); return b; }); // on the left what goes into the pan, on the right the peel
@@ -197,13 +205,13 @@ export class Kitchen {
       if (this.saucy) { v.tool?.removeFromParent(); v.tool = paddle(v.group); v.corners = PADDLE; } // a pan sauce is stirred with wood
       if (v.fire) { this.stove = makeStove(); this.hero.add(this.stove); v.group.position.y = 0.72; }
       this.contact(this.stove ?? (v.body ?? v.group));
-      if (desc.vessel === 'pot') this.intoPicture();
+      if (desc.vessel === 'pot' || desc.vessel === 'wok') this.intoPicture(); if (desc.vessel === 'wok' && !this.inPot) loadScene(WOK).then((p) => { if (p && this.desc === desc && !this.gripped) this.again?.(); }); // a picture that comes later: the step is laid out anew, as the food lies in the shape of our own wok
       v.top = v.group.position.y; this.box = [desc.vessel === 'grill' ? 1.75 : 2.1, v.fire ? 2.1 : desc.vessel === 'mortar' ? 2.6 : 1.9, 1.9]; this.heat = desc.heat; this.swing = 1; this.turn = 0; this.strokes = 0; this.blending = 1; this.queue = null; this.blade = undefined; this.flowing = null; this.flareT = 1;
       this.boiling = desc.vessel === 'pot' && desc.verb !== 'steam'; this.frying = desc.vessel === 'wok' && desc.verb === 'fry'; if (this.frying || this.boiling || this.saucy) { this.fizz = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 6, 0, TAU, 0, Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: this.boiling ? '#fff8e6' : this.saucy ? '#d4ae7a' : '#f3c56a', roughness: 0.08, transparent: true, opacity: this.saucy ? 0.42 : 0.55, depthWrite: false }), this.saucy ? 56 : 110); this.fizz.frustumCulled = false; this.fizz.visible = false; this.hero.add(this.fizz); } else this.fizz = null;
-      if (['wok', 'pan'].includes(desc.vessel) && !this.frying) { const wok = desc.vessel === 'wok', o = this.pool = new Oil(this.ground().G, wok ? 0.74 : 0.8, wok ? 1.12 : 1.2, wok ? 1.72 : 1.36, !wok); v.group.add(o.group); if (desc.oil || !desc.needsOil && desc.verb !== 'sear') { o.pour(false); if (this.blended) o.soak(false); } } // drawn from the start, so that nothing has to be prepared when it is poured
+      if (['wok', 'pan'].includes(desc.vessel) && !this.frying) { const wok = desc.vessel === 'wok', o = this.pool = new Oil(this.ground().G, wok ? 0.74 : 0.8, wok ? 1.12 : 1.2, wok ? 1.72 : 1.36, !wok, !!this.inPot); v.group.add(o.group); if (desc.oil || !desc.needsOil && desc.verb !== 'sear') { o.pour(false); if (this.blended) o.soak(false); } } // drawn from the start, so that nothing has to be prepared when it is poured
       if (this.saucy) { this.broth = new Sauce(this.ground().G, 1.25, v.z ?? 0, broth()); v.group.add(this.broth.group); }
       if (this.frying) { // under an omelette
-        const o = this.oil = mesh(raggedDisc(1.3), new THREE.MeshPhysicalMaterial({ map: oilFilm(), emissive: '#ffffff', emissiveMap: oilFilm(), emissiveIntensity: 0.22, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.03, bumpMap: ripple(), bumpScale: 6, envMapIntensity: 1.6, transparent: true, opacity: 1, depthWrite: false }), 0, v.top + 0.4, 0, this.hero); o.rotation.x = -Math.PI / 2; o.castShadow = false; if (desc.needsOil && !desc.oil) o.scale.setScalar(1e-4);
+        const pic = !!this.inPot, o = this.oil = mesh(raggedDisc(pic ? OILY : 1.3, 96, pic ? 0.2 : 1), new THREE.MeshPhysicalMaterial({ ...(pic ? { map: clearFilm(), envMapIntensity: 0.55, clearcoat: 0.35 } : { map: oilFilm(), emissive: '#ffffff', emissiveMap: oilFilm(), emissiveIntensity: 0.22, envMapIntensity: 1.6, clearcoat: 1 }), roughness: 0.06, clearcoatRoughness: 0.03, bumpMap: ripple(), bumpScale: 6, transparent: true, opacity: 1, depthWrite: false }), 0, v.top + (pic ? OILTOP : 0.4), 0, this.hero); o.rotation.x = -Math.PI / 2; o.castShadow = false; o.renderOrder = -0.5; if (desc.needsOil && !desc.oil) o.scale.setScalar(1e-4);
       }
       if (['wok', 'pan'].includes(desc.vessel)) { this.drops = new THREE.InstancedMesh(this.dropGeo, new THREE.MeshStandardMaterial({ color: '#e8a63c', roughness: 0.25, envMapIntensity: 0.4 }), 22); this.drops.frustumCulled = false; this.hero.add(this.drops); }
       if (!COLD.includes(desc.vessel)) this.steamAt = [0, v.top + 1.1, 0];
@@ -237,11 +245,12 @@ export class Kitchen {
   }
   /** A pot stands in the owner's picture: his pot, hob and counter in place of ours, which go out of sight but stay for the food to lie in. */
   intoPicture() {
-    const p = potPicture(), v = this.vessel; if (!p || !v || this.inPot) return; this.inPot = { frame: null, glow: 0 }; this.scene.background = p.back;
+    const S = sceneOf(this.desc.vessel), p = pictureOf(S), v = this.vessel; if (!p || !v || this.inPot) return; this.inPot = { scene: S, frame: null, glow: 0 }; this.scene.background = p.back;
     for (const o of v.group.children) if (o.userData.pot) o.visible = false;
-    for (const o of [this.bench, this.decor, this.stove]) if (o) o.visible = false; for (const o of this.hero.children) if (o.material === this.touch) o.visible = false;
+    for (const o of [this.bench, this.decor, this.stove]) if (o) o.visible = false;
+    if (S === WOK) { const shell = v.group.children[0]; for (const o of v.group.children) if (o !== shell && o !== v.tool) o.visible = false; shell.scale.y = S.deep; v.rim = [v.rim[0], deep(v.rim[1])]; v.floor = deep(v.floor); v.group.add(this.inPot.shade = wokShade(shell)); } for (const o of this.hero.children) if (o.material === this.touch) o.visible = false;
     if (v.liquid) soupSkin(v.liquid.material); for (const b of this.bits ?? []) if (b.pool && /^coco/.test(b.id)) soupSkin(b.im.material, true); this.potTone?.to.set('#cc5210'); // the picture may come after the food
-    this.hero.add(this.inPot.wall = potWall()); this.hero.add(this.inPot.fire = potFire(p.fire)); this.intoBroth();
+    if (S !== WOK) this.hero.add(this.inPot.wall = potWall()); this.hero.add(this.inPot.fire = potFire(p.fire, S.FIRE)); this.intoBroth();
   }
   /** The choices of garnish stand on the owner's table in his plates, once every picture of them is here; until then (or if one never comes) they stand as built. */
   ontoPlates() {
@@ -378,7 +387,7 @@ export class Kitchen {
     for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; pts.push([Math.cos(a) * x, y1, Math.sin(a) * z], [Math.cos(a) * x * 0.7, y0, Math.sin(a) * z * 0.7]); }
     const free = tall ? { x: -bleed, w: this.w + bleed * 2 } : { x: R.x, w: R.w };
     const room = { ...free, y: R.y + (land ? 0 : 4), h: Math.max(60, R.h - sum - foot - (land ? 6 : 16)) };
-    if (this.inPot) { const f = this.inPot.frame = framePot(this.w, this.h, room, land); this.view = potView(this.w, this.h, f); this.pitch = POT.pitch; this.cam.fov = this.view.fov; this.resetView(true); }
+    if (this.inPot) { const S = this.inPot.scene, f = this.inPot.frame = framePot(S, this.w, this.h, room, land); this.view = potView(S, this.w, this.h, f); this.pitch = S.pitch; this.cam.fov = this.view.fov; this.resetView(true); }
     else this.view = this.fit(pts, room); this.aim();
   }
   setView(idx) { if (this.inPot || this.onTable) return; const v = CAM_VIEWS[idx] ?? CAM_VIEWS[0]; this.camView = idx % CAM_VIEWS.length; this.targetYaw = v.yaw; this.targetPitch = v.pitch; this.targetDist = v.dist; }
@@ -637,7 +646,7 @@ export class Kitchen {
     if (wet) { this.soy.lerp(tint.set(SAUCES[p.sauce][2]).lerp(AMBER, 0.3), Math.min(1, dt * 5)); this.shade(true); }
   }
   addBits(ref, fly) {
-    const spot = this.spots.find((s) => s.id === ref), id = spot?.item ?? this.desc.items?.[ref]; if (!id) return; const pool = this.frying && id === 'egg_mix' ? [omeletGeo('wok', wokFloor), omeletMat(0), 1.12, 1, 0] : (this.frying && id === 'egg' && fryingEgg((r) => wokFloor(r / 1.12))) || poolOf(id, this.desc.vessel); if (pool) { this.addPool(ref, id, this.saucy && id === 'stock' ? [...panSauce('#b5792c'), ...pool.slice(2)] : pool, fly); if (this.saucy) this.thicken(fly, id === 'stock'); return; }
+    const spot = this.spots.find((s) => s.id === ref), id = spot?.item ?? this.desc.items?.[ref]; if (!id) return; const pic = this.inPot?.scene === WOK, floor = pic ? deepFloor : wokFloor, pool = this.frying && id === 'egg_mix' ? [omeletGeo(pic ? 'wok_deep' : 'wok', floor), omeletMat(0), 1.12, 1, 0] : (this.frying && id === 'egg' && fryingEgg((r) => floor(r / 1.12), pic ? '_deep' : '')) || poolOf(id, this.desc.vessel); if (pic && pool && !pool[1].userData.done) pool[4] = deep(pool[4]); if (pool) { this.addPool(ref, id, this.saucy && id === 'stock' ? [...panSauce('#b5792c'), ...pool.slice(2)] : pool, fly); if (this.saucy) this.thicken(fly, id === 'stock'); return; }
     const pounds = this.desc.vessel === 'mortar' ? (ref.startsWith('old:') ? 6 : fly ? 0 : (this.desc.count || 0)) : 0, stage = pounds >= 5 ? 2 : pounds >= 3 ? 1 : 0;
     const b = { ref, id, pounds, stage, t: fly ? 0 : 9, hop: 9, from: spot && !(this.desc.cracks && ref === 'egg') ? spot.home.clone() : new THREE.Vector3(0, 1.8, 0.2), heat: this.desc.done?.includes(ref) || this.desc.vessel === 'tray' ? 1 : fly || COLD.includes(this.desc.vessel) ? 0 : 0.6 }; this.fill(b); this.bits.push(b); if (this.desc.vessel === 'mortar' && pounds >= 3) this.mortarJuice(); if (fine(b)) this.drinkOil(fly); if (fly && this.loose && id !== 'egg') this.throwIn(b); else this.layBit(b); this.shade(!!this.flowing || !!b.tumble); this.drawBits(b);
   }
@@ -928,7 +937,7 @@ export class Kitchen {
     if (this.vessel) {
       const v = this.vessel, w = this.swing = Math.min(1, this.swing + dt / 0.45), k = Math.sin(w * Math.PI);
       if (d.verb === 'roll') { v.group.rotation.x = k * 0.55; v.group.position.y = v.top + k * 0.25; }
-      if (d.verb === 'toss') { const u = this.flowing?.toss >= 0 ? clamp(this.flowing.toss / 0.6) : 1; v.group.position.z = -0.3 * Math.sin(u * TAU) * (1 - u * 0.4); v.group.rotation.x = 0.2 * Math.sin(u * Math.PI); }
+      if (d.verb === 'toss' && !this.inPot) { const u = this.flowing?.toss >= 0 ? clamp(this.flowing.toss / 0.6) : 1; v.group.position.z = -0.3 * Math.sin(u * TAU) * (1 - u * 0.4); v.group.rotation.x = 0.2 * Math.sin(u * Math.PI); }
       if (v.pestle) { const strike = this.swing < 1 ? Math.sin(clamp((w - 0.12) / 0.88) * Math.PI) : 0; v.pestle.position.y = 1.05 + (this.swing < 1 && w < 0.2 ? Math.sin(w / 0.2 * Math.PI) * 0.16 : 0) - strike * 0.58; v.pestle.rotation.z = -0.28 + strike * 0.15; }
       if (v.spoon) { const a = w * TAU, at = this.flowing && v.at; v.spoon.position.set(at ? at[0] : Math.cos(a + this.turn) * 0.6, 0.435, at ? at[2] : Math.sin(a + this.turn) * 0.6); }
       if (v.glow) v.glow.emissiveIntensity = (0.3 + (this.heat ?? -0.6) * 0.5) * (1 + 0.1 * Math.sin(T * 13));
@@ -936,7 +945,7 @@ export class Kitchen {
       if (v.deep && d?.look === 'tomyum') this.redden(v, d, dt);
     }
     { const on = !!this.stove && ['wok', 'pan'].includes(d?.vessel) && this.heat === 2, up = this.running || this.time < (this.flareT ?? 0) ? 1 : 0.55; this.lick = (this.lick ?? 0) + ((on ? up : 0) - (this.lick ?? 0)) * Math.min(1, dt * 4);
-      const v = this.vessel, R = v?.rim?.[0] ?? 1.75, edge = (v?.group.position.y ?? 0) + (v?.rim?.[1] ?? 0.9); this.licks.forEach((s, i) => { s.visible = !!this.stove && this.effects && this.lick > 0.03; if (!s.visible) return; const a = s.userData.a, f = 0.62 + 0.24 * Math.sin(T * 9 + i * 2.3) + 0.14 * Math.sin(T * 17 + i * 5.1); const low = s.userData.low, r = low ? 1.08 : R + 0.26; // well clear of the wall, so that no flame cuts through the rim
+      const v = this.vessel, R = v?.rim?.[0] ?? 1.75, edge = (v?.group.position.y ?? 0) + (v?.rim?.[1] ?? 0.9); this.licks.forEach((s, i) => { s.visible = !!this.stove && !this.inPot && this.effects && this.lick > 0.03; if (!s.visible) return; const a = s.userData.a, f = 0.62 + 0.24 * Math.sin(T * 9 + i * 2.3) + 0.14 * Math.sin(T * 17 + i * 5.1); const low = s.userData.low, r = low ? 1.08 : R + 0.26; // well clear of the wall, so that no flame cuts through the rim
         s.position.set(Math.cos(a) * r, low ? 0.5 : edge - 0.5, Math.sin(a) * r); s.scale.set(low ? 0.34 : 0.6 + 0.16 * f, low ? (0.22 + 0.34 * f) * Math.min(1, this.lick * 1.5) : (0.75 + 0.95 * f) * (0.5 + 0.5 * this.lick) * Math.min(1, this.lick * 4), 1); s.material.opacity = Math.min(1, this.lick * 1.7) * (0.4 + 0.4 * f); }); }
     if (this.stove) {
       const lit = this.heat !== null, s = [0.68, 0.98, 1.32][this.heat ?? 0];
@@ -944,7 +953,7 @@ export class Kitchen {
       this.stove.flames.forEach((f, i) => { f.visible = lit; if (!lit) return; f.scale.set(0.9 + s * 0.26, s * (0.85 + 0.25 * Math.sin(T * 22 + i * 1.9)), 0.9 + s * 0.26); });
     }
     if (this.vessel?.tool && this.loose) { this.holdTool(dt);
-    } else if (this.vessel?.tool) { const k = this.swing < 1 ? Math.sin(this.swing * TAU) : 0, t = this.vessel.tool; t.rotation.y = this.turn * 0.25 % 0.5 + k * 0.5; t.position.x = -Math.abs(k) * 0.35; t.position.y = d.verb === 'toss' && this.swing < 1 ? 0.5 * Math.sin(this.swing * Math.PI) : 0; }
+    } else if (this.vessel?.tool) { const k = this.swing < 1 ? Math.sin(this.swing * TAU) : 0, t = this.vessel.tool; t.rotation.y = this.turn * 0.25 % 0.5 + k * 0.5; t.position.x = -Math.abs(k) * 0.35; t.position.y = d.verb === 'toss' && this.swing < 1 ? 0.5 * Math.sin(this.swing * Math.PI) : 0; if (this.frying && this.inPot) { t.position.x += 0.62 * (1 - Math.abs(k)); t.position.y += 0.24; } /* beside what fries in the photographed wok, not on it */ }
     const trays = this.spots.filter((s) => s.el.classList.contains('tray')), bare = trays.find((s) => !s.el.firstChild.getAttribute('src')) ?? trays.find((s) => 'stale' in s.el.firstChild.dataset); if (bare) delete bare.el.firstChild.dataset.stale, bare.el.firstChild.src = bare.sauce ? this.saucePic(bare.sauce) : this.itemPic(bare.item); // one a frame, before the scene is drawn
     if (d?.kind === 'cook') for (const p of [...this.pourers]) this.carry(p, dt);
     if (this.pool) { const f = this.flowing; if (this.saucy) this.pool.group.visible = !this.bits.some((b) => b.id === 'stock' && b.t > 0.9); /* under the sauce, not pushed up through it */ { const bu = this.bits.find((b) => b.id === 'butter'); this.pool.froth(bu ? ease(bu.heat) * (this.heat === null ? 0.45 : 1) : this.saucy ? 0.3 : 0, dt); } this.pool.tick(dt, f?.push ?? null, this.heat === null ? 0 : [0.4, 1, 1.5][this.heat ?? 1]); if (this.pool.soaked) for (const b of this.bits) if (fine(b)) { const u = b.im.material.userData.oil; if (u) u.value = this.pool.soaked; } }
@@ -962,7 +971,7 @@ export class Kitchen {
     if (this.vessel?.deep) { const b = this.bits.findLast?.((q) => q.pool), c = this.vessel.deep.material.color; if (b) c.lerp(DEEP.copy(b.raw).multiplyScalar(0.5), 0.06); }
     if (this.boiling) { const live = this.effects && power && this.bits.some((b) => b.pool && b.t > 0.7); this.fizz.visible = !!live; if (live) { for (let i = 0; i < 110; i++) { const s = (i * 0.618) % 1, u = (T * (1 + s * 1.5) + i * 0.37) % 1, n = Math.floor(T * (1 + s * 1.5) + i * 0.37), a = (i % 5) * 1.257 + Math.sin(n * 7.3 + i) * 0.55, q = i % 3 ? 0.25 + ((n * 0.37 + s) % 1) * 0.85 : 1.38; tmp.position.set(Math.cos(i % 3 ? a : i * 0.7) * q, 0.99, Math.sin(i % 3 ? a : i * 0.7) * q); tmp.rotation.set(0, 0, 0); tmp.scale.setScalar((0.012 + s * 0.034) * Math.sin(Math.min(1, u * 1.25) * Math.PI * 0.62) * (u > 0.94 ? 0.01 : 1)); tmp.updateMatrix(); this.fizz.setMatrixAt(i, tmp.matrix); } this.fizz.instanceMatrix.needsUpdate = true; } }
     else if (this.saucy && this.fizz) { const base = this.bits.find((b) => b.pool && b.id === 'stock' && b.t > 0.7), live = !!(this.effects && power && base); this.fizz.visible = live; if (live) { this.fizz.material.color.copy(base.im.material.color).lerp(WHITE, 0.28); for (let i = 0; i < 56; i++) { const s = (i * 0.618) % 1, u = (T * (0.7 + s * 0.95) * (0.7 + power * 0.35) + i * 0.43) % 1, n = Math.floor(T * (0.7 + s * 0.95) * (0.7 + power * 0.35) + i * 0.43), a = i * 2.39996 + Math.sin(n * 5.7 + i) * 0.6, q = i % 4 ? 0.18 + ((n * 0.31 + s) % 1) * 0.86 : 1.06; tmp.position.set(Math.cos(a) * q, this.vessel.top + (this.broth?.top(Math.cos(a) * q, Math.sin(a) * q) ?? 0.165), Math.sin(a) * q); tmp.rotation.set(0, 0, 0); tmp.scale.setScalar((0.011 + s * 0.026) * Math.sin(Math.min(1, u * 1.2) * Math.PI * 0.65) * (u > 0.92 ? 0.01 : 1)); tmp.updateMatrix(); this.fizz.setMatrixAt(i, tmp.matrix); } this.fizz.instanceMatrix.needsUpdate = true; } }
-    else if (this.fizz) { const live = this.effects && this.bits.some((b) => b.firm && b.t > 0.7) && power, fe = this.frying && this.bits.some((b) => b.id === 'egg'); this.fizz.visible = !!live; if (live) { for (let i = 0; i < 110; i++) { const s = (i * 0.618) % 1, u = (T * (0.9 + s * 1.3) + i * 0.37) % 1, n = Math.floor(T * (0.9 + s * 1.3) + i * 0.37), a = i / 110 * TAU + Math.sin(n * 7.3 + i) * 0.12, q = 1.1 + 0.05 * Math.sin(a * 2 + 0.6) + 0.04 * Math.sin(a * 5 + 1.9) + ((n * 0.37 + s) % 1) * 0.13, e = fe ? q * 0.68 : q; tmp.position.set(Math.cos(a) * e, this.vessel.top + (fe ? 0.13 + wokFloor(e / 1.12) : 0.335 + (q - 1.1) * 0.5), Math.sin(a) * e); tmp.rotation.set(0, 0, 0); tmp.scale.setScalar((0.012 + s * 0.03) * Math.sin(Math.min(1, u * 1.25) * Math.PI * 0.62) * (u > 0.94 ? 0.01 : 1)); tmp.updateMatrix(); this.fizz.setMatrixAt(i, tmp.matrix); } this.fizz.instanceMatrix.needsUpdate = true; } }
+    else if (this.fizz) { const live = this.effects && this.bits.some((b) => b.firm && b.t > 0.7) && power, fe = this.frying && this.bits.some((b) => b.id === 'egg'); this.fizz.visible = !!live; if (live) { for (let i = 0; i < 110; i++) { const s = (i * 0.618) % 1, u = (T * (0.9 + s * 1.3) + i * 0.37) % 1, n = Math.floor(T * (0.9 + s * 1.3) + i * 0.37), a = i / 110 * TAU + Math.sin(n * 7.3 + i) * 0.12, q = 1.1 + 0.05 * Math.sin(a * 2 + 0.6) + 0.04 * Math.sin(a * 5 + 1.9) + ((n * 0.37 + s) % 1) * 0.13, e = fe ? q * 0.68 : q; tmp.position.set(Math.cos(a) * e, this.vessel.top + (this.inPot ? 0.02 + deepFloor(e / 1.12) + (fe ? 0.05 : 0.03) : fe ? 0.13 + wokFloor(e / 1.12) : 0.335 + (q - 1.1) * 0.5), Math.sin(a) * e); tmp.rotation.set(0, 0, 0); tmp.scale.setScalar((0.012 + s * 0.03) * Math.sin(Math.min(1, u * 1.25) * Math.PI * 0.62) * (u > 0.94 ? 0.01 : 1)); tmp.updateMatrix(); this.fizz.setMatrixAt(i, tmp.matrix); } this.fizz.instanceMatrix.needsUpdate = true; } }
     if (this.drops) { // oil jumping in the pan (hidden once a pan sauce fills the skillet)
       const live = power && this.effects && this.quality > 0.7 && !(this.saucy && this.bits.some((b) => b.id === 'stock' && b.t > 0.8)); this.drops.visible = !!live;
       if (live) { const r = this.vessel.r * 0.95; for (let i = 0; i < 22; i++) { const u = (T * (1.5 + (i % 5) * 0.22) + i * 0.37) % 1, seed = Math.floor(T * (1.5 + (i % 5) * 0.22) + i * 0.37) * 12.9 + i * 78.2, a = (seed * 1.7) % TAU, q = r * (0.25 + 0.75 * Math.abs(Math.sin(seed))), on = i < 5 + power * 6 ? 1 : 0; tmp.position.set(Math.cos(a) * q * (1 + u * 0.15), this.vessel.top + this.vessel.floor + 0.15 + 4 * u * (1 - u) * (0.25 + power * 0.28), Math.sin(a) * q); tmp.rotation.set(0, 0, 0); tmp.scale.setScalar(on * (1 - u * 0.5) * (0.35 + (i % 4) * 0.12)); tmp.updateMatrix(); this.drops.setMatrixAt(i, tmp.matrix); } this.drops.instanceMatrix.needsUpdate = true; }
@@ -971,12 +980,12 @@ export class Kitchen {
     this.steamT += gap * (this.running ? 1.15 : 0.62); this.steamK += ((hot ? 1 : 0) - this.steamK) * Math.min(1, gap * 1.6); // it comes and goes slowly
     this.steam.forEach((s, i) => { s.visible = this.effects && this.steamK > 0.02 && !!this.steamAt && (this.quality > 0.7 || i < 2); if (!s.visible) return; const a = i * 2.4 + 0.5, r = served ? 0.45 : 0.72, u = s.material.uniforms; s.position.set(this.steamAt[0] + Math.sin(a) * r, this.steamAt[1] + foot, this.steamAt[2] + Math.cos(a) * r * 0.55);
       u.time.value = this.steamT + i * 3.1; u.near.value = d?.vessel === 'grill' || SLAB.includes(d?.verb) ? 1.6 : 0; u.tall.value = (served ? 3.3 : 2.7) * (1 - 0.13 * (i % 3)); u.wide.value = served ? 1.7 : 1.35; u.dense.value = this.steamK * (served ? 1.15 : 0.75 + power * 0.25) * [1, 0.8, 0.6, 0.5][i]; u.tint.value.lerpColors(WARM, WHITE, served ? 1 : 0.8); if (!served && this.burn) { u.dense.value *= 1 + this.burn * 1.3; u.tint.value.lerp(SMOKE, Math.min(1, this.burn * 1.1)); } });
-    if (this.view) { if (this.inPot?.frame) this.potLight(dt); else coverFit(this.market, this.w / this.h); withTones(this.scene, this.dish, () => this.renderer.render(this.scene, this.cam)); }
+    if (this.view) { if (this.inPot?.frame) this.potLight(dt); else coverFit(this.market, this.w / this.h); const back = this.scene.background; if (back !== this.shown) { this.shown?.dispose?.(); this.shown = back; } /* only the background on the screen stays on the graphics card */ withTones(this.scene, this.dish, () => this.renderer.render(this.scene, this.cam)); }
   }
 
   /** The picture cut to this screen, and the fire under it as high as the heat says. */
   potLight(dt) {
-    const q = this.inPot, f = q.frame, T = this.time; cutPot(this.scene.background, this.w, this.h, f); q.glow += ((this.heat === null ? 0 : [0.45, 0.75, 1.1][this.heat]) - q.glow) * Math.min(1, dt * 5);
+    const q = this.inPot, f = q.frame, T = this.time; cutPot(q.scene, this.scene.background, this.w, this.h, f); q.glow += ((this.heat === null ? 0 : [0.45, 0.75, 1.1][this.heat]) - q.glow) * Math.min(1, dt * 5);
     if (q.soup) { const u = q.soup.u; u.frame.value.set(f.x, f.y, f.s, 1); u.size.value.set(this.w, this.h); }
     q.fire.userData.at(f, this.w, this.h, q.glow * (0.95 + 0.04 * Math.sin(T * 17) + 0.03 * Math.sin(T * 29)));
   }

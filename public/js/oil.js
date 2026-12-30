@@ -26,9 +26,9 @@ const froth = () => {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.center.set(0.5, 0.5); return t;
 };
 let maps = null, foam = null;
-const poolMap = (lit) => polar((a, r, x, y) => { const n = cloud(x, y), rim = Math.exp(-(((r - 0.955) / 0.022) ** 2)), near = smooth((r - 0.55) / 0.4), k = 0.72 + 0.5 * n; return [(0.27 + 0.12 * near) * k + rim * 0.75 * lit, (0.135 + 0.06 * near) * k + rim * 0.46 * lit, (0.025 + 0.012 * near) * k + rim * 0.1 * lit, (0.72 + 0.12 * near + rim * lit) * smooth((1 - r) / (lit < 1 ? 0.06 : 0.02))]; });
+const poolMap = (lit, thick = 1, soft = lit < 1 ? 0.06 : 0.02) => polar((a, r, x, y) => { const n = cloud(x, y), rim = Math.exp(-(((r - 0.955) / 0.022) ** 2)), near = smooth((r - 0.55) / 0.4), k = 0.72 + 0.5 * n; return [(0.27 + 0.12 * near) * k + rim * 0.75 * lit, (0.135 + 0.06 * near) * k + rim * 0.46 * lit, (0.025 + 0.012 * near) * k + rim * 0.1 * lit, ((0.72 + 0.12 * near) * thick + rim * lit) * smooth((1 - r) / soft)]; });
 const pictures = () => maps ??= {
-  pool: poolMap(1), flat: poolMap(0.22), // over a wok's round wall the edge catches the light; on a flat pan it hardly does
+  pool: poolMap(1), flat: poolMap(0.22), clear: poolMap(0.1, 0.78, 0.16), // over a wok's round wall the edge catches the light; on a flat pan it hardly does, and in a photographed wok it thins out softly
   film: polar((a, r, x, y) => { const n = cloud(x * 1.4, y * 1.4), edge = Math.exp(-(((r - 0.95) / 0.03) ** 2)); return [0.15 + 0.1 * edge, 0.065 + 0.045 * edge, 0.018, (0.5 + 0.18 * n + 0.12 * edge) * smooth((1 - r) / 0.05)]; }),
 };
 
@@ -52,12 +52,12 @@ class Sheet {
 
 export class Oil {
   /** `G`: height map of the bare vessel. `floor`: how wide the pool and the wet film spread. */
-  constructor(G, wide, wet, wall, flat = false) {
+  constructor(G, wide, wet, wall, flat = false, photo = false) {
     this.G = { ...G, base: G.base.slice() }; this.group = new THREE.Group(); this.now = 0; this.want = 0; this.rate = 1; this.soaked = 0; this.sinking = false;
     this.x = this.z = this.vx = this.vz = this.spin = this.turning = this.t = 0; this.trail = []; this.wet = 0;
-    const { pool: lit, flat: dull, film } = pictures(), pool = flat ? dull : lit;
+    const { pool: lit, flat: dull, clear, film } = pictures(), pool = photo ? clear : flat ? dull : lit;
     this.film = new Sheet(wet, film, { roughness: 0.2, envMapIntensity: 0.7 }, (a) => 0.9 + 0.05 * Math.sin(a * 3 + 0.6) + 0.045 * Math.sin(a * 7 + 1) + 0.04 * Math.abs(Math.sin(a * 6.5 + 2)) + 0.02 * Math.sin(a * 19));
-    this.pool = new Sheet(wide, pool, { roughness: 0.07, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.15 }, (a) => 0.94 + 0.045 * Math.sin(a * 3 + 1) + 0.03 * Math.sin(a * 5 + 2.4) + 0.012 * Math.sin(a * 11));
+    this.pool = new Sheet(wide, pool, { roughness: 0.07, clearcoat: photo ? 0.5 : 1, clearcoatRoughness: 0.03, envMapIntensity: photo ? 0.75 : 1.15 }, (a) => 0.94 + 0.045 * Math.sin(a * 3 + 1) + 0.03 * Math.sin(a * 5 + 2.4) + 0.012 * Math.sin(a * 11));
     this.film.mesh.renderOrder = 1; this.pool.mesh.renderOrder = 2; this.foamy = 0;
     if (flat) { this.foam = new THREE.Mesh(this.pool.mesh.geometry, new THREE.MeshPhysicalMaterial({ map: foam ??= froth(), transparent: true, depthWrite: false, opacity: 0, roughness: 0.42, clearcoat: 0.3, clearcoatRoughness: 0.3, envMapIntensity: 0.6, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })); this.foam.position.y = 0.002; this.foam.frustumCulled = false; this.foam.receiveShadow = true; this.foam.renderOrder = 3; this.foam.visible = false; this.group.add(this.foam); }
     this.beads = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 5), new THREE.MeshStandardMaterial({ color: '#c9741c', roughness: 0.12, envMapIntensity: 1.2 }), DROPS); this.beads.frustumCulled = false;

@@ -2,7 +2,7 @@
 import { DISHES, MODES, HEATS, VERBS, DONE, doneOf, STEAK_SAUCES, steakSauceOf, cookTitle, VESSELS, dishById, dishesFor, HIDDEN, READY, readyFor } from './dishes.js';
 import { LEVELS, COOK_MS, PEEKS, PEEK_MS, MEMO_MS, prepOf, nextPrep, cutSpot, SAWN, chops, isShrimpStep, chopScale, apply, finished, ready, resolve, unseasoned, itemName, sauceName, refName, describe, fired, missing, inTray, shelfNow, charring, burnOf, prepared, counted, mayMore, unitOf, byHand, steakOf, clock, minutes, skipped } from './rules.js';
 import { Kitchen, CAM_VIEWS } from './kitchen.js';
-import { loadPot } from './potscene.js';
+import { loadScene, POT, WOK } from './potscene.js';
 import { loadPlates } from './garnishscene.js';
 import { loadBroth } from './broth.js';
 import { photoOf, ROOM } from './photo.js';
@@ -61,7 +61,7 @@ function message(m) {
 const idsIn = (o, out = new Set()) => { if (typeof o === 'string') out.add(o); else if (o && typeof o === 'object') Object.values(o).forEach((x) => idsIn(x, out)); return out; };
 const ALSO = { rice: ['rice'], somtam: ['cucumber', 'lime', 'shrimp', 'tomato', 'chili', 'peanut', 'dried_shrimp'], tomyum: ['chili', 'green_chili', 'lemongrass', 'galangal', 'kaffir', 'coriander'], side: ['rice', 'ramekin', 'chili'], krapao: ['rice', 'ramekin', 'krapao_egg', 'chili', 'green_chili', 'garlic', 'basil'], noodle: ['thin_noodle'], sushi: ['rice'], dessert: ['sticky_rice'], burger: ['bun', 'tomato', 'lettuce'], skewer: ['cucumber'], pakbung: ['garlic', 'chili'], steak: ['rosemary', 'garlic', 'slate', 'ramekin', 'pepper_sauce', 'cherry', 'broccoli3', 'spears', 'mushroom', 'carrot'] }; // on the plate without being in the recipe
 let preloaded = null; loadModels(['board']); loadShapes(['turner', 'chef']); loadBottles();
-function preload(v) { const d = playing() && v.dish; if (d && d !== preloaded) { preloaded = d; photoOf(d); const x = dishById(d); loadModels([...idsIn(x), ...(ALSO[x.look[0]] ?? []), ...(x.look[2] ?? [])]); if (x.look[0] === 'tomyum') loadBroth(), loadShapes(['cutlery', 'tybowl', 'champignon', 'river_prawn']); if (idsIn(x).has('shrimp')) loadPrawn(); if (x.steps.some((t) => t[0] === 'chop' && t[1] === 'river_prawn')) loadRiver(); if (x.steps.some((t) => t[0] === 'cook' && t[1] === 'pot')) loadPot(); if (x.steps.some((t) => t[1] === 'grill')) loadGrill(); if (x.steps.some((t) => t[1] === 'pan')) { loadPan(); loadShapes(['paddle', 'cutlery']); scan('carrot_cut', true); stone(); } if (x.steps.some((t) => t[3] === 'sear')) loadBeef(); for (const id of ['garlic', 'onion']) if (idsIn(x).has(id)) loadPeel(id); } if (v.task) loadModels([...idsIn(v.task)]); }
+function preload(v) { const d = playing() && v.dish; if (d && d !== preloaded) { preloaded = d; photoOf(d); const x = dishById(d); loadModels([...idsIn(x), ...(ALSO[x.look[0]] ?? []), ...(x.look[2] ?? [])]); if (x.look[0] === 'tomyum') loadBroth(), loadShapes(['cutlery', 'tybowl', 'champignon', 'river_prawn']); if (idsIn(x).has('shrimp')) loadPrawn(); if (x.steps.some((t) => t[0] === 'chop' && t[1] === 'river_prawn')) loadRiver(); for (const [k, s] of [['pot', POT], ['wok', WOK]]) if (x.steps.some((t) => t[0] === 'cook' && t[1] === k)) loadScene(s); if (x.steps.some((t) => t[1] === 'grill')) loadGrill(); if (x.steps.some((t) => t[1] === 'pan')) { loadPan(); loadShapes(['paddle', 'cutlery']); scan('carrot_cut', true); stone(); } if (x.steps.some((t) => t[3] === 'sear')) loadBeef(); for (const id of ['garlic', 'onion']) if (idsIn(x).has(id)) loadPeel(id); } if (v.task) loadModels([...idsIn(v.task)]); }
 function onView(v) {
   const old = S.v, now = performance.now(), fresh = !old || old.n !== v.n || old.phase !== v.phase;
   if (!old || old.n !== v.n) { kitchen.forget(); station.key = null; }
@@ -216,6 +216,7 @@ function stationDesc() {
     plate: () => ({ kind: 'plate', look: dishById(v.dish).look, foods: foodsOf(dishById(v.dish), allPicks()), spots: s.slot.opts.map(item), garnish: S.work.picks[s.slot.key], steam: hotDish(dishById(v.dish)), extra: served(), from: S.task.steps.some((x) => x.side) ? 'board' : S.task.steps.slice(0, S.work.at).findLast((x) => x.kind === 'cook')?.vessel }),
   })[s.kind]()];
 }
+kitchen.again = () => { station.key = null; station(); };
 function station() {
   const [key, make] = stationDesc();
   if (key === station.key) return;

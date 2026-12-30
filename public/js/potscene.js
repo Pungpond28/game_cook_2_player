@@ -1,33 +1,37 @@
-// The owner's picture of a pot on the hob. Only what is in the pot is drawn in 3D: the picture's own camera was measured from its rim, its waterline and
-// its foot, and every screen shows a cut-out of that one camera's view, so the drawn soup always lies inside the photographed pot.
+// The owner's pictures of a pot and of a wok on the hob. Only what is in them is drawn in 3D: the picture's own camera was measured from its rim, its waterline and
+// its foot, and every screen shows a cut-out of that one camera's view, so the drawn soup always lies inside the photographed one.
 import * as THREE from 'three';
 
-/** The picture: its size, how much was added above and below the owner's (they only end in more tiles and more counter), and where its camera stood. */
-const W = 2000, H0 = 1242, TOP = 240, FOOT = 1400, H = TOP + H0 + FOOT, F = 2379.67, CX = 1016.07, CY = 467.69;
-export const POT = { lift: 0.72, pitch: 0.5726, d: 7.836, at: [0, 1, 0] }; // of the pot's own floor; the pot stands at `lift`
-const SEEN = { x0: 418, x1: 1612, y0: 118, y1: 1000 }, MOUTH = { x0: 527, x1: 1500, y0: 40, y1: 716 }; // the pot with its handles; its opening with room for steam
-const SRC = './scene/pot.webp', GLOW = './scene/pot_fire.webp', FIRE = { x: 560, y: 760, w: 912, h: 320 };
+const round = (r, y, pts) => { for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; pts.push([Math.cos(a) * r, y, Math.sin(a) * r]); } return pts; };
+/** One picture: W wide, H0 high with TOP added above and FOOT below; its lens (F, CX, CY) and where that stood: `pitch`, and `d` from `at`, the middle of the rim. What stands in it is at `lift`.
+ *  SEEN is what ought to show, MOUTH the opening with room for steam. */
+export const POT = { W: 2000, H0: 1242, TOP: 240, FOOT: 1400, F: 2379.67, CX: 1016.07, CY: 467.69, lift: 0.72, pitch: 0.5726, d: 7.836, at: 1.72, r: 1.5, deep: 1,
+  SEEN: { x0: 418, x1: 1612, y0: 118, y1: 1000 }, MOUTH: { x0: 527, x1: 1500, y0: 40, y1: 716 }, FIRE: { x: 560, y: 760, w: 912, h: 320 }, src: ['./scene/pot.webp', './scene/pot_fire.webp'] };
+/** The wok: `deep` is how much deeper the photographed one is than ours, measured from its floor. */
+const DEEP = 1.6;
+export const WOK = { W: 1866, H0: 1121, TOP: 970, FOOT: 1069, F: 2079.51, CX: 932, CY: 397.75, lift: 0.72, pitch: 0.69893, d: 6.24563, at: 0.72 + 0.12 + 0.51 * DEEP, r: 1.94, deep: DEEP,
+  SEEN: { x0: 267, x1: 1597, y0: 30, y1: 1130 }, MOUTH: { x0: 267, x1: 1597, y0: 20, y1: 960 }, FIRE: { x: 430, y: 750, w: 1010, h: 480 }, src: ['./scene/wok.webp', './scene/wok_fire.webp'] };
 
-let wait, ready = null;
+const wait = new Map(), ready = new Map();
 export const picture = (src) => { const i = new Image(); i.src = src; return i.decode().then(() => { const t = new THREE.Texture(i); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; return t; }); };
-/** Fetches the picture once. Until it is here (or if it never comes) the pot stands in the kitchen as built. */
-export function loadPot() { return wait ??= Promise.all([picture(SRC), picture(GLOW)]).then(([back, fire]) => { ready = { back, fire }; return ready; }).catch(() => { wait = null; return null; }); }
-export const potPicture = () => ready;
+/** Fetches a picture once. Until it is here (or if it never comes) the pot or wok stands in the kitchen as built. */
+export function loadScene(S) { if (!wait.has(S)) wait.set(S, Promise.all(S.src.map(picture)).then(([back, fire]) => { back.generateMipmaps = false; back.minFilter = THREE.LinearFilter; ready.set(S, { back, fire }); return ready.get(S); }).catch(() => { wait.delete(S); return null; })); return wait.get(S); }
+export const sceneOf = (vessel) => ({ pot: POT, wok: WOK })[vessel];
+export const pictureOf = (S) => ready.get(S);
 
 /** Where the picture lies on a screen of w x h so that the pot fills `free`: s screen dots per dot of the picture, x and y of the owner's top left corner. */
-export function framePot(w, h, free, land) {
-  const b = SEEN, fit = (q) => Math.min(free.w / (q.x1 - q.x0), free.h / (q.y1 - q.y0));
-  const whole = fit(b), q = land ? MOUTH : b, s = Math.max(w / W, h / H, land ? fit(q) : whole), box = (q.y1 - q.y0) * s > free.h || land ? MOUTH : b; // on a wide screen the opening counts, the pot's foot may go under the buttons
+export function framePot(S, w, h, free, land) {
+  const { W, H0, TOP, FOOT, SEEN: b, MOUTH } = S, fit = (q) => Math.min(free.w / (q.x1 - q.x0), free.h / (q.y1 - q.y0));
+  const whole = fit(b), q = land ? MOUTH : b, s = Math.max(w / W, h / (TOP + H0 + FOOT), land ? fit(q) : whole), box = (q.y1 - q.y0) * s > free.h || land ? MOUTH : b; // on a wide screen the opening counts, the pot's foot may go under the buttons
   const mid = (a, e) => (a + e) / 2 * s, keep = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   return { s, x: keep(free.x + free.w / 2 - mid(box.x0, box.x1), w - W * s, 0), y: keep(free.y + free.h / 2 - mid(box.y0, box.y1), h - (H0 + FOOT) * s, TOP * s) };
 }
 /** The camera for that: what kitchen.aim() wants to know. The middle of the lens is the picture's (CX, CY). */
-export function potView(w, h, f) {
-  const [x, y, z] = POT.at, pts = []; for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; pts.push([Math.cos(a) * 1.5, y + POT.lift, Math.sin(a) * 1.5]); }
-  return { d: POT.d, t: new THREE.Vector3(x, y + POT.lift, z), pts, fov: 2 * Math.atan(H0 / 2 / F) * 180 / Math.PI, full: [W * f.s, H0 * f.s], ox: (W / 2 - CX) * f.s - f.x, oy: (H0 / 2 - CY) * f.s - f.y };
+export function potView({ W, H0, F, CX, CY, d, at, r }, w, h, f) {
+  return { d, t: new THREE.Vector3(0, at, 0), pts: round(r, at, []), fov: 2 * Math.atan(H0 / 2 / F) * 180 / Math.PI, full: [W * f.s, H0 * f.s], ox: (W / 2 - CX) * f.s - f.x, oy: (H0 / 2 - CY) * f.s - f.y };
 }
 /** Cuts the background to the same frame. */
-export function cutPot(t, w, h, f) { t.repeat.set(w / f.s / W, h / f.s / H); t.offset.set(-f.x / f.s / W, 1 - (TOP - f.y / f.s + h / f.s) / H); }
+export function cutPot({ W, H0, TOP, FOOT }, t, w, h, f) { const H = TOP + H0 + FOOT; t.repeat.set(w / f.s / W, h / f.s / H); t.offset.set(-f.x / f.s / W, 1 - (TOP - f.y / f.s + h / f.s) / H); }
 
 const hide = () => new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, userData: { tone: 'none' } });
 /** The photographed pot as a shape that is not seen but hides what lies behind its near wall, and throws its shade on the soup. */
@@ -35,8 +39,13 @@ export function potWall() {
   const g = new THREE.LatheGeometry([[1.44, 0.1], [1.5, 0.2], [1.5, 1.23], [1.515, 1.25], [1.55, 1.25], [1.55, 0.05]].map(([r, y]) => new THREE.Vector2(r, y)), 96), m = new THREE.Mesh(g, hide());
   m.position.y = POT.lift; m.renderOrder = -2; m.castShadow = true; return m;
 }
+/** The photographed wok: not seen either, but the shade of the food falls on it. It takes the shape of our own wok, which has been made as deep. */
+export function wokShade(shell) {
+  shell.material = hide(); shell.renderOrder = -2; shell.castShadow = false;
+  const m = new THREE.Mesh(shell.geometry, new THREE.ShadowMaterial({ opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8, userData: { tone: 'none' } })); m.position.copy(shell.position); m.scale.copy(shell.scale); m.receiveShadow = true; m.renderOrder = -1; return m;
+}
 /** The burner alight, laid over the picture as light. `at(f, w, h, k)` puts it in the frame, k how bright. */
-export function potFire(map) {
+export function potFire(map, FIRE) {
   const u = { map: { value: map }, box: { value: new THREE.Vector4() }, k: { value: 0 } };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending, toneMapped: false,
     vertexShader: 'uniform vec4 box; varying vec2 v; void main(){ v = uv; gl_Position = vec4(box.xy + uv * box.zw, 0., 1.); }',

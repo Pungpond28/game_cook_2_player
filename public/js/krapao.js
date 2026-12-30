@@ -17,9 +17,9 @@ export function thaiFriedEgg() {
 }
 
 /** The same egg frying in a pan, 1.5 across and bent to the metal below it (`floor(r)`), as [geometry, material]. `userData.done` is how far it is cooked. Null until the scan is here. */
-export function fryingEgg(floor) {
+export function fryingEgg(floor, name = '') {
   const p = pieceOf('krapao_egg'); if (!p) return null;
-  return [kept('krapao_egg_pan', () => { const g = p[0].clone().scale(1.5, 1.5, 1.5), a = g.attributes.position; g.computeBoundingBox(); const y0 = g.boundingBox.min.y; for (let i = 0; i < a.count; i++) a.setY(i, a.getY(i) - y0 + floor(Math.hypot(a.getX(i), a.getZ(i)))); g.computeBoundingBox(); g.computeBoundingSphere(); return g; }),
+  return [kept('krapao_egg_pan' + name, () => { const g = p[0].clone().scale(1.5, 1.5, 1.5), a = g.attributes.position; g.computeBoundingBox(); const y0 = g.boundingBox.min.y; for (let i = 0; i < a.count; i++) a.setY(i, a.getY(i) - y0 + floor(Math.hypot(a.getX(i), a.getZ(i)))); g.computeBoundingBox(); g.computeBoundingSphere(); return g; }),
     kept('krapao_egg_pan_mat', () => { const c = p[1].clone(); c.side = THREE.DoubleSide; c.envMapIntensity = 1.1; c.userData.done = { value: 0 }; return c; }), 1, 1, 0];
 }
 
