@@ -78,10 +78,13 @@ function sprout() {
     return sweep(pts, 0.036, 0.036, 6, (v) => (v > 0.86 ? bean : v < 0.16 ? root : stem), (v) => (v > 0.86 ? 1.75 - Math.abs(v - 0.94) * 9 : v < 0.2 ? 0.25 + v * 3.7 : 1));
   }));
 }
-export const noodleGeo = (id) => once('n' + id, () => {
+// Beside photographs: thinner, longer strands that loop back on themselves.
+const FINE = { thin_noodle: { n: 9, w: 0.0135, h: 0.011, len: 2.9, curl: 6.6, segs: 56 }, egg_noodle: { n: 9, w: 0.015, h: 0.015, len: 2.9, curl: 7.2, segs: 56 } };
+export const hasFine = (id) => id in FINE;
+export const noodleGeo = (id, fine = false) => once('n' + id + (fine ? '+' : ''), () => {
   if (id === 'sprout') return sprout();
-  const o = NOODLE[id] ?? NOODLE.thin_noodle, r = rng(id), base = col('#ffffff'), edge = col('#e9dfcf');
-  return join(Array.from({ length: o.n }, () => sweep(strandPath(r, o.len * (0.85 + r() * 0.3), o.curl, o.wave ?? 0.05, id === 'wide_noodle' ? 28 : 22), o.w, o.h, id === 'wide_noodle' ? 8 : 5, (v, u) => (id === 'wide_noodle' && Math.abs(Math.cos(u * TAU)) > 0.9 ? edge : base))
+  const o = (fine && FINE[id]) || (NOODLE[id] ?? NOODLE.thin_noodle), r = rng(id), base = col('#ffffff'), edge = col('#e9dfcf');
+  return join(Array.from({ length: o.n }, () => sweep(strandPath(r, o.len * (0.85 + r() * 0.3), o.curl, o.wave ?? 0.05, o.segs ?? (id === 'wide_noodle' ? 28 : 22)), o.w, o.h, id === 'wide_noodle' ? 8 : 5, (v, u) => (id === 'wide_noodle' && Math.abs(Math.cos(u * TAU)) > 0.9 ? edge : base))
     .translate((r() - 0.5) * 0.3, (r() - 0.5) * 0.3, (r() - 0.5) * 0.06)));
 });
 export function noodleMat(id, color = ITEMS[id][2]) {

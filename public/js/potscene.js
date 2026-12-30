@@ -10,12 +10,12 @@ export const POT = { W: 2000, H0: 1242, TOP: 240, FOOT: 1400, F: 2379.67, CX: 10
 /** The wok: `deep` is how much deeper the photographed one is than ours, measured from its floor. */
 const DEEP = 1.6;
 export const WOK = { W: 1866, H0: 1121, TOP: 970, FOOT: 1069, F: 2079.51, CX: 932, CY: 397.75, lift: 0.72, pitch: 0.69893, d: 6.24563, at: 0.72 + 0.12 + 0.51 * DEEP, r: 1.94, deep: DEEP,
-  SEEN: { x0: 267, x1: 1597, y0: 30, y1: 1130 }, MOUTH: { x0: 267, x1: 1597, y0: 20, y1: 960 }, FIRE: { x: 430, y: 750, w: 1010, h: 480 }, src: ['./scene/wok.webp', './scene/wok_fire.webp'] };
+  SEEN: { x0: 267, x1: 1597, y0: 30, y1: 1130 }, MOUTH: { x0: 267, x1: 1597, y0: 20, y1: 960 }, FIRE: { x: 430, y: 750, w: 1010, h: 480 }, src: ['./scene/wok.webp', './scene/wok_fire.webp', './scene/wok_food.webp', './scene/turner.webp'] };
 
 const wait = new Map(), ready = new Map();
 export const picture = (src) => { const i = new Image(); i.src = src; return i.decode().then(() => { const t = new THREE.Texture(i); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; return t; }); };
 /** Fetches a picture once. Until it is here (or if it never comes) the pot or wok stands in the kitchen as built. */
-export function loadScene(S) { if (!wait.has(S)) wait.set(S, Promise.all(S.src.map(picture)).then(([back, fire]) => { back.generateMipmaps = false; back.minFilter = THREE.LinearFilter; ready.set(S, { back, fire }); return ready.get(S); }).catch(() => { wait.delete(S); return null; })); return wait.get(S); }
+export function loadScene(S) { if (!wait.has(S)) wait.set(S, Promise.all(S.src.map(picture)).then(([back, fire, food, turner]) => { back.generateMipmaps = false; back.minFilter = THREE.LinearFilter; ready.set(S, { back, fire, food, turner }); return ready.get(S); }).catch(() => { wait.delete(S); return null; })); return wait.get(S); }
 export const sceneOf = (vessel) => ({ pot: POT, wok: WOK })[vessel];
 export const pictureOf = (S) => ready.get(S);
 
