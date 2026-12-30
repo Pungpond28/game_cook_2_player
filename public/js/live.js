@@ -18,7 +18,7 @@ export function living(m, id, wet, sauce) {
   }
   const c = m.clone(), tone = meatTone(id, wet), egg = id === 'egg', [grey, raw] = RAW[ITEMS[id][1]] ?? [0, '#ffffff'], done = egg ? new THREE.Color('#ffc23c') : doneTint(id).clone();
   if (id === 'tofu') done.set(wet ? '#f6e6cc' : '#e9ad55');
-  const U = { uKind: { value: id === 'shrimp' ? 1 : ITEMS[id][1] === 'mince' && !tone ? 2 : 0 }, uGrey: { value: grey }, uRaw: { value: new THREE.Color(egg ? '#ffffff' : raw) }, uDone: { value: done }, uTone: { value: new THREE.Color(tone || '#000') }, uMeat: { value: tone ? 1 : 0 }, uSauce: { value: sauce }, uOil: { value: 0 }, uBurn: { value: 0 } }; c.userData.burn = U.uBurn; c.userData.oil = U.uOil; // uOil: how much of the frying oil it has soaked up
+  const U = { uKind: { value: id === 'shrimp' ? 1 : ITEMS[id][1] === 'mince' && !tone ? 2 : 0 }, uGrey: { value: grey }, uRaw: { value: new THREE.Color(egg ? '#ffffff' : raw) }, uDone: { value: done }, uTone: { value: new THREE.Color(tone || '#000') }, uMeat: { value: tone ? 1 : 0 }, uSauce: { value: sauce }, uOil: { value: 0 }, uBurn: { value: 0 }, uNear: { value: 0 } }; c.userData.burn = U.uBurn; c.userData.oil = U.uOil; if (id === 'shrimp') c.userData.near = U.uNear; /* seen large, beside a photograph */ // uOil: how much of the frying oil it has soaked up
   c.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
     s.vertexShader = 'varying vec3 vLive; varying float vBit;\n' + s.vertexShader.replace('#include <color_vertex>', `vLive = vec3(1.0); vBit = fract(float(gl_InstanceID) * 0.618034);
@@ -30,11 +30,11 @@ vColor = color;
 #elif defined(USE_INSTANCING_COLOR)
 vColor = vec3(1.0);
 #endif`);
-    s.fragmentShader = 'varying vec3 vLive; varying float vBit; uniform float uGrey, uMeat, uKind, uOil, uBurn; uniform vec3 uRaw, uDone, uTone, uSauce;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    s.fragmentShader = 'varying vec3 vLive; varying float vBit; uniform float uGrey, uMeat, uKind, uOil, uBurn, uNear; uniform vec3 uRaw, uDone, uTone, uSauce;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
 float lum = dot(diffuseColor.rgb, vec3(0.35, 0.45, 0.2)), hueK = (fract(vLive.x * 57.0) - 0.5) * 0.12;
 vec3 rawC = mix(diffuseColor.rgb, vec3(lum), uGrey) * uRaw, doneC = mix(diffuseColor.rgb * uDone, uTone * (0.5 + 1.5 * lum), uMeat);
 if (uKind > 1.5) { float red = step(0.58, fract(vLive.x * 91.7)); vec3 crumb = mix(vec3(0.93, 0.72, 0.36), vec3(0.62, 0.05, 0.02), red); rawC = crumb * (0.55 + 1.1 * lum); doneC = rawC * vec3(0.92, 0.72, 0.5); } // garlic and chilli, crumb by crumb
-else if (uKind > 0.5) doneC = diffuseColor.rgb; // its picture is that of a cooked prawn, orange in bands over white
+else if (uKind > 0.5) { doneC = diffuseColor.rgb; float up = dot(normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0), normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)); vec3 soft = mix(doneC, vec3(1.0, 0.56, 0.4) * (0.35 + 0.65 * lum), 0.5); doneC = mix(doneC, soft * mix(0.35, 0.95, smoothstep(-0.7, 0.75, up)), uNear); } // its picture is that of a cooked prawn, orange in bands over white
 vec3 now = mix(rawC, doneC, vLive.y); float l2 = dot(now, vec3(0.35, 0.45, 0.2));
 now = mix(now, uSauce * (0.3 + 1.5 * l2), vLive.z); now *= mix(vec3(1.0), vec3(1.03, 0.93, 0.7), uOil * (1.0 - vLive.z * 0.7));
 diffuseColor.rgb = now * vLive.x * vec3(1.0 + hueK, 1.0, 1.0 - hueK);

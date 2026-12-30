@@ -14,7 +14,7 @@ for (const id of ids.split(',')) {
   const holder = view(r, 0, 4000).holder, v = view(r, holder, 4000), ck = 1 - holder, steps = v.recipe.task.steps; tick(r, 60000); force(r); let seq = 0, at = -1;
   const send = async (name, x = view(r, ck, 60000), s = steps[r.round.work.at]) => { await p.evaluate((x) => { cook.S.status = 'open'; cook.net.on.message({ t: 'view', v: x }); }, x); await p.waitForTimeout(1600); const q = await look(), want = s?.kind === 'cook' && q.vessel === 'wok' && !block; if (q.vessel !== 'pot' && q.photo !== want) bad.push(`${name}: ${JSON.stringify(q)}`); console.log(name, JSON.stringify(q)); if (q.vessel === 'wok') await shot(name); };
   // the last press before the step is over: everything is in
-  const end = async (name, x, s) => { await send(`${name}-end`, x, s); if (!process.env.LIVE) return; for (const mode of ['stir', 'toss']) { await p.evaluate((m) => cook.kitchen.stir(m), mode); for (const ms of [250, 300, 1200]) { await p.waitForTimeout(ms); await shot(`${name}-${mode}${ms}`); } } };
+  const end = async (name, x, s) => { await send(`${name}-end`, x, s); if (!process.env.LIVE) return; for (const mode of ['stir', 'toss']) { await p.evaluate((m) => cook.kitchen.stir(m), mode); for (const ms of [250, 300, 2200]) { await p.waitForTimeout(ms); await shot(`${name}-${mode}${ms}`); } } };
   for (const a of [...perfect(v.recipe.task, v.recipe.answer), null]) {
     const w = r.round.work.at, s = steps[w], wok = s?.kind === 'cook' && s.vessel === 'wok';
     if (w !== at) { at = w; if (s) await send(`${id}-${w}-0`); }
