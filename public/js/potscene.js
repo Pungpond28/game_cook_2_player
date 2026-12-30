@@ -12,11 +12,16 @@ const DEEP = 1.75;
 export const WOK = { W: 2688, H0: 1512, TOP: 330, FOOT: 480, F: 1817.4, CX: 1341.5, CY: 713.3, lift: 0.72, pitch: 0.6596, d: 8.9881, at: 0.72 + 0.12 + 0.51 * DEEP, r: 1.94, deep: DEEP,
   SEEN: { x0: 868, x1: 1815, y0: 470, y1: 1110 }, MOUTH: { x0: 900, x1: 1783, y0: 470, y1: 1060 }, FIRE: { x: 1021, y: 920, w: 640, h: 300 }, src: ['./scene/wok.webp', './scene/wok_fire.webp', './scene/wok_food.webp', './scene/turner.webp'] };
 
+/** The cutting board with a bowl on either side behind it, measured from its edges and the rims of the bowls. Its top is where ours is (0.42), so the counter lies at `table`.
+ *  `bowl` is where the photographed bowls stand (`h` their rim over the counter), `sun` where the light comes from: the window on the left, and lamps above; `room` how far the food may reach on the board: left of it is the hole for the hand. */
+export const BOARD = { W: 2688, H0: 1512, TOP: 330, FOOT: 480, F: 2055.3, CX: 1344, CY: 756, pitch: 0.4511, d: 9.993, at: 2.351, r: 3.6, table: 0.2127,
+  bowl: { x: 1.4326, z: -2.984, y: 0.3, h: 0.8646 }, room: { x0: -2, x1: 2.4, z: 1.75 }, SEEN: { x0: 850, x1: 1880, y0: 640, y1: 1385 }, MOUTH: { x0: 690, x1: 2000, y0: 640, y1: 1400 }, sun: [-3.4, 10, -1.6], src: ['./scene/board.webp'] };
+
 const wait = new Map(), ready = new Map();
 export const picture = (src) => { const i = new Image(); i.src = src; return i.decode().then(() => { const t = new THREE.Texture(i); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; return t; }); };
 /** Fetches a picture once. Until it is here (or if it never comes) the pot or wok stands in the kitchen as built. */
 export function loadScene(S) { if (!wait.has(S)) wait.set(S, Promise.all(S.src.map(picture)).then(([back, fire, food, turner]) => { back.generateMipmaps = false; back.minFilter = THREE.LinearFilter; ready.set(S, { back, fire, food, turner }); return ready.get(S); }).catch(() => { wait.delete(S); return null; })); return wait.get(S); }
-export const sceneOf = (vessel) => ({ pot: POT, wok: WOK })[vessel];
+export const sceneOf = (vessel) => ({ pot: POT, wok: WOK, board: BOARD })[vessel];
 export const pictureOf = (S) => ready.get(S);
 
 /** Where the picture lies on a screen of w x h so that the pot fills `free`: s screen dots per dot of the picture, x and y of the owner's top left corner. */
@@ -43,6 +48,14 @@ export function potWall() {
 export function wokShade(shell) {
   shell.material = hide(); shell.renderOrder = -2; shell.castShadow = false;
   const m = new THREE.Mesh(shell.geometry, new THREE.ShadowMaterial({ opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8, userData: { tone: 'none' } })); m.position.copy(shell.position); m.scale.copy(shell.scale); m.receiveShadow = true; m.renderOrder = -1; return m;
+}
+/** The photographed board and bowls: not seen, but the food and the knife throw their shade on them, and what lies in a bowl is behind its near wall. */
+export function boardShade({ bowl: b, table }) {
+  const g = new THREE.Group(), lit = (geo, y, k) => { const m = new THREE.Mesh(geo, new THREE.ShadowMaterial({ opacity: k, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, side: THREE.DoubleSide, userData: { tone: 'none' } })); m.position.y = y; m.receiveShadow = true; m.renderOrder = -1; g.add(m); return m; };
+  const top = new THREE.PlaneGeometry(5.7, 3.8); top.rotateX(-Math.PI / 2); lit(top, 0.42, 0.5); const flat = top.clone(); { const w = new THREE.Mesh(flat, hide()); w.position.y = 0.415; w.renderOrder = -2; g.add(w); }
+  const wall = new THREE.LatheGeometry([[0.02, 0.1], [0.55, 0.1], [0.86, 0.26], [1.06, 0.48], [1.17, 0.7], [1.2, b.h]].map(([r, y]) => new THREE.Vector2(r, y)), 72);
+  for (const k of [-1, 1]) { const m = new THREE.Mesh(wall, hide()); m.position.set(k * b.x, table, b.z); m.renderOrder = -2; g.add(m); const s = lit(wall, table, 0.42); s.position.x = k * b.x; s.position.z = b.z; }
+  return g;
 }
 /** The burner alight, laid over the picture as light. `at(f, w, h, k)` puts it in the frame, k how bright. */
 export function potFire(map, FIRE) {

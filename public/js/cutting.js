@@ -4,10 +4,10 @@ import * as THREE from 'three';
 
 export const PEEL = 0.6, SLANT = 0.78; // how large what is thrown away is drawn; how the cutting line lies on the board (as in kitchen.js)
 const V3 = () => new THREE.Vector3(), STEPS = 24, v = new THREE.Vector3(), mix = (a, b, t) => a + (b - a) * t;
-/** The bowl for peel and shells, on the table behind the board (its place is the table's own). n: how many were peeled into it before. */
-export const BOWL = { r: 1.2, h: 0.72, z: -3.25, x: 1.8 }, bin = { n: 0 };
+/** The bowl for peel and shells, on the table behind the board (its place is the table's own; `y`: how high it stands, see kitchen.show). n: how many were peeled into it before. */
+export const BOWL = { r: 1.2, h: 0.72, z: -3.25, x: 1.8, y: 0 }, bin = { n: 0 };
 /** Where the i-th thing thrown away from one of the food lies in the bowl, and how much further it is turned: each heap on top of the one before. */
-export function inBin(i, out = 0.26) { const k = Math.min(bin.n, 3), a = 0.7 + i * 2.4 + k * 1.3; return [BOWL.x + Math.cos(a) * out, 0.11 + 0.045 * i + 0.13 * k, BOWL.z + Math.sin(a) * out, k * 1.9]; }
+export function inBin(i, out = 0.26) { const k = Math.min(bin.n, 3), a = 0.7 + i * 2.4 + k * 1.3; return [BOWL.x + Math.cos(a) * out, BOWL.y + 0.11 + 0.045 * i + 0.13 * k, BOWL.z + Math.sin(a) * out, k * 1.9]; }
 /** Height of the lowest point of a piece turned by each of a few angles, so it always rests on the board. */
 function measure(piece) {
   piece.updateMatrixWorld(true); const low = new Float32Array(STEPS + 1).fill(9e9), seen = []; let H = 0, foot = 9e9;

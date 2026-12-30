@@ -14,7 +14,7 @@ for (const dish of dishes.split(',')) {
     if (task.steps[at]?.kind !== 'chop' || !['cut', 'prep'].includes(x.k)) { await p.evaluate((x) => cook.act(x), x); if (x.k === 'done') { if (await get('S.v.phase') !== 'cook') break; await p.waitForTimeout(500); } continue; }
     const way = n++ % 2 ? 'board' : 'button', key = `${at}:${item}:${way}`, was = await get('JSON.stringify(S.work)'); let hit = '';
     if (way === 'button') { const b = await p.locator('[data-do=work]').boundingBox(); if (b) { hit = await p.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e?.closest('button')?.dataset.do ?? e?.id ?? e?.className; }, [b.x + b.width / 2, b.y + b.height / 2]); await p.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); } else hit = 'no button'; }
-    else { const q = await p.evaluate(() => { for (let y = innerHeight * 0.45; y > innerHeight * 0.2; y -= 12) if (cook.kitchen.onBoard(innerWidth / 2, y)) return [innerWidth / 2, y, document.elementFromPoint(innerWidth / 2, y)?.id]; }); if (q) { hit = q[2]; await p.touchscreen.tap(q[0], q[1]); } else hit = 'no board'; }
+    else { const q = await p.evaluate(() => { for (let y = innerHeight * 0.75; y > innerHeight * 0.2; y -= 12) if (cook.kitchen.onBoard(innerWidth / 2, y)) return [innerWidth / 2, y, document.elementFromPoint(innerWidth / 2, y)?.id]; }); if (q) { hit = q[2]; await p.touchscreen.tap(q[0], q[1]); } else hit = 'no board'; }
     await p.waitForTimeout(160); if (was !== await get('JSON.stringify(S.work)')) t[key] = (t[key] ?? 0) + 1;
     else { (no[key] ??= [0, hit, x.k])[0]++; if (no[key][0] === 1) await p.screenshot({ path: `${out}/${dish}-${size}-${at}-${way}.jpg`, type: 'jpeg', quality: 60 }); await p.evaluate((x) => cook.act(x), x); }
   }
