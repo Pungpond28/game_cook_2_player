@@ -474,7 +474,7 @@ function render() {
   fitCard(); if (screen === 'lobby') { plateOf(v.settings.dish || ''); setTable(); }
   html($('where'), !v ? '' : (v.phase === 'cook' || waiting()) && S.work ? `<b>${dishById(v.dish).name}</b><span class="dots">${S.task.steps.map((_, i) => `<i class="${i < S.work.at ? 'did' : i === S.work.at ? 'now' : ''}"></i>`).join('')}</span>` : v.phase === 'lobby' ? '<b>ครัวสองใจ</b>' : v.solo ? '<b>เล่นคนเดียว</b>' : `<b>ห้อง ${v.code}</b>`);
   const views = $('views');
-  if (views) { const chop = step()?.kind === 'chop'; views.hidden = !['cook', 'watch'].includes(screen) || !(step()?.kind === 'cook' || (chop && canTurn())); $('cam-name').textContent = chop ? 'หมุนมุมหั่น' : CAM_VIEWS[kitchen.camView]?.name ?? 'มุม'; }
+  if (views) { const chop = step()?.kind === 'chop'; views.hidden = !['cook', 'watch'].includes(screen) || !((step()?.kind === 'cook' && step().vessel !== 'pot') || (chop && canTurn())); $('cam-name').textContent = chop ? 'หมุนมุมหั่น' : CAM_VIEWS[kitchen.camView]?.name ?? 'มุม'; }
   menu();
   const lost = v && S.status !== 'open', paused = v?.paused && !lost;
   $('cover').hidden = !(S.dark || lost || paused);
