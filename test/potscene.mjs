@@ -3,7 +3,7 @@ import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
 import { newRoom, join, handle, tick, view } from '../public/js/room.js';
 import { perfect, force } from './perfect.mjs';
-const [out, ids, size = '390x844'] = process.argv.slice(2), [width, height] = size.split('x').map(Number), block = process.env.BLOCK === '1', block2 = process.env.BLOCK === 'broth' ? /scene\/(broth|prawn)/ : '**/scene/pot*', bad = []; mkdirSync(out, { recursive: true });
+const [out, ids, size = '390x844'] = process.argv.slice(2), [width, height] = size.split('x').map(Number), block = process.env.BLOCK === '1', block2 = process.env.BLOCK === 'broth' ? /scene\/(broth|prawn|herbs)/ : '**/scene/pot*', bad = []; mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11'] }), p = await (await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true })).newPage();
 p.on('pageerror', (e) => bad.push(e.stack.slice(0, 300))); if (process.env.BLOCK) await p.route(block2, (r) => r.abort());
 await p.goto((process.env.URL_ ?? 'http://127.0.0.1:8160/') + '#debug'); await p.waitForFunction(() => window.cook);

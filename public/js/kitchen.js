@@ -30,7 +30,7 @@ import { wholeCut, half, halfMat } from './steak.js';
 import { tagged, withTones } from './tone.js';
 import { dishOfLook } from './plating.js';
 import { makeTongs } from './tongs.js';
-import { loadBroth, brothPicture, makeBroth, prawnAt, prawnMesh, PRAWN } from './broth.js';
+import { loadBroth, brothPicture, makeBroth, prawnAt, prawnMesh, PRAWN, isHerb, herbCount, herbMesh, herbSize, herbAt } from './broth.js';
 import { loadPot, potPicture, framePot, potView, cutPot, potWall, potFire, soupSkin, POT } from './potscene.js';
 import { PHOTOS, photoOf, photoPlane, photoLight, photoCard } from './photo.js';
 
@@ -292,7 +292,7 @@ export class Kitchen {
   intoBroth() {
     const q = this.inPot, v = this.vessel; if (!q || q.soup || !brothPicture() || this.desc?.look !== 'tomyum' || !v?.liquid) return; const s = q.soup = makeBroth(); this.hero.add(s.face); q.wall.castShadow = false;
     v.liquid.material.dispose(); v.liquid.material = s.over; v.liquid.renderOrder = -0.5; v.liquid.receiveShadow = false; v.deep.visible = false;
-    for (const b of this.bits ?? []) if (b.id === 'river_prawn') { this.fill(b); this.layBit(b); b.dirty = true; } this.shade();
+    for (const b of this.bits ?? []) if (b.id === 'river_prawn' || isHerb(b.id)) { this.fill(b); this.layBit(b); b.dirty = true; } this.shade();
   }
   clear() { this.bare = false; if (this.inPot) { this.inPot = null; this.scene.background = this.market; this.bench.visible = true; if (this.decor) this.decor.visible = true; }
     drawnWith(this.stage, this.used);
@@ -572,7 +572,6 @@ export class Kitchen {
   colourBroth(s, d, dt) {
     const n = (id) => (d.spoons?.[id] ?? 0) + (d.before ?? []).reduce((a, [x, k]) => a + (x === id ? k : 0), 0), now = s.u.now.value, k = s.fresh === undefined ? 1 : Math.min(1, dt * 1.6), paste = n('chili_paste'), stock = this.bits.find((b) => b.pool && b.id === 'stock'); s.fresh = false;
     now.x += ((stock ? ease(clamp(stock.t - 0.1)) : 0) - now.x) * (k === 1 ? 1 : Math.min(1, dt * 4)); now.y += ((paste ? Math.min(1, 0.8 + 0.1 * paste) : 0) - now.y) * k; now.z += ((n('milk') ? 1 : 0) - now.z) * k; if (stock) stock.im.visible = false;
-    for (const b of this.bits) if (b.id === 'galangal') b.im.material.color.setRGB(0.84, 0.74 - 0.1 * now.y, 0.54 - 0.16 * now.y); // as warm as the light in the picture, not paper white
     const boil = this.running ? 1 : this.heat === null ? 0 : [0.12, 0.22, 0.35][this.heat]; s.u.move.value.x += dt * (0.5 + boil); s.u.move.value.y += (boil - s.u.move.value.y) * Math.min(1, dt * 2);
   }
   seep(id, n, still) {
@@ -685,6 +684,7 @@ export class Kitchen {
     const had = b.list; b.list = [...Array(n)].map(() => ({ wait: Math.random() * 0.25, ph: Math.random() * 6, size: river ? 1 : RAW[b.id] ? lumpSize(Math.random()) : 0.84 + Math.random() * 0.32, long: rice ? lengthOf(Math.random()) : 1, hue: (Math.random() - 0.5) * 0.12, light: 0.8 + Math.random() * 0.3, up: 1, s: Math.random(), lag: Math.random(), sauce: sauced ? 1 : 0, fly: 0, roll: ITEMS[b.id]?.[1] === 'noodle' ? (b.id === 'sprout' ? 0.3 : 0.06) : lie.soft ? 0.3 : 1 }));
     if (had?.length) b.list.forEach((p, i) => { const q = had[i % had.length]; p.sauce = q.sauce; p.soak = q.soak; });
     if (b.id === 'river_prawn' && this.inPot?.soup) { im.removeFromParent(); im.material.dispose(); im.dispose(); b.im = prawnMesh(this.inPot.soup, b.list.length); this.vessel.group.add(b.im); Object.assign(b, { S: PRAWN, reach: 0, photo: true }); }
+    if (isHerb(b.id) && this.inPot?.soup) { im.removeFromParent(); im.material.dispose(); im.dispose(); const k = herbCount(b.id, manyOf(cs)), w = herbSize(b.id) * Math.min(1.2, Math.max(0.75, cs)), one = b.list[0]; b.list = [...Array(k)].map((_, i) => b.list[i] ?? { ...one, wait: Math.random() * 0.25, ph: Math.random() * 6 }); b.im = herbMesh(this.inPot.soup, b.id, k); this.vessel.group.add(b.im); Object.assign(b, { S: [w, w, w], reach: 0, photo: true }); }
     if (egg) for (const p of b.list) { p.yolk = Math.random() < 0.62 ? 0.75 + Math.random() * 0.25 : Math.random() * 0.12; p.size *= old ? 0.66 : 1; }
   }
   /** Height map of the bare vessel, and where food may lie in it. */
@@ -705,7 +705,7 @@ export class Kitchen {
   }
   tearEgg(b) { const s = b.sheet, m = s.userData; b.sheet = null; if (b.bare && this.floor) { this.floor.G.base.set(b.bare); b.bare = null; } for (const p of b.list) p.big = p.size; this.tween(0.22, (u) => { m.white.opacity = 0.96 * (1 - u); m.yolk.opacity = 1 - u; if (u === 1) s.removeFromParent(); }); }
   /** A steak lies whole on the left of the pan; what goes with it has the right side to itself. */
-  layPiece(b, p, at) { if (b.photo) return prawnAt(p, b.list.indexOf(p), b.list.length); const { G, room: all } = this.ground(); if (b.whole) { Object.assign(p, { tx: -0.42, ty: this.vessel.floor + 0.02, tz: 0, big: 1, over: this.turned ? 1 : 0, q: new THREE.Quaternion().setFromAxisAngle(UP, 0.53) }); return; } const room = SLAB.includes(this.desc.verb) ? { ...all, x: 1.02, z: 0, r: 0.66, wide: 0.5, inside: (x, z) => x > 0.62 && Math.hypot(x, z) < 1.34 && Math.abs(z) < 0.95 } : all; if (fine(b) && room.float === undefined) return sprinkle(G, room, b, p, at); if (b.id === 'river_prawn' && this.desc.vessel === 'grill') { const n = b.list.length; at ??= { x: 0, z: n > 1 ? b.list.indexOf(p) ? 0.3 : -0.3 : 0, yaw: n > 1 ? 0.15 : 0 }; } /* side by side, not across each other */ const few = b.list.length <= 14, lie = room.float !== undefined && this.desc.look === 'tomyum' ? { ...b.lie, sink: Math.min(b.lie.sink ?? 0.7, b.id === 'mushroom' && this.inPot?.soup ? 0.55 : 0.3) } : b.lie, r = drop(G, b.im.geometry, b.S, lie, room, Math.random, { one: b.list.length === 1, big: p.size, keep: few, at }); p.tx = r.x; p.ty = r.y; p.tz = r.z; p.q = r.q; p.big = r.big; }
+  layPiece(b, p, at) { if (b.photo && isHerb(b.id)) return herbAt(p, b.id, b.S[0], this.bits.concat(this.bits.includes(b) ? [] : [b]).flatMap((o) => (o.photo && isHerb(o.id) ? o.list.filter((q) => q !== p && q.tx !== undefined).map((q) => [q.tx, q.tz, o.S[0]]) : [])), at); if (b.photo) return prawnAt(p, b.list.indexOf(p), b.list.length); const { G, room: all } = this.ground(); if (b.whole) { Object.assign(p, { tx: -0.42, ty: this.vessel.floor + 0.02, tz: 0, big: 1, over: this.turned ? 1 : 0, q: new THREE.Quaternion().setFromAxisAngle(UP, 0.53) }); return; } const room = SLAB.includes(this.desc.verb) ? { ...all, x: 1.02, z: 0, r: 0.66, wide: 0.5, inside: (x, z) => x > 0.62 && Math.hypot(x, z) < 1.34 && Math.abs(z) < 0.95 } : all; if (fine(b) && room.float === undefined) return sprinkle(G, room, b, p, at); if (b.id === 'river_prawn' && this.desc.vessel === 'grill') { const n = b.list.length; at ??= { x: 0, z: n > 1 ? b.list.indexOf(p) ? 0.3 : -0.3 : 0, yaw: n > 1 ? 0.15 : 0 }; } /* side by side, not across each other */ const few = b.list.length <= 14, lie = room.float !== undefined && this.desc.look === 'tomyum' ? { ...b.lie, sink: Math.min(b.lie.sink ?? 0.7, 0.3) } : b.lie, r = drop(G, b.im.geometry, b.S, lie, room, Math.random, { one: b.list.length === 1, big: p.size, keep: few, at }); p.tx = r.x; p.ty = r.y; p.tz = r.z; p.q = r.q; p.big = r.big; }
   layBit(b) { if (b.id === 'egg' && b.heat < 1 && this.vessel && ['wok', 'pan'].includes(this.desc.vessel)) return this.layEgg(b); for (const p of b.list) this.layPiece(b, p); }
   /** Everything comes to rest anew, well mixed. */
   layAll() { this.flowing = null; for (const b of this.bits) if (b.sheet) this.tearEgg(b); cleared(this.ground().G); const all = this.bits.filter((b) => !b.pool).flatMap((b) => b.list.map((p) => [b, p, Math.random() + (b.list.length === 1 ? -9 : b.S[0] > 0.2 ? 0 : 0.15)])).sort((x, y) => x[2] - y[2]); for (const [b, p] of all) this.layPiece(b, p); this.shade(); }

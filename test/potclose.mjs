@@ -5,7 +5,7 @@ import { newRoom, join, handle, tick, view } from '../public/js/room.js';
 import { perfect, force } from './perfect.mjs';
 const [out, id, size = '390x844'] = process.argv.slice(2), [width, height] = size.split('x').map(Number), errs = []; mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11'] }), p = await (await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 3, hasTouch: true, isMobile: true })).newPage(); p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && errs.push(m.text().slice(0, 600)));
-if (process.env.OLD) await p.route(/scene\/(broth|prawn)/, (r) => r.abort());
+if (process.env.OLD) await p.route(/scene\/(broth|prawn|herbs)/, (r) => r.abort());
 await p.goto((process.env.URL_ ?? 'http://127.0.0.1:8160/') + '#debug'); await p.waitForFunction(() => window.cook);
 const r = newRoom('1234', 0); join(r, { token: 'aaaaaaaa', name: 'a' }, 0); join(r, { token: 'bbbbbbbb', name: 'b' }, 0); handle(r, 0, { t: 'set', mode: 'mix' }, 0); handle(r, 0, { t: 'set', dish: id, level: 1 }, 0); handle(r, 0, { t: 'start', n: 0 }, 0); tick(r, 4000);
 const holder = view(r, 0, 4000).holder, v = view(r, holder, 4000), ck = 1 - holder; tick(r, 60000); force(r); let seq = 0, on = false;
