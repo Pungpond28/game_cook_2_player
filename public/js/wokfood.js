@@ -4,7 +4,7 @@ import * as THREE from 'three';
 // cell of the raw and of the cooked picture (column, row from the bottom), how big beside the solid piece, how freely it turns, how much sauce it shows
 const CARDS = { tofu: [[0, 1], [0, 1], 1, 0.35, 0.5], dried_shrimp: [[1, 1], [1, 1], 1.1, 0, 0.45], shrimp: [[0, 0], [1, 0], 1.02, 0, 0.55] };
 export const hasCard = (id) => id in CARDS;
-const quad = () => new THREE.PlaneGeometry(2, 2), hidden = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+const quad = new THREE.PlaneGeometry(2, 2), hidden = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 
 /** Pictures in the place of `solid`, an InstancedMesh of `id`; both share where each piece is. */
 export function cardsOf(id, map, solid, sauce) {
@@ -31,7 +31,7 @@ void main() {
   #include <colorspace_fragment>
 }` });
   m.userData = { burn, oil: { value: 0 } };
-  const im = new THREE.InstancedMesh(quad(), m, solid.count); im.frustumCulled = false; im.renderOrder = -0.2;
+  const im = new THREE.InstancedMesh(quad, m, solid.count); im.frustumCulled = false; im.renderOrder = -0.2;
   const cast = new THREE.InstancedMesh(g, hidden, solid.count); cast.instanceMatrix = im.instanceMatrix; cast.castShadow = true; cast.frustumCulled = false; im.add(cast); return im;
 }
 

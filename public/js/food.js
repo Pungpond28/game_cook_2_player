@@ -79,7 +79,7 @@ function sprout() {
   }));
 }
 // Beside photographs: thinner, longer strands that loop back on themselves.
-const FINE = { thin_noodle: { n: 9, w: 0.0135, h: 0.011, len: 2.9, curl: 6.6, segs: 56 }, egg_noodle: { n: 9, w: 0.015, h: 0.015, len: 2.9, curl: 7.2, segs: 56 } };
+const FINE = { thin_noodle: { n: 8, w: 0.0135, h: 0.011, len: 2.9, curl: 6.6, segs: 38 }, egg_noodle: { n: 8, w: 0.015, h: 0.015, len: 2.9, curl: 7.2, segs: 38 } };
 export const hasFine = (id) => id in FINE;
 export const noodleGeo = (id, fine = false) => once('n' + id + (fine ? '+' : ''), () => {
   if (id === 'sprout') return sprout();
