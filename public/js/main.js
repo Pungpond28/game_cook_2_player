@@ -3,6 +3,7 @@ import { DISHES, MODES, HEATS, VERBS, DONE, doneOf, STEAK_SAUCES, steakSauceOf, 
 import { LEVELS, COOK_MS, PEEKS, PEEK_MS, MEMO_MS, prepOf, nextPrep, cutSpot, SAWN, chops, isShrimpStep, chopScale, apply, finished, ready, resolve, unseasoned, itemName, sauceName, refName, describe, fired, missing, inTray, shelfNow, charring, burnOf, prepared, counted, mayMore, unitOf, byHand, steakOf, clock, minutes, skipped } from './rules.js';
 import { Kitchen, CAM_VIEWS } from './kitchen.js';
 import { loadPot } from './potscene.js';
+import { loadPlates } from './garnishscene.js';
 import { loadBroth } from './broth.js';
 import { photoOf, ROOM } from './photo.js';
 import { Net, createRoom } from './net.js';
@@ -64,7 +65,7 @@ function preload(v) { const d = playing() && v.dish; if (d && d !== preloaded) {
 function onView(v) {
   const old = S.v, now = performance.now(), fresh = !old || old.n !== v.n || old.phase !== v.phase;
   if (!old || old.n !== v.n) { kitchen.forget(); station.key = null; }
-  S.v = v; preload(v); S.end = v.left === null || v.paused ? null : now + v.left; S.peekEnd = v.peekLeft ? now + v.peekLeft : null;
+  S.v = v; preload(v); if (v.task && S.plated !== v.n) { S.plated = v.n; loadPlates([...new Set(v.task.steps.flatMap((x) => x.slot?.opts ?? []))], innerWidth, innerHeight); } S.end = v.left === null || v.paused ? null : now + v.left; S.peekEnd = v.peekLeft ? now + v.peekLeft : null;
   if (v.paused) S.timing = 0;
   if (v.phase === 'cook') {
     if (fresh) { S.unacked = []; S.work = null; }

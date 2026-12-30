@@ -32,6 +32,7 @@ import { dishOfLook } from './plating.js';
 import { makeTongs } from './tongs.js';
 import { loadBroth, brothPicture, makeBroth, prawnAt, prawnMesh, PRAWN, isHerb, herbCount, herbMesh, herbSize, herbAt } from './broth.js';
 import { loadPot, potPicture, framePot, potView, cutPot, potWall, potFire, soupSkin, POT } from './potscene.js';
+import { loadPlates, platesReady, plateOf, makeTable } from './garnishscene.js';
 import { PHOTOS, photoOf, photoPlane, photoLight, photoCard } from './photo.js';
 
 import { PLATE_R } from './china.js';
@@ -220,6 +221,7 @@ export class Kitchen {
 
     for (const d of desc.spots ?? []) this.addSpot(d);
     if (!desc.spots?.length || k === 'pick' || k === 'plate') this.hero.visible = k !== 'pick' && k !== 'plate';
+    if (k === 'plate') this.ontoPlates();
     this.arrange();
     if (k === 'cook') { for (const [ref] of desc.stays ?? []) this.addBits(ref, false); for (const [id, n] of desc.before ?? []) if (n) this.seep(id, n, true); if (this.blended) this.soy.set(BLEND); for (const ref of desc.added) this.addBits(ref, false); for (const [id, n] of Object.entries(desc.spoons ?? {})) if (n) this.seep(id, n, true); }
     if (k === 'plate' || k === 'dish') this.cool(); this.mark(); this.pop(); this.trim();
@@ -240,6 +242,13 @@ export class Kitchen {
     for (const o of [this.bench, this.decor, this.stove]) if (o) o.visible = false; for (const o of this.hero.children) if (o.material === this.touch) o.visible = false;
     if (v.liquid) soupSkin(v.liquid.material); for (const b of this.bits ?? []) if (b.pool && /^coco/.test(b.id)) soupSkin(b.im.material, true); this.potTone?.to.set('#cc5210'); // the picture may come after the food
     this.hero.add(this.inPot.wall = potWall()); this.hero.add(this.inPot.fire = potFire(p.fire)); this.intoBroth();
+  }
+  /** The choices of garnish stand on the owner's table in his plates, once every picture of them is here; until then (or if one never comes) they stand as built. */
+  ontoPlates() {
+    const d = this.desc, ids = this.spots.map((s) => s.item); if (this.onTable || !ids.length) return;
+    if (!platesReady(ids, this.w, this.h)) { loadPlates(ids, this.w, this.h).then((all) => { if (all && this.desc === d && !this.onTable) { this.ontoPlates(); if (this.onTable) this.arrange(); } }); return; }
+    this.onTable = makeTable(); this.stage.add(this.onTable.mesh); this.onTable.fade(1 - this.near); this.resetView(true);
+    for (const s of this.spots) { const p = s.paper = plateOf(s.item, PITCH.plate); s.g.children.forEach((o) => { if (o !== s.body) o.visible = false; }); for (const o of s.body.children) o.visible = false; s.body.userData.item = null; s.body.rotation.y = 0; s.body.add(p.group); s.g.add(p.under); }
   }
   /** What pours out of a bottle: a stream, or grains. */
   pourGear() {
@@ -299,6 +308,7 @@ export class Kitchen {
     this.stage.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });
     for (const b of this.bits) b.im.material.dispose(); for (const o of [this.drops, this.grains, this.oil, this.sauce, this.fizz]) o?.material.dispose(); this.oil?.geometry.dispose(); this.pool?.dispose(); this.broth?.dispose(); this.sauce?.geometry.dispose();
     if (this.food) this.dropFood(); if (this.waste) { this.emptyWaste(); this.heap?.material.dispose(); this.waste = this.heap = this.bowls = null; }
+    if (this.onTable) { this.onTable.mesh.geometry.dispose(); this.onTable.mesh.material.dispose(); this.onTable = null; }
     this.stage.clear(); this.layer.replaceChildren(); this.spots = []; this.bits = []; this.floor = null; this.tweens = []; this.serving = null; this.tipView = null; this.near = 0; document.body.classList.remove('tipping'); this.replateLater = false; this.stage.scale.setScalar(1);
     this.flowing = this.queue = this.knife = this.vessel = this.stove = this.meat = this.oiled = this.eggInHand = this.sauce = this.plate = this.photo = this.oil = this.pool = this.broth = this.drops = this.grains = this.puddle = this.fizz = null; this.boiling = false; this.pourers = []; this.shells = []; this.running = false;
   }
@@ -346,8 +356,12 @@ export class Kitchen {
     if (this.serving?.pts) { const p = this.pitch, T = this.rect, tall = this.h > this.w; this.pitch = 0.42; this.tipView = { ...this.fit(this.serving.pts, { x: tall ? this.w * 0.03 : T.x, w: tall ? this.w * 0.94 : T.w, y: T.y, h: tall ? this.h * 0.6 : T.h }), pitch: 0.42 }; this.pitch = p; }
     if (own.zoom) best.d /= own.zoom; best.ox -= (own.panX ?? 0) * this.w; best.oy -= (own.panY ?? 0) * this.h;
     this.view = best; best.pos.forEach(([x, z], i) => { this.spots[i].home.set(x, 0, z); this.spots[i].g.position.set(x, 0, z); });
+    if (this.onTable) this.spots.map((s) => s).sort((a, b) => a.home.z - b.home.z || a.home.x - b.home.x).forEach((s, i) => s.paper?.order(i));
+    if (this.onTable) this.layTable();
     this.aim();
   }
+  /** The far edge of the owner's table runs a little behind the back row of plates. */
+  layTable() { this.aim(); const back = Math.min(...this.spots.map((s) => s.home.z)), y = this.screen(0, 0, back - 1.75).y; this.onTable.at(this.w, this.h, Math.max(this.h * 0.08, y)); if (!platesReady([], this.w, this.h)) loadPlates([], this.w, this.h).then((ok) => { if (ok && this.onTable) this.layTable(); }); } // the phone was turned: the other picture of the table
   /** A finished dish: nearly the whole width, on a table that fills the picture. */
   dishRoom() { const R = this.rect, tall = this.h > this.w, up = R.h * 0.13; return { x: tall ? this.w * 0.04 : R.x, w: tall ? this.w * 0.92 : R.w, y: R.y + up, h: R.h - up - 6 }; }
   /** Cooking: the vessel fills the width of the free area, the ingredients sit in rows under it. */
@@ -367,8 +381,8 @@ export class Kitchen {
     if (this.inPot) { const f = this.inPot.frame = framePot(this.w, this.h, room, land); this.view = potView(this.w, this.h, f); this.pitch = POT.pitch; this.cam.fov = this.view.fov; this.resetView(true); }
     else this.view = this.fit(pts, room); this.aim();
   }
-  setView(idx) { if (this.inPot) return; const v = CAM_VIEWS[idx] ?? CAM_VIEWS[0]; this.camView = idx % CAM_VIEWS.length; this.targetYaw = v.yaw; this.targetPitch = v.pitch; this.targetDist = v.dist; }
-  nudgeYaw(delta) { if (this.inPot) return; const most = this.desc?.kind === 'chop' ? Math.PI / 2 : 1.15; this.targetYaw = clamp(this.targetYaw + delta, -most, most); }
+  setView(idx) { if (this.inPot || this.onTable) return; const v = CAM_VIEWS[idx] ?? CAM_VIEWS[0]; this.camView = idx % CAM_VIEWS.length; this.targetYaw = v.yaw; this.targetPitch = v.pitch; this.targetDist = v.dist; }
+  nudgeYaw(delta) { if (this.inPot || this.onTable) return; const most = this.desc?.kind === 'chop' ? Math.PI / 2 : 1.15; this.targetYaw = clamp(this.targetYaw + delta, -most, most); }
   resetView(snap = false) { this.camView = 0; this.targetYaw = 0; this.targetPitch = 0; this.targetDist = 1; if (snap) { this.camYaw = 0; this.viewPitch = 0; this.viewDist = 1; } }
   spinPlate(delta) { if (!this.plate) return; this.plate.rotation.y += delta; this.plateHold = 2.6; }
   aimAt(t, d, yaw = 0, pitch = this.pitch) { const c = this.cam, p = clamp(pitch, 0.34, 1.38), h = Math.cos(p) * d; c.position.set(t.x + Math.sin(yaw) * h, t.y + Math.sin(p) * d, t.z + Math.cos(yaw) * h); c.lookAt(t); c.updateMatrixWorld(); }
@@ -861,7 +875,7 @@ export class Kitchen {
   /** Plays one part of the serving: the food tipped onto the plate, or the garnish falling on it. */
   serve(run) { this.served(); this.serving = run; if (run.pts) { this.closeIn(1); this.arrange(); } this.tween(run.time, (t) => { if (this.serving !== run) return; run.at(t); if (run.pts) { const n = run.near(t); if (n !== this.near) { this.closeIn(n); this.aim(); } } if (t >= 1) this.served(); }); }
   /** While the food is tipped out the camera is close and low, and only the plate is on the table (1); then back to the choices (0). */
-  closeIn(n) { this.near = n; document.body.classList.toggle('tipping', n > 0.35); for (const s of this.spots) { s.g.visible = n < 0.98; s.g.scale.setScalar(Math.max(1e-3, 1 - n)); } }
+  closeIn(n) { this.near = n; document.body.classList.toggle('tipping', n > 0.35); for (const s of this.spots) { s.g.visible = n < 0.98; s.g.scale.setScalar(Math.max(1e-3, 1 - n)); } this.onTable?.fade(1 - n * 1.5); }
   served() { const s = this.serving; this.serving = null; s?.end(); if (this.tipView) { this.tipView = null; this.closeIn(0); if (this.view) this.aim(); } if (this.replateLater) { this.replateLater = false; this.replated(); } }
   tween(d, fn) { this.tweens.push({ t: 0, d, fn }); fn(0); }
 
@@ -887,7 +901,7 @@ export class Kitchen {
       else if (s.sauce) { // bottles fly over the bowl and tip while pouring
         s.pour = Math.max(0, (s.pour ?? 0) - dt); s.k = (s.k ?? 0) + ((s.pour > 0 ? 1 : 0) - (s.k ?? 0)) * Math.min(1, dt * 14); const k = s.k, sx = s.home.x >= 0 ? 1 : -1;
         s.body.position.set((sx * 1.05 - s.home.x) * k, 1.75 * k, (0.1 - s.home.z) * k); s.body.rotation.z = sx * 2.0 * k;
-      } else { s.body.position.y = s.lift; s.body.rotation.y = s.on ? Math.sin(T * 2) * 0.12 : 0; }
+      } else { s.body.position.y = s.lift; s.body.rotation.y = s.on && !s.paper ? Math.sin(T * 2) * 0.12 : 0; }
     }
     if (this.sauce) { const l = Math.min(1, this.spoons / 14), h = 0.115 + l * 0.47, r = this.spoons ? (1.06 + (h - 0.1) * 0.93) * Math.min(1, 0.5 + l * 3.5) : 0.01, /* a puddle first, then up the wall of the bowl */ k = Math.min(1, dt * 6); this.sauce.position.y += (h - this.sauce.position.y) * k; const s = this.sauce.scale.x + (r - this.sauce.scale.x) * k; this.sauce.scale.set(s, s, 1); this.sauce.material.color.lerp(this.sauceColor, k); }
     if (this.knife) {
