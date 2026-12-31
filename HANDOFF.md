@@ -169,3 +169,5 @@ npx wrangler deploy                    # ขึ้นเว็บจริง �
 - อย่าย้อนเว็บไปเวอร์ชัน `e91d36fa` เพราะสูตรผิดและเฉลยหลุด
 
 ตรวจภาพเฉพาะจุด (เปิดเซิร์ฟเวอร์พอร์ต 8160 ก่อน รันทีละตัว): `node test/garnish.mjs <out.png>` จานข้าวผัดที่มีมะนาว+แตงกวา, ครกและจานส้มตำ · `node test/shrimp.mjs <out.png>` กุ้งบนเขียง · `[OFF=1] node test/glow.mjs <out.png>` แสงก้นกระทะ · `node test/sizes.mjs <out.png> shrimp,onion 4` ขนาดชิ้นในกระทะ · `CPU=4 [MEAT=shrimp] node test/perf.mjs khao_pad` ความลื่น
+
+- **รอบ 50 (ยังไม่ขึ้นเว็บ รอเจ้าของสั่ง):** ข้าวเหนียวในหม้อนึ่งและชามมูนเป็นรูปจริง `public/scene/sticky_rice.webp` ดูรายละเอียดท้าย `WORK.md`

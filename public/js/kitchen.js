@@ -33,7 +33,7 @@ import { makeTongs } from './tongs.js';
 import { loadBroth, brothPicture, makeBroth, prawnAt, prawnMesh, PRAWN, isHerb, herbCount, herbMesh, herbSize, herbAt } from './broth.js';
 import { loadScene, sceneOf, pictureOf, framePot, potView, cutPot, potWall, wokShade, potFire, soupSkin, boardShade, WOK, BOARD } from './potscene.js';
 import { noodleGeo, hasFine } from './food.js';
-import { hasCard, cardsOf, turnerOf, TURNER } from './wokfood.js';
+import { hasCard, ricePicture, loadRice, cardsOf, turnerOf, TURNER } from './wokfood.js';
 import { loadPlates, platesReady, plateOf, makeTable } from './garnishscene.js';
 import { PHOTOS, photoOf, photoPlane, photoLight, photoCard } from './photo.js';
 
@@ -738,7 +738,8 @@ export class Kitchen {
     if (isHerb(b.id) && this.inPot?.soup) { im.removeFromParent(); im.material.dispose(); im.dispose(); const k = herbCount(b.id, manyOf(cs)), w = herbSize(b.id) * Math.min(1.2, Math.max(0.75, cs)), one = b.list[0]; b.list = [...Array(k)].map((_, i) => b.list[i] ?? { ...one, wait: Math.random() * 0.25, ph: Math.random() * 6 }); b.im = herbMesh(this.inPot.soup, b.id, k); this.vessel.group.add(b.im); Object.assign(b, { S: [w, w, w], reach: 0, photo: true }); }
     if (inWok && im.material.userData.near) im.material.userData.near.value = 1;
     if (inWok && hasFine(b.id)) { im.geometry = noodleGeo(b.id, true); im.material.color.set('#ffe6c0'); b.reach = reachOf(im.geometry, b.S); b.lie = { ...lie, j: FLAT }; }
-    b.solid = null; if (this.inPot?.scene === WOK && hasCard(b.id)) { const food = cardsOf(b.id, pictureOf(WOK).food, im, this.soy); b.solid = geo; im.removeFromParent(); im.material.dispose(); im.dispose(); b.im = food; this.vessel.group.add(food); }
+    b.solid = null; b.wider = undefined; const sticky = b.id === 'sticky_rice' && !inMortar && !whole, card = sticky ? ricePicture() : this.inPot?.scene === WOK && hasCard(b.id) ? pictureOf(WOK).food : null; if (sticky && !card) loadRice().then((t) => { if (t && this.vessel && this.bits.includes(b)) { this.fill(b); this.layAll(); for (const o of this.bits) this.drawBits(o); } });
+    if (card) { const food = cardsOf(b.id, card, im, this.soy); b.solid = geo; if (sticky) b.wider = 0.34; im.removeFromParent(); im.material.dispose(); im.dispose(); b.im = food; this.vessel.group.add(food); }
     if (egg) for (const p of b.list) { p.yolk = Math.random() < 0.62 ? 0.75 + Math.random() * 0.25 : Math.random() * 0.12; p.size *= old ? 0.66 : 1; }
   }
   /** Height map of the bare vessel, and where food may lie in it. */
@@ -912,7 +913,7 @@ export class Kitchen {
       const mp = this.desc?.vessel === 'mortar' && !b.pool ? (b.pounds ?? 0) : 0, ms = b.stage ?? 0;
       const flatU = !mp ? 0 : ms === 0 ? clamp(mp / 3, 0, 1) * 0.36 : ms === 1 ? clamp((mp - 3) / 2, 0, 1) * 0.22 : clamp((mp - 5) / 4, 0, 1) * 0.26;
       const spread = 1 + flatU * 0.38, squash = 1 - flatU;
-      tmp.scale.set(b.S[0] * (p.long ?? 1) * grow * (b.dry ?? 1) * spread, b.S[1] * squash, b.S[2] * grow * (b.dry ?? 1) * spread).multiplyScalar(p.big * melt); if (b.reach && !spin && !b.whole && b.t >= 1 && !this.vessel.rim[2]) keepIn(tmp, (b.solid ?? b.im.geometry), this.ground().G, this.vessel.rim[0] - 0.06, this.vessel.z ?? 0); tmp.updateMatrix(); b.im.setMatrixAt(i, tmp.matrix);
+      tmp.scale.set(b.S[0] * (p.long ?? 1) * grow * (b.dry ?? 1) * spread, b.S[1] * squash, b.S[2] * grow * (b.dry ?? 1) * spread).multiplyScalar(p.big * melt); if (b.reach && !spin && !b.whole && b.t >= 1 && !this.vessel.rim[2]) keepIn(tmp, (b.solid ?? b.im.geometry), this.ground().G, this.vessel.rim[0] - (b.wider ?? 0.06), this.vessel.z ?? 0); tmp.updateMatrix(); b.im.setMatrixAt(i, tmp.matrix);
     });
     b.im.instanceMatrix.needsUpdate = true;
   }
