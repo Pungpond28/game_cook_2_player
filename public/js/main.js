@@ -5,7 +5,7 @@ import { Kitchen, CAM_VIEWS } from './kitchen.js';
 import { loadScene, POT, WOK, BOARD } from './potscene.js';
 import { loadPlates } from './garnishscene.js';
 import { loadBroth } from './broth.js';
-import { loadRice } from './wokfood.js';
+import { loadRice } from './ricebed.js';
 import { photoOf, ROOM } from './photo.js';
 import { Net, createRoom } from './net.js';
 import { Solo } from './solo.js';
