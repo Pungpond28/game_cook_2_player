@@ -363,7 +363,7 @@ function progress(s, w) { // one line saying how far this step is
     if (byHand(S.task, S.work.picks, s) || nextPrep(S.task, S.work.picks, s, w)) return `${done}${w.prep?.length ?? 0}/${prepOf(S.task, S.work.picks, s).length} ขั้น`;
     const n = chops(w);
     if (isMinceItem(id)) return done + (n === 0 ? 'ยังไม่สับ' : `${n} มีด · ${n <= 4 ? 'หั่นชิ้น' : n <= 10 ? 'สับหยาบ' : n <= 20 ? 'สับพอดี' : 'สับละเอียด'}`);
-    return done + (n === 0 ? `ยังไม่${cutWord(s)}` : s.cooked && !w.cross?.length ? `${w.cuts.length} ชิ้นบาง` : `${n} มีด · ${n <= 2 ? 'ชิ้นใหญ่' : n <= 5 ? 'พอดีคำ' : n < 20 ? 'ละเอียด' : 'ละเอียดมาก'}`);
+    return done + (n === 0 ? `ยังไม่${cutWord(s)}` : s.cooked && !w.cross?.length ? `${w.cuts.length} ชิ้นบาง` : S.task.ask.includes(s.key) && !w.cross?.length ? `${w.cuts.length + 1} ชิ้น` : `${n} มีด · ${n <= 2 ? 'ชิ้นใหญ่' : n <= 5 ? 'พอดีคำ' : n < 20 ? 'ละเอียด' : 'ละเอียดมาก'}`);
   }
   if (s.kind === 'cook') {
     const v = VERBS[s.verb];
