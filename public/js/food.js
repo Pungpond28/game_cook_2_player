@@ -79,11 +79,14 @@ function sprout() {
   }));
 }
 // Beside photographs: thinner, longer strands that loop back on themselves.
-const FINE = { thin_noodle: { n: 8, w: 0.0135, h: 0.011, len: 2.9, curl: 6.6, segs: 38 }, egg_noodle: { n: 8, w: 0.015, h: 0.015, len: 2.9, curl: 7.2, segs: 38 } };
+const FINE = { thin_noodle: { n: 10, w: 0.0155, h: 0.0085, len: 2.9, curl: 5.2, segs: 40, wave: 0.045, by: 3 }, egg_noodle: { n: 8, w: 0.016, h: 0.015, len: 2.9, curl: 6.2, segs: 40, wave: 0.05, by: 2 } };
 export const hasFine = (id) => id in FINE;
 export const noodleGeo = (id, fine = false) => once('n' + id + (fine ? '+' : ''), () => {
   if (id === 'sprout') return sprout();
   const o = (fine && FINE[id]) || (NOODLE[id] ?? NOODLE.thin_noodle), r = rng(id), base = col('#ffffff'), edge = col('#e9dfcf');
+  if (o.by) { let path = null, off = null; // in a pan they lie in hanks: two or three side by side, then others across them
+    return join(Array.from({ length: o.n }, (_, i) => { if (i % o.by === 0) { path = strandPath(r, o.len * (0.85 + r() * 0.3), o.curl, o.wave, o.segs); off = [(r() - 0.5) * 0.34, (r() - 0.5) * 0.34, (r() - 0.5) * 0.1]; } const side = (i % o.by - (o.by - 1) / 2) * o.w * 3.1 * (0.8 + r() * 0.7), f = r() * TAU, grow = 1 + side * 1.2 + (r() - 0.5) * 0.12, from = Math.floor(r() * 5), to = Math.floor(r() * 5);
+      return sweep(path.map((p, k) => { const q = path[Math.min(path.length - 1, k + 1)], e = path[Math.max(0, k - 1)], l = Math.hypot(q.x - e.x, q.y - e.y) || 1, s = side * (0.5 + 1.1 * Math.sin(k * 0.17 + f)); return new THREE.Vector3(p.x * grow - (q.y - e.y) / l * s, p.y * grow + (q.x - e.x) / l * s, p.z + 0.02 * Math.sin(k * 0.3 + f)); }).slice(from, path.length - to), o.w, o.h, 6, () => base).translate(...off); })); }
   return join(Array.from({ length: o.n }, () => sweep(strandPath(r, o.len * (0.85 + r() * 0.3), o.curl, o.wave ?? 0.05, o.segs ?? (id === 'wide_noodle' ? 28 : 22)), o.w, o.h, id === 'wide_noodle' ? 8 : 5, (v, u) => (id === 'wide_noodle' && Math.abs(Math.cos(u * TAU)) > 0.9 ? edge : base))
     .translate((r() - 0.5) * 0.3, (r() - 0.5) * 0.3, (r() - 0.5) * 0.06)));
 });

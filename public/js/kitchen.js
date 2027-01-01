@@ -20,7 +20,7 @@ const PAN_SAUCE = '#5e3c1a'; // reads as the plate's sauce cup does, under the h
 import { BOWL, bin } from './cutting.js';
 import { RAW, lumpSize, nugget } from './ground.js';
 import { chops, chopScale, cutSpot, FINEST, SAWN } from './rules.js';
-import { living, soak, flakes, eggSheet, yolkAt, SHEET } from './live.js';
+import { living, draped, soak, flakes, eggSheet, yolkAt, SHEET } from './live.js';
 import { counterMaps } from './textures.js';
 import { flameMap, makeSteam } from './air.js';
 import { Oil } from './oil.js';
@@ -753,7 +753,7 @@ export class Kitchen {
     if (b.id === 'river_prawn' && this.inPot?.soup) { im.removeFromParent(); im.material.dispose(); im.dispose(); b.im = prawnMesh(this.inPot.soup, b.list.length); this.vessel.group.add(b.im); Object.assign(b, { S: PRAWN, reach: 0, photo: true }); }
     if (isHerb(b.id) && this.inPot?.soup) { im.removeFromParent(); im.material.dispose(); im.dispose(); const k = herbCount(b.id, manyOf(cs)), w = herbSize(b.id) * Math.min(1.2, Math.max(0.75, cs)), one = b.list[0]; b.list = [...Array(k)].map((_, i) => b.list[i] ?? { ...one, wait: Math.random() * 0.25, ph: Math.random() * 6 }); b.im = herbMesh(this.inPot.soup, b.id, k); this.vessel.group.add(b.im); Object.assign(b, { S: [w, w, w], reach: 0, photo: true }); }
     if (inWok && im.material.userData.near) im.material.userData.near.value = 1;
-    if (inWok && hasFine(b.id)) { im.geometry = noodleGeo(b.id, true); im.material.color.set('#ffe6c0'); b.reach = reachOf(im.geometry, b.S); b.lie = { ...lie, j: FLAT }; }
+    if (inWok && hasFine(b.id)) { im.geometry = noodleGeo(b.id, true); im.material.color.set('#ffe6c0'); if (!im.material.userData.top) draped(im.material, [0, 0.5, 1, 1.5].map((d) => deep(wokFloor(d)))); b.reach = reachOf(im.geometry, b.S); b.lie = { ...lie, j: FLAT }; }
     b.solid = null; const sticky = b.id === 'sticky_rice' && ['pot', 'bowl'].includes(this.desc.vessel), card = this.inPot?.scene === WOK && hasCard(b.id) ? pictureOf(WOK).food : null; if (sticky && !ricePicture()) loadRice().then((t) => { if (t && this.vessel && this.bits.includes(b)) { this.fill(b); this.layAll(); for (const o of this.bits) this.drawBits(o); } });
     if (sticky && ricePicture()) { im.removeFromParent(); im.material.dispose(); im.dispose(); b.im = bedOf(ricePicture(), im, this.desc.vessel === 'bowl'); b.solid = geo; this.vessel.group.add(b.im); }
     if (card) { const food = cardsOf(b.id, card, im, this.soy); b.solid = geo; im.removeFromParent(); im.material.dispose(); im.dispose(); b.im = food; this.vessel.group.add(food); }
@@ -912,6 +912,7 @@ export class Kitchen {
   /** Middle of the vessel on the screen. */
   middle() { return this.screen(0, (this.vessel?.top ?? 0) + 0.4, 0); }
   drawBits(b) {
+    const top = b.im?.material?.userData?.top; if (top) { let h = 0; for (const p of b.list) h = Math.max(h, p.ty + 0.34 * (p.tx * p.tx + p.tz * p.tz)); top.value += (h - top.value) * 0.3; }
     const melt = b.id === 'butter' ? Math.max(0.02, 1 - ease(b.heat)) : 1, boil = this.running && !b.pool, grow = b.pool && b.t < 1 ? 0.12 + 0.88 * ease(clamp((b.t - 0.1) / 0.8)) : 1;
     if (fine(b) && b.hop >= 1 && !boil && this.vessel.float === undefined) {
       const flows = b.going && b.going === this.flowing, y1 = 0.3 - this.vessel.top, o = [0, 0, 0, null];

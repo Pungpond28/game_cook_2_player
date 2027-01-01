@@ -11,6 +11,20 @@ const SOAK = { noodle: 0.86, rice: 0.72, cube: 0.6, slab: 0.45, mince: 0.82, shr
 export const soak = (id) => (id === 'papaya' ? 0.6 : SOAK[ITEMS[id][1]] ?? 0.25); // thin shreds take the dressing up
 
 /** The material of `id` with its look driven per piece: instance colour = (light, cooked 0-1, sauce 0-1). */
+/** Noodles in the wok: every hank bends over the one heap they make together instead of lying there as a stiff sheet, never through the steel, and it is dark between them deep down. `at` is the height of the steel at 0, 0.5, 1 and 1.5 from the middle. */
+export function draped(m, at) {
+  const U = { uTop: { value: 1 }, uSteel: { value: new THREE.Vector4(...at) } }, before = m.onBeforeCompile, key = m.customProgramCacheKey?.bind(m); m.userData.top = U.uTop;
+  m.onBeforeCompile = (s, r) => { before?.call(m, s, r); Object.assign(s.uniforms, U);
+    s.vertexShader = 'uniform float uTop; uniform vec4 uSteel; varying float vDeep;\nfloat steelAt(float d) { float k = clamp(d * 2.0, 0.0, 3.4); return k < 1.0 ? mix(uSteel.x, uSteel.y, k) : k < 2.0 ? mix(uSteel.y, uSteel.z, k - 1.0) : mix(uSteel.z, uSteel.w, k - 2.0); }\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+vDeep = 1.0;
+#ifdef USE_INSTANCING
+{ vec3 w = (instanceMatrix * vec4(transformed, 1.0)).xyz, c = instanceMatrix[3].xyz; float r2 = dot(w.xz, w.xz), c2 = dot(c.xz, c.xz), y = w.y - 0.34 * clamp(r2 - c2, -0.8, 0.9), low = steelAt(sqrt(r2)) + 0.018;
+  y = low + log(1.0 + exp((y - low) * 22.0)) / 22.0; mat3 R = mat3(instanceMatrix); transformed += transpose(R) * vec3(0.0, y - w.y, 0.0) / dot(R[0], R[0]);
+  float top = max(low + 0.09, uTop - 0.34 * r2); vDeep = smoothstep(-0.02, 1.0, (y - low + 0.02) / (top - low)); }
+#endif`);
+    s.fragmentShader = 'varying float vDeep;\n' + s.fragmentShader.replace('#include <roughnessmap_fragment>', 'diffuseColor.rgb *= mix(vec3(0.27, 0.19, 0.12), vec3(1.0), vDeep);\n#include <roughnessmap_fragment>'); };
+  m.customProgramCacheKey = () => 'draped' + (key?.() ?? ''); return m;
+}
 export function living(m, id, wet, sauce) {
   if (Array.isArray(m)) { // shell and flesh of one piece: both burn together
     const all = m.map((q) => (q.userData.flesh ? livingFlesh(q) : living(q, id, wet, sauce))), one = (k) => ({ get value() { return all[0].userData[k].value; }, set value(v) { for (const q of all) q.userData[k].value = v; } });
