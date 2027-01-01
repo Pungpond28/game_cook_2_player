@@ -10,7 +10,7 @@ export const POT = { W: 2000, H0: 1242, TOP: 240, FOOT: 1400, F: 2379.67, CX: 10
 /** The wok: `deep` is how much deeper the photographed one is than ours, measured from its floor. */
 const DEEP = 1.75;
 export const WOK = { W: 2688, H0: 1512, TOP: 330, FOOT: 480, F: 1817.4, CX: 1341.5, CY: 713.3, lift: 0.72, pitch: 0.6596, d: 8.9881, at: 0.72 + 0.12 + 0.51 * DEEP, r: 1.94, deep: DEEP,
-  SEEN: { x0: 868, x1: 1815, y0: 470, y1: 1110 }, MOUTH: { x0: 900, x1: 1783, y0: 470, y1: 1060 }, FIRE: { x: 1021, y: 920, w: 640, h: 300 }, src: ['./scene/wok.webp', './scene/wok_fire.webp', './scene/wok_food.webp', './scene/turner.webp'] };
+  SEEN: { x0: 868, x1: 1815, y0: 470, y1: 1110 }, MOUTH: { x0: 900, x1: 1783, y0: 470, y1: 1060 }, FIRE: { x: 1000, y: 850, w: 680, h: 300 }, CUT: { x: 937, y: 284, w: 809, h: 761 }, src: ['./scene/wok_hob.webp', './scene/wok_cut.webp', './scene/wok_food.webp', './scene/turner.webp'] }; // the hob with nothing on it, and the wok by itself, so that it can be picked up
 
 /** The cutting board with a bowl on either side behind it, measured from its edges and the rims of the bowls. Its top is where ours is (0.42), so the counter lies at `table`.
  *  `bowl` is where the photographed bowls stand (`h` their rim over the counter), `sun` where the light comes from: the window on the left, and lamps above; `room` how far the food may reach on the board: left of it is the hole for the hand. */
@@ -57,14 +57,66 @@ export function boardShade({ bowl: b, table }) {
   for (const k of [-1, 1]) { const m = new THREE.Mesh(wall, hide()); m.position.set(k * b.x, table, b.z); m.renderOrder = -2; g.add(m); const s = lit(wall, table, 0.42); s.position.x = k * b.x; s.position.z = b.z; }
   return g;
 }
-/** The burner alight, laid over the picture as light. `at(f, w, h, k)` puts it in the frame, k how bright. */
-export function potFire(map, FIRE) {
-  const u = { map: { value: map }, box: { value: new THREE.Vector4() }, k: { value: 0 } };
+/** The gas ring under the pot: blue jets seen in the gap between the pot's foot and the grate. The foot hides what is behind it: a low heat shows small cones, a middle one tongues that go in under the steel, and only a high one licks a little way up outside. `at(f, w, h, k, level, t)`: level 0 low, 1 medium, 2 high. */
+export function potFire(FIRE) {
+  const u = { box: { value: new THREE.Vector4() }, size: { value: new THREE.Vector2(FIRE.w, FIRE.h) }, k: { value: 0 }, level: { value: 0 }, t: { value: 0 } };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending, toneMapped: false,
-    vertexShader: 'uniform vec4 box; varying vec2 v; void main(){ v = uv; gl_Position = vec4(box.xy + uv * box.zw, 0., 1.); }',
-    fragmentShader: 'uniform sampler2D map; uniform float k; varying vec2 v; void main(){ gl_FragColor = vec4(texture2D(map, v).rgb * k, 1.); \n#include <colorspace_fragment>\n }' }));
+    vertexShader: 'uniform vec4 box; uniform vec2 size; varying vec2 v; void main(){ v = vec2(uv.x, 1. - uv.y) * size - vec2(450., 128.); gl_Position = vec4(box.xy + uv * box.zw, 0., 1.); }',
+    fragmentShader: `uniform float k, level, t; varying vec2 v;
+float foot(float x) { return 97. - 240. * (1. - sqrt(max(0., 1. - x * x / 176400.))); } // the lower edge of the steel
+void main() { // v: dots of the picture from the middle of the burner, y down
+  float mid = clamp(level, 0., 1.), hot = clamp(level - 1., 0., 1.), high = mix(mix(17., 46., mid), 84., hot), up = foot(v.x) - v.y, under = smoothstep(1.5, -1.5, up); vec3 c = vec3(0.);
+  for (int i = 0; i < 30; i++) {
+    float f = float(i), a = .1 + (f + .5) / 30. * 2.94, ca = cos(a), sa = sin(a), wob = .92 + .07 * sin(t * 13. + f * 2.4) + .06 * sin(t * 23. + f * 5.1), len = high * wob * (.72 + .28 * sa), wide = mix(5.6, 8.4, mid);
+    float seen = mix(hot * (.15 + .85 * fract(f * .618)) * smoothstep(40., 2., up), 1., under); vec2 d = v - vec2(ca * 305., -42. + sa * 174.), dir = normalize(vec2(ca * mix(.35, .62, hot), -1.)); float y = dot(d, dir), x = dot(d, vec2(-dir.y, dir.x)), s = y / len; x += sin(y * .07 - t * 9. + f * 1.7) * max(0., s) * 3. * mid;
+    if (s > -.3 && s < 1.) { float w = wide * (s < 0. ? sqrt(max(0., 1. - s * s * 11.)) : pow(1. - s, .62) * (1. + .5 * s)) + .2, q = x / w;
+      c += seen * mix(vec3(.10, .34, 1.), mix(vec3(.03, .17, .95), vec3(.34, .16, .7), hot * .7), smoothstep(.1, .9, s)) * (exp(-q * q * 2.2) * .55 + exp(-pow(abs(q) - .8, 2.) * 9.) * .5) * (1. - s * s * .7);
+      if (hot > 0.) c += seen * hot * vec3(1., .42, .1) * exp(-q * q * 1.6) * smoothstep(.45, .8, s) * (1. - s) * step(.45, fract(f * .37)) * 1.1; }
+    float cone = high * mix(.6, .36, mid) + 4., sc = y / cone; if (sc > -.3 && sc < 1.) { float w = wide * .6 * pow(1. - max(0., sc), .7) + .2, q = x / w; c += seen * vec3(.42, .78, 1.) * exp(-q * q * 2.) * (1.1 - .6 * max(0., sc)) * smoothstep(-.3, 0., sc); }
+  }
+  vec2 g = (v - vec2(0., 118.)) * vec2(.0042, .021); c += mix(.3, 1., under) * mix(mix(vec3(.01, .05, .16), vec3(.02, .09, .32), mid), vec3(.1, .11, .38), hot) * exp(-dot(g, g)); // light on the steel and the glass
+  c *= 1. - smoothstep(17., 13., abs(v.x - 3.)) * smoothstep(96., 104., v.y); // the grate stands in front of them
+  vec2 q = smoothstep(vec2(448., 190.), vec2(360., 140.), abs(v)); c = 1. - exp(-c * 1.5 * k); gl_FragColor = vec4(c * q.x * q.y * smoothstep(-126., -70., v.y), 1.);
+  #include <colorspace_fragment>
+}` }));
   m.frustumCulled = false; m.renderOrder = -3; m.castShadow = false;
-  m.userData.at = (f, w, h, k) => { m.visible = k > 0.01; u.k.value = k; u.box.value.set((f.x + FIRE.x * f.s) / w * 2 - 1, 1 - (f.y + (FIRE.y + FIRE.h) * f.s) / h * 2, FIRE.w * f.s / w * 2, FIRE.h * f.s / h * 2); }; return m;
+  m.userData.at = (f, w, h, k, level, t) => { m.visible = k > 0.01; u.k.value = k; u.level.value = level; u.t.value = t % 628.318; u.box.value.set((f.x + FIRE.x * f.s) / w * 2 - 1, 1 - (f.y + (FIRE.y + FIRE.h) * f.s) / h * 2, FIRE.w * f.s / w * 2, FIRE.h * f.s / h * 2); }; return m;
+}
+
+/** The gas ring under the wok: jets from the burner, short and blue on a low heat, long and out along the wok's belly on a high one. It is drawn before the wok, so the wok hides what is behind it.
+ *  `at(f, w, h, k, level, t)`: level 0 low, 1 medium, 2 high. */
+export function wokFire({ FIRE }) {
+  const u = { box: { value: new THREE.Vector4() }, size: { value: new THREE.Vector2(FIRE.w, FIRE.h) }, k: { value: 0 }, level: { value: 0 }, t: { value: 0 } };
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, transparent: false, blending: THREE.AdditiveBlending, toneMapped: false,
+    vertexShader: 'uniform vec4 box; uniform vec2 size; varying vec2 v; void main(){ v = vec2((uv.x - .5) * size.x, (1. - uv.y) * size.y - 168.); gl_Position = vec4(box.xy + uv * box.zw, 0., 1.); }',
+    fragmentShader: `uniform float k, level, t; varying vec2 v;
+void main() { // v: dots of the picture from the middle of the burner, y down
+  float mid = clamp(level, 0., 1.), hot = clamp(level - 1., 0., 1.), high = mix(mix(24., 66., mid), 96., hot); vec3 c = vec3(0.); // low: short pale cones. middle: tall clear blue tongues. high: bright cones with violet and orange licking up round the wok
+  for (int i = 0; i < 36; i++) {
+    float f = float(i), a = (f + .5) * .174533, ca = cos(a), sa = sin(a), wob = .92 + .06 * sin(t * 13. + f * 2.4) + .05 * sin(t * 23. + f * 5.1), near_ = sa > 0. ? 1. : .55;
+    vec2 from = vec2(ca * 136., sa * 42.), dir = normalize(vec2(ca * mix(.42, .8, hot), -1. + .55 * max(0., sa) * mid)); float len = high * wob, wide = mix(6.2, 8.6, mid);
+    vec2 d = v - from; float y = dot(d, dir), x = dot(d, vec2(-dir.y, dir.x)), s = y / len; x += sin(y * .06 - t * 9. + f * 1.7) * max(0., s) * 3.2 * mid;
+    if (s > -.3 && s < 1.) { float w = wide * (s < 0. ? sqrt(max(0., 1. - s * s * 11.)) : pow(1. - s, .62) * (1. + .55 * s)) + .2, q = x / w, body = exp(-q * q * 2.2), skin = exp(-pow(abs(q) - .8, 2.) * 9.);
+      c += near_ * (mix(vec3(.10, .34, 1.), vec3(.03, .17, .95), smoothstep(.1, .9, s)) * (body * .55 + skin * .5) * (1. - s * s * .7)); }
+    float cone = high * mix(.62, .36, mid) + 4., sc = y / cone; if (sc > -.3 && sc < 1.) { float w = wide * .62 * pow(1. - max(0., sc), .7) + .2, q = x / w; c += near_ * vec3(.42, .78, 1.) * exp(-q * q * 2.) * (1.15 - .6 * max(0., sc)) * smoothstep(-.3, 0., sc) * mix(.95, 1.25, hot); }
+    if (hot > 0.) { vec2 up = normalize(vec2(ca * 1.25, -.62 + .2 * max(0., sa))); float yl = dot(d, up), ll = (150. + 46. * sin(t * 7. + f * 3.3) * sin(t * 4.1 + f)) * (.55 + .45 * abs(ca)), sl = yl / ll; // the long soft part that only a big flame has
+      if (sl > 0. && sl < 1.) { float xl = dot(d, vec2(-up.y, up.x)) + sin(yl * .035 - t * 8. + f * 2.1) * 9. * sl, wl = 9. + 15. * sl; c += hot * near_ * mix(vec3(.24, .2, .85), mix(vec3(.62, .2, .5), vec3(1., .4, .08), step(.5, fract(f * .37))), smoothstep(.12, .8, sl)) * exp(-xl * xl / (wl * wl)) * pow(1. - sl, 1.3) * smoothstep(0., .15, sl) * .42; } }
+  }
+  float g = exp(-dot(v * vec2(.0075, .017), v * vec2(.0075, .017))); c += mix(mix(vec3(.01, .04, .15), vec3(.02, .08, .3), mid), vec3(.11, .09, .3), hot) * g;
+  vec2 q = smoothstep(vec2(340., 168.), vec2(250., 110.), abs(v)); c = 1. - exp(-c * 1.5 * k); gl_FragColor = vec4(c * q.x * smoothstep(132., 90., v.y) * smoothstep(-168., -120., v.y), 1.);
+  #include <colorspace_fragment>
+}` }));
+  m.frustumCulled = false; m.renderOrder = -5; m.castShadow = false;
+  m.userData.at = (f, w, h, k, level, t) => { m.visible = k > 0.01; u.k.value = k; u.level.value = level; u.t.value = t % 628.318; u.box.value.set((f.x + FIRE.x * f.s) / w * 2 - 1, 1 - (f.y + (FIRE.y + FIRE.h) * f.s) / h * 2, FIRE.w * f.s / w * 2, FIRE.h * f.s / h * 2); }; return m;
+}
+/** The photographed wok by itself, laid over the hob where it was. `at(f, w, h, to)`: `to` has the move on the screen in dots (x, y) and how much bigger it looks (s) when it is picked up. */
+export function wokCut(map, { CUT, CX, at: rim, lift }) {
+  map.generateMipmaps = true; map.minFilter = THREE.LinearMipmapLinearFilter; const u = { map: { value: map }, box: { value: new THREE.Vector4() } };
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, transparent: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, toneMapped: false, // among the solid things, or it would come over the food
+    vertexShader: 'uniform vec4 box; varying vec2 v; void main(){ v = uv; gl_Position = vec4(box.xy + uv * box.zw, 0., 1.); }',
+    fragmentShader: 'uniform sampler2D map; varying vec2 v; void main(){ gl_FragColor = texture2D(map, v); \n#include <colorspace_fragment>\n }' }));
+  m.frustumCulled = false; m.renderOrder = -4; m.castShadow = false;
+  m.userData.at = (f, w, h, to) => { const s = f.s * to.s, x = to.x + (f.x + CUT.x * f.s - to.ox) * to.s + to.ox, y = to.y + (f.y + CUT.y * f.s - to.oy) * to.s + to.oy; u.box.value.set(x / w * 2 - 1, 1 - (y + CUT.h * s) / h * 2, CUT.w * s / w * 2, CUT.h * s / h * 2); }; return m;
 }
 
 const skins = {};

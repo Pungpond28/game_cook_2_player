@@ -1,4 +1,5 @@
 // Everything on the counter: scanned models where there are some (assets.js), otherwise built from simple geometry.
+import { beatenEgg } from './beaten.js';
 import { groundOf, levelled, ledge, drop, lightAt, restOn, heightAt } from './settle.js';
 import * as THREE from 'three';
 import { chinaPlate, leafSquare, plateAt } from './china.js';
@@ -244,8 +245,9 @@ const oilOf = (id) => oils[id] ??= (() => {
 const surfaceOf = (id) => ({ ...(OIL[id] && { map: oilOf(id) }), bumpMap: ripple(), bumpScale: 2.2, envMapIntensity: 1.25, depthWrite: false, opacity: /coco|coconut|green|milk/.test(id) ? 0.84 : 0.4 });
 export function poolOf(id, vessel) {
   const beaten = id === 'egg' && vessel === 'bowl'; if (ITEMS[id][1] !== 'liquid' && !beaten) return null; // eggs are beaten in a bowl, they only set in the heat
+  if (beaten) return beatenEgg();
   const splash = id === 'sauce_mix' && (vessel === 'wok' || vessel === 'pan'), [r, h, y] = POOL[splash && vessel === 'wok' ? 'splash' : vessel] ?? POOL.bowl, thick = id === 'batter'; // a few spoons of sauce, not a soup
-  return [poolGeo(vessel === 'pot'), new THREE.MeshStandardMaterial({ color: beaten ? '#f8b52e' : splash ? '#2a1208' : ITEMS[id][2], roughness: thick ? 0.5 : vessel === 'fryer' ? 0.4 : 0.1, transparent: true, opacity: thick || vessel === 'fryer' ? 1 : splash ? 0.8 : 0.93, side: THREE.DoubleSide, ...(vessel === 'pot' && surfaceOf(id)) }), thick ? 0.95 : r, thick ? 0.13 : h, y];
+  return [poolGeo(vessel === 'pot'), new THREE.MeshStandardMaterial({ color: splash ? '#2a1208' : ITEMS[id][2], roughness: thick ? 0.5 : vessel === 'fryer' ? 0.4 : 0.1, transparent: true, opacity: thick || vessel === 'fryer' ? 1 : splash ? 0.8 : 0.93, side: THREE.DoubleSide, ...(vessel === 'pot' && surfaceOf(id)) }), thick ? 0.95 : r, thick ? 0.13 : h, y];
 }
 /** A sauce being made in the pan: smooth, velvety clearcoat glaze, and cracked pepper shows once it is in. */
 export const panSauce = (color) => { const p = crust('panSauce', '#ffffff', [['#17100b', 260, 1, 3.4, 0.9], ['#3a2a1c', 160, 1, 2.4, 0.8]], {}).map, m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.14, clearcoat: 0.88, clearcoatRoughness: 0.12, bumpMap: ripple(), bumpScale: 2.2, envMapIntensity: 1.35, transparent: true, opacity: 0.54 }); m.userData.speckled = () => { if (!m.map) { m.map = p; m.needsUpdate = true; } }; return [geo('panSauce', () => topUV(poolGeo(false).clone(), 2.6)), m]; };
@@ -554,6 +556,17 @@ const spoonMat = () => geo('spoonMat', () => new THREE.MeshStandardMaterial({
   map: pbr('s_spoon', { srgb: true, flipY: false }), normalMap: pbr('s_spoon_n', { flipY: false }),
   normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.64,
 }));
+/** The wooden spoon, its head at the origin and its handle up. */
+export function stirSpoon() {
+  const spoon = new THREE.Group();
+  const fallback = new THREE.Group();
+  turn(mesh(new THREE.CapsuleGeometry(0.075, 1.9, 6, 12), wood('#b98750'), 0, 1.05, 0, fallback));
+  scaled(mesh(sphere(), wood('#b98750'), 0, 0, 0, fallback), 0.3, 0.36, 0.1);
+  spoon.add(fallback);
+  const fillSpoon = () => { const p = partsOf('spoon'); if (!p?.spoon || !fallback.visible) return; const s = mesh(p.spoon, spoonMat(), 0, 0.72, 0, spoon); s.scale.setScalar(7.6); s.rotation.x = Math.PI / 2; fallback.visible = false; };
+  fillSpoon(); if (fallback.visible) loadShapes(['spoon']).then(fillSpoon);
+  return spoon;
+}
 const turnWood = () => geo('turnWood', () => new THREE.MeshStandardMaterial({
   color: '#9c6c46', map: pbr('s_spoon', { srgb: true, repeat: [2, 2] }), normalMap: pbr('s_spoon_n', { repeat: [2, 2] }),
   normalScale: new THREE.Vector2(0.95, 0.95), roughness: 0.56,
@@ -718,13 +731,7 @@ function makeVesselOf(kind, steam) {
   if (kind === 'mat') { for (let i = 0; i < 17; i++) turn(mesh(new THREE.CapsuleGeometry(0.085, 2.9, 4, 10), wood(i % 2 ? '#d9b777' : '#cfa964'), 0, 0.09, (i - 8) * 0.165, g)).rotation.z = Math.PI / 2; for (const x of [-0.9, 0.9]) mesh(new THREE.BoxGeometry(0.05, 0.03, 2.7), mat('#f4efe2'), x, 0.18, 0, g); Object.assign(out, { floor: 0.2, r: 0.95, curve: 0, fire: false }); }
   if (kind === 'bowl') {
     const b = dishOf(1.75, 0.95); g.add(b);
-    out.spoon = new THREE.Group();
-    const fallback = new THREE.Group();
-    turn(mesh(new THREE.CapsuleGeometry(0.075, 1.9, 6, 12), wood('#b98750'), 0, 1.05, 0, fallback));
-    scaled(mesh(sphere(), wood('#b98750'), 0, 0, 0, fallback), 0.3, 0.36, 0.1);
-    out.spoon.add(fallback);
-    const fillSpoon = () => { const p = partsOf('spoon'); if (!p?.spoon || !fallback.visible) return; const s = mesh(p.spoon, spoonMat(), 0, 0.72, 0, out.spoon); s.scale.setScalar(7.6); s.rotation.x = Math.PI / 2; fallback.visible = false; };
-    fillSpoon(); if (fallback.visible) loadShapes(['spoon']).then(fillSpoon);
+    out.spoon = stirSpoon();
     out.spoon.position.set(0.6, 0.435, 0); out.spoon.rotation.z = -0.5; g.add(out.spoon);
     Object.assign(out, { floor: 0.2, r: 1.0, curve: 0.25, fire: false });
   }

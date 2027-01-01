@@ -19,8 +19,34 @@ export function thaiFriedEgg() {
 /** The same egg frying in a pan, 1.5 across and bent to the metal below it (`floor(r)`), as [geometry, material]. `userData.done` is how far it is cooked. Null until the scan is here. */
 export function fryingEgg(floor, name = '') {
   const p = pieceOf('krapao_egg'); if (!p) return null;
-  return [kept('krapao_egg_pan' + name, () => { const g = p[0].clone().scale(1.5, 1.5, 1.5), a = g.attributes.position; g.computeBoundingBox(); const y0 = g.boundingBox.min.y; for (let i = 0; i < a.count; i++) a.setY(i, a.getY(i) - y0 + floor(Math.hypot(a.getX(i), a.getZ(i)))); g.computeBoundingBox(); g.computeBoundingSphere(); return g; }),
-    kept('krapao_egg_pan_mat', () => { const c = p[1].clone(); c.side = THREE.DoubleSide; c.envMapIntensity = 1.1; c.userData.done = { value: 0 }; return c; }), 1, 1, 0];
+  return [kept('krapao_egg_pan' + name, () => { const g = p[0].clone().scale(1.5, 1.5, 1.5), a = g.attributes.position; g.computeBoundingBox(); const y0 = g.boundingBox.min.y, thick = new Float32Array(a.count); for (let i = 0; i < a.count; i++) { thick[i] = a.getY(i) - y0; a.setY(i, thick[i] + floor(Math.hypot(a.getX(i), a.getZ(i)))); } g.setAttribute('thick', new THREE.BufferAttribute(thick, 1)); g.computeBoundingBox(); g.computeBoundingSphere(); return g; }),
+    kept('krapao_egg_pan_mat', () => cooksRaw(p[1].clone())), 1, 1, 0];
+}
+/** The scanned egg, from just cracked to fried: `userData.done` 0 is a clear runny white round a wet yolk, lying flat; it turns white from the thin edge inwards, and only then browns into the egg of the scan. */
+function cooksRaw(c) {
+  c.side = THREE.DoubleSide; c.envMapIntensity = 1.1; c.transparent = true; const done = c.userData.done = { value: 0 };
+  c.onBeforeCompile = (s) => {
+    s.uniforms.uDone = done;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float thick; uniform float uDone; varying vec2 vEggAt;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+{ vEggAt = position.xz; float d = length(position.xz - vec2(-0.03, 0.08)), y = smoothstep(0.42, 0.2, d), up = smoothstep(0.15, 0.85, uDone);
+  transformed.y -= thick * (1.0 - up) * mix(0.72, 0.1, y); transformed.xz *= 1.0 + 0.07 * (1.0 - up) * (1.0 - y); }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+uniform float uDone; varying vec2 vEggAt; float eggSet, eggYolk;
+float eh(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+float en(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(eh(i), eh(i + vec2(1, 0)), f.x), mix(eh(i + vec2(0, 1)), eh(i + 1.0), f.x), f.y); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{ vec3 t = diffuseColor.rgb; float d = length(vEggAt - vec2(-0.03, 0.08)), n = en(vEggAt * 6.0) * 0.6 + en(vEggAt * 15.0) * 0.4;
+  eggYolk = smoothstep(0.46, 0.36, d) * smoothstep(0.42, 0.7, (t.r - t.b) / max(t.r, 0.05));
+  float deep = 1.0 - smoothstep(0.3, 0.72, d), late = smoothstep(0.6, 1.0, uDone);
+  eggSet = smoothstep(0.0, 0.32, uDone * 1.55 - deep * 0.62 - n * 0.34 - 0.06);
+  vec3 white = vec3(0.86, 0.82, 0.72) * (0.9 + 0.1 * n), clear = vec3(0.62, 0.5, 0.3);
+  vec3 w = mix(mix(clear, white, eggSet), t, late), y = mix(vec3(0.95, 0.36, 0.015), t, 0.35 + 0.65 * late);
+  diffuseColor.rgb = mix(w, y, eggYolk);
+  float a = mix(0.2 + 0.28 * smoothstep(0.45, 0.8, n) + 0.14 * deep, 1.0, eggSet); diffuseColor.a = mix(a, 1.0, max(eggYolk, late)); }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(0.1, 0.3, eggSet), roughnessFactor, smoothstep(0.55, 1.0, uDone) * (1.0 - 0.6 * eggYolk));');
+  };
+  return c;
 }
 
 const SEA = 0.265, inside = (y) => 0.262 + 0.68 * (y - 0.1); // how high the sauce stands in the cup, and how wide the cup is inside at a height, of its width
