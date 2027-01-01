@@ -301,7 +301,7 @@ function card() {
   const sauce = (id) => fact(`sauce:${id}`, `${sauceName(id)} ${answer[`sauce:${id}`]} ช้อน`, pic('s:' + id));
   const facts = (s, i) => ({
     pick: () => raw[i].slice(1).map((x) => fact(`slot:${x}`, `<small>${dishById(task.dish).slots[x][0]}</small> ${name('@' + x)}`, shot('@' + x))),
-    chop: () => [counted(task, s) ? fact(s.qty, say(s.qty)) : '', task.ask.includes(s.key) ? fact(s.key, say(s.key)) : '', s.crush ? '<span>แกะกลีบ · ปอกเปลือก · บุบ</span>' : s.cooked ? '<span>หั่นบางๆ</span>' : isShrimpStep(task, picks, s) ? `<span>${s.item === 'river_prawn' ? 'ผ่ากลางตัว' : 'ปาดหัว · แกะเปลือก'} · ดึงเส้นดำ</span>` : `<span>${prepOf(task, picks, s).length ? 'ปอกเปลือก · ' : ''}${task.ask.includes(s.key) ? `${cutWord(s)}เป็นแผ่น` : `${cutWord(s)}ละเอียดตามใจ`}</span>`],
+    chop: () => [counted(task, s) ? fact(s.qty, say(s.qty)) : '', task.ask.includes(s.key) ? fact(s.key, say(s.key)) : '', s.crush ? '<span>แกะกลีบ · ปอกเปลือก · บุบ</span>' : s.cooked ? '<span>หั่นบางๆ</span>' : isShrimpStep(task, picks, s) ? `<span>${s.item === 'river_prawn' ? 'ผ่ากลางตัว' : 'ปาดหัว · แกะเปลือก'} · ดึงเส้นดำ</span>` : `<span>${prepOf(task, picks, s).length ? `ปอกเปลือก · ${prepOf(task, picks, s).includes('halve') ? 'ผ่าครึ่ง · ' : ''}` : ''}${task.ask.includes(s.key) ? `${cutWord(s)}เป็นแผ่น` : `${cutWord(s)}ละเอียดตามใจ`}</span>`],
     cook: () => {
       const order = s.order && task.ask.includes(s.order), items = s.order ? answer[s.order] : s.items, v = VERBS[s.verb], dn = v.doneness ? doneOf(answer[s.count], answer[s.side]) : null;
       const count = dn ? `${dn.name}${dn.th ? ` (${dn.th})` : ''}</b> <span>${dn.temp}</span> <b>พลิก ${answer[s.count]} ครั้ง` : v.min ? `${v.do} ${minutes(answer[s.count], s.verb)}${v.atLeast ? 'ขึ้นไป' : ''}` : `${v.do} ${answer[s.count]} ${v.unit}`;
@@ -324,8 +324,8 @@ const sawing = () => { const s = step(); return s?.kind === 'chop' && !s.crush &
 const isMinceItem = (id) => ['pork_mince', 'chicken_mince', 'beef_mince'].includes(id);
 const cutWord = (s) => { const id = S.task && S.work ? resolve(S.task, S.work.picks, s.item) : s.item; return s.crush ? 'บุบ' : s.cooked ? 'หั่น' : id === 'mango' ? 'ปาด' : ['papaya', 'garlic'].includes(id) || isMinceItem(id) ? 'สับ' : SAWN.has(id) ? 'เฉือน' : 'หั่น'; };
 const ASK = { pieces: 'ปาดกี่ชิ้น', eggs: 'กี่ฟอง', heat: 'ใช้ไฟแค่ไหน', order: 'ใส่อะไรก่อนหลัง' };
-const PREP_BTN = { shrimp: { head: 'ปาดหัวกุ้ง', peel: 'แกะเปลือกกุ้ง', vein: 'ผ่าหลังดึงเส้นดำ' }, river_prawn: { split: 'ผ่ากลางตัวกุ้ง', vein: 'ดึงเส้นดำ' }, garlic: { break: 'แกะกลีบกระเทียม', peel: 'ปอกเปลือกกระเทียม', crush: 'บุบกระเทียม' }, onion: { trim: 'ตัดหัวตัดท้าย', peel: 'ปอกเปลือกหอม' }, mango: { peel: 'ปอกเปลือกมะม่วง' } };
-const PREP_HINT = { shrimp: 'ปาดหัว → แกะเปลือก → ดึงเส้นดำ', river_prawn: 'ผ่ากลางตัว → ดึงเส้นดำ', garlic: 'แกะกลีบ → ปอกเปลือก → สับ', onion: 'ตัดหัวท้าย → ปอกเปลือก → หั่น', mango: 'ปอกเปลือก → หั่น' };
+const PREP_BTN = { shrimp: { head: 'ปาดหัวกุ้ง', peel: 'แกะเปลือกกุ้ง', vein: 'ผ่าหลังดึงเส้นดำ' }, river_prawn: { split: 'ผ่ากลางตัวกุ้ง', vein: 'ดึงเส้นดำ' }, garlic: { break: 'แกะกลีบกระเทียม', peel: 'ปอกเปลือกกระเทียม', crush: 'บุบกระเทียม' }, onion: { trim: 'ตัดหัวตัดท้าย', peel: 'ปอกเปลือกหอม' }, mango: { peel: 'ปอกเปลือกมะม่วง', halve: 'ผ่าครึ่งตามยาว' } };
+const PREP_HINT = { shrimp: 'ปาดหัว → แกะเปลือก → ดึงเส้นดำ', river_prawn: 'ผ่ากลางตัว → ดึงเส้นดำ', garlic: 'แกะกลีบ → ปอกเปลือก → สับ', onion: 'ตัดหัวท้าย → ปอกเปลือก → หั่น', mango: 'ปอกเปลือก → ผ่าครึ่งตามยาว → ปาดขวางเป็นชิ้น' };
 /** Food that is ready for the knife can be cut from another side. */
 const canTurn = () => { const s = step(); return s?.kind === 'chop' && !byHand(S.task, S.work.picks, s) && !nextPrep(S.task, S.work.picks, s, mine()); };
 /** What the cook has to ask for in this step. The screen never shows a value from the recipe. */

@@ -478,7 +478,7 @@ export class Kitchen {
     if (a.k === 'pick') { if (d.kind === 'plate') d.garnish = a.id; else d.sel = a.id; }
     if (a.k === 'cut') { this.splitFood(); if (a.w) { d.cross = a.w.cross; d.fine = a.w.fine; } this.toCut = true; this.knifeT = a.at; this.turnKnife(a.x ? this.facing() || this.knifeQ || 1 : 0); } // the food parts when the blade is through it
     if (a.k === 'more') this.nextOne(a.w);
-    if (a.k === 'prep') { this.splitFood(); this.turnKnife(0); if (this.pictured) this.resetView(); this.toCut = true; if (!['head', 'trim'].includes(a.step)) this.splitFood(); } // the knife takes the head off, the hands do the rest
+    if (a.k === 'prep') { this.splitFood(); this.turnKnife(a.step === 'halve' ? 1 : 0); if (this.pictured) this.resetView(); this.toCut = true; if (!['head', 'trim', 'halve'].includes(a.step)) this.splitFood(); } // the knife takes the head off, the hands do the rest
     if (a.k === 'egg') { if (d.kind === 'cook') this.crack(a.q); else this.addYolk(a.q, true); }
     if (a.k === 'heat') { this.heat = d.heat = a.v; this.flareT = 0; }
     if (a.k === 'oil') this.pourOil();
@@ -977,7 +977,7 @@ export class Kitchen {
       const hit = this.toCut; const saws = this.saws; if (hit) { if (saws && this.knifeDown < 1) this.sway = DRAW * Math.sin(this.knifeDown * TAU * STROKES); this.knifeDown += dt / (saws ? SAW : DROP); if (this.knifeDown >= 1) { this.knifeDown = 1; this.splitFood(); this.knifeFree = 0; } } else if (!this.sawn) { this.sway *= Math.max(0, 1 - dt * 12); this.knifeDown = Math.max(0, this.knifeDown - dt / LIFT); this.knifeFree = Math.min(1, this.knifeFree + dt * 2.5); }
       const F = this.food.userData; if (hit || this.sawn) ; else if (this.live && this.desc.cooked && !this.quarter()) this.knifeT = cutSpot(this.desc.item, this.desc, 0, 0, true) ?? SLICED; // it waits where the next thin slice comes off
       else if (this.live) { this.knifeT0 = (this.knifeT0 + dt / this.sweep) % 2; this.knifeT = this.knifeT0 < 1 ? this.knifeT0 : 2 - this.knifeT0; }
-      if (this.live && !hit && this.knifeDown === 0) this.turnKnife(F.hand || (F.prep && !F.prep.includes('peel')) ? 0 : this.quarter());
+      if (this.live && !hit && this.knifeDown === 0) this.turnKnife(F.along ? 1 : F.hand || (F.prep && !F.prep.includes('peel')) ? 0 : this.quarter());
       const q = this.knifeQ, down = saws ? this.knifeDown : ease(this.knifeDown), x = q ? -q * this.reach(this.knifeT) : this.over(this.knifeT), up = 1 - down; this.knifeTop = this.knifeTop ? this.knifeTop + (F.top - this.knifeTop) * Math.min(1, dt * 6) : F.top;
       this.knifeX = this.knifeX === null || hit ? x : this.knifeX + (x - this.knifeX) * Math.min(1, dt * (14 + 60 * this.knifeFree)); // eases over to where the slices went, then keeps up exactly
       this.knife.visible = this.knifeDown > 0 || hit || !(F.hand || F.prep?.includes('head') || F.prep?.includes('split')); // peeled by hand

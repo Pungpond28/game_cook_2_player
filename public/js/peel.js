@@ -158,17 +158,20 @@ function mangoBits(o, at) {
   mangoStrips(o, at).forEach(([c, mid], i) => { const to = [[-0.35, 0.16], [2.6, -0.22], [0.6, 0.3], [1.7, 0.9]][i]; mover(bits, 'peel', [[c.q, out], [c.q, inside]], [c.c, still()], toBin(i, to[0] - mid, to[1], 0), { hop: 0.95, off: true, size: 0.5, when: [[0, 0.55], [0.15, 0.7], [0.3, 0.85], [0.45, 1]][i], set: c.set, end: c.end }); });
   return bits;
 }
-/** A mango on the board: whole, then peeled, then cut at `cuts`. o: its outline (r, L), its skin, and how to make it peeled (flesh) and whole. */
+const NEAR = 0.62, FAR = 1.3; // how far the halves lie from where the mango was
+/** A mango on the board: whole, then peeled, then halved lengthwise; one half lies aside, the other is cut at `cuts`. o: its outline (r, L), its skin, and how to make it peeled (flesh) and whole. */
 export function mangoBody(cuts, old, prep = [], cross, o) {
   const g = new THREE.Group(), D = g.userData, was = old?.userData.steps, chopped = cuts.length > 0 || cross?.length > 0; prep ||= [];
   if (chopped && !prep.length) prep = was?.length ? was : ['peel'];
   D.steps = [...prep]; D.hand = false; if (!chopped) D.prep = [...prep];
   if (!prep.length) { const whole = o.whole(); g.add(whole); D.top = whole.userData.top; D.place = () => 0; D.settle = () => {}; return g; }
-  const now = was && !was.includes('peel'), at0 = Math.max(...[...Array(20)].map((_, i) => o.r(i / 19))), flesh = D.flesh = o.flesh(old?.userData.flesh); g.add(flesh);
+  const now = was && !was.includes('peel'), at0 = Math.max(...[...Array(20)].map((_, i) => o.r(i / 19))), halved = prep.includes('halve'), parts = halved && was && !was.includes('halve'), flesh = D.flesh = o.flesh(parts ? null : old?.userData.flesh, halved ? 1 : 0), rest = halved ? o.flesh(null, 2) : null; g.add(flesh);
+  // The halves roll apart onto their cut sides, each about the long axis.
+  const roll = (q, s, t) => { const k = parts ? ease(clamp(t)) : 1, a = k * Math.PI / 2; q.rotation.x = s * (Math.PI / 2 - a); q.position.set(0, at0 * Math.cos(a), s * (s > 0 ? NEAR : FAR) * k); }; if (rest) g.add(rest);
   const same = was && was.join() === prep.join() && old.userData.bits, bits = D.bits = same || mangoBits(o, at0); g.add(bits);
   let at = [0, 0, 1]; const to = V(), put = () => { for (const { o: q, a, b, hop, k } of bits.userData.list) { const s = at[2]; to.copy(b[0]); to.x -= at[0]; to.z -= at[1]; to.divideScalar(s); q.position.lerpVectors(a[0], to, k); q.position.y += hop * 4 * k * (1 - k); q.scale.setScalar(mix(a[2] ?? 1, (b[2] ?? 1) / s, k)); } };
   D.sat = (s) => { at = s; put(); };
   const lay = (t) => { for (const m of bits.userData.list) { const k = m.k = now ? ease(clamp((t - m.when[0]) / (m.when[1] - m.when[0]))) : 1; m.o.quaternion.slerpQuaternions(m.a[1], m.b[1], k); m.set?.(Math.min(1, k * 1.25)); } put(); };
-  D.slow = now ? 1.15 : undefined; D.top = flesh.userData.top; D.across = flesh.userData.across; D.place = flesh.userData.place;
-  D.settle = (t) => { if (!same) lay(t); flesh.userData.settle?.(t); }; lay(1); return g;
+  D.slow = now ? 1.15 : parts ? 0.7 : undefined; D.top = flesh.userData.top; D.along = !halved && !chopped; D.across = D.along ? () => 0 : halved ? (t) => NEAR + (flesh.userData.across?.(t) ?? 0) : flesh.userData.across; D.place = flesh.userData.place;
+  D.settle = (t) => { if (!same) lay(t); flesh.userData.settle?.(t); if (rest) { roll(flesh, 1, t); roll(rest, -1, t); } }; lay(1); D.settle(1); return g;
 }

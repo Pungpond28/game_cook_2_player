@@ -38,12 +38,12 @@ export function layParts(g, parts, prep, old, knifeAt, top) {
 /** How the pieces lie this very moment, even half fallen. Taken before some of them are used again. */
 export const snap = (old) => old?.children.filter((p) => p.userData.w).map((p) => ({ ...p.userData, x: p.position.x, a: p.rotation.z }));
 /** `lean` false: the pieces never fall over (bunches, leaves). `old`: snap() of the food before this cut, whose slices keep the side they fell to. */
-export function layCuts(g, L, edges, lean, old) {
+export function layCuts(g, L, edges, lean, old, loose = 0.55) {
   const pieces = [...g.children], list = pieces.map((piece, i) => { const w = (edges[i + 1] - edges[i]) * L, u = Object.assign(piece.userData, piece.userData.low ? null : measure(piece), { w, e0: edges[i], e1: edges[i + 1], own: true }); u.thin = lean && edges.length > 2 && w < 0.55 * u.H; return u; }), n = list.length;
   let m = n - 1; for (let i = n - 2; i >= 0; i--) if (list[i].w > list[m].w * 1.02) m = i;
   const was = new Map((old ?? []).map((p) => [p.e0 + '-' + p.e1, p.side])); let right = false;
   list.forEach((u, i) => { if (!u.thin) { u.side = 0; right = false; return; } u.side = was.get(u.e0 + '-' + u.e1) || (i <= m ? -1 : 1); if (u.side > 0) right = true; else if (right) u.side = 1; });
-  const gap = lean ? Math.min(0.26, 1.2 / n) : Math.min(0.2, 0.55 / n); let total = 0;
+  const gap = lean ? Math.min(0.26, 1.2 / n) : Math.min(0.2, loose / n); let total = 0;
   for (const [loose, least] of [[1.7, 0.2], [1.5, 0.2], [1.32, 0.16], [1.18, 0.12], [1.07, 0.09], [1, 0.06], [1, 0.03]]) { // least: how far apart even the thinnest slices lie
     let x = 0, i = 0; total = 0;
     while (i < n) {

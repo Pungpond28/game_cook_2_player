@@ -470,31 +470,39 @@ function builtShrimp(prep = [], old) {
   return layParts(g, [[head, 'head', [-1.6, 0, -2.6, 0, -0.6, 0], 0.9, [0, 1], {}], [skin, 'peel', [0.4, 0, -2.6, 0.2, -0.75, 0], 0.9, [0, 1], {}], [vein, 'vein', [-0.1, 0, -0.5, Math.PI / 2, 0, 0.2]]], prep, old, -0.55 * 1.6, 0.8);
 }
 /** The food on the board, cut at `cuts`. `old` is what lay there before, so new slices start from it (see cutting.js). */
+/** The side along which a mango was halved, from t0 to t1 of its length. */
+function flatSide(d, t0, t1, n) {
+  const P = [], N = [], U = [], I = [], R = Math.max(...[...Array(20)].map((_, i) => d.r(i / 19)));
+  for (let k = 0; k <= n; k++) { const t = t0 + (t1 - t0) * k / n, r = d.r(t); for (const s of [-1, 1]) { P.push(-0.001, (t - 0.5) * d.L, s * r); N.push(1, 0, 0); U.push(0.5 + 0.49 * s * r / R, t); } if (k < n) I.push(2 * k, 2 * k + 1, 2 * k + 2, 2 * k + 2, 2 * k + 1, 2 * k + 3); }
+  const g = new THREE.BufferGeometry(); for (const [name, a, q] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2]]) g.setAttribute(name, new THREE.Float32BufferAttribute(a, q)); g.setIndex(I); return g;
+}
 let mangoIn; const mangoFlesh = () => (mangoIn ??= new THREE.MeshPhysicalMaterial({ color: '#f2a21c', roughness: 0.34, clearcoat: 0.5, clearcoatRoughness: 0.3, side: THREE.DoubleSide }));
 export function cutBody(id, cuts, old, prep, cross, fine, cooked) {
   if (cooked) { const c = cookedCut(cuts, cooked.sear ?? 4, cooked.burnt ?? 0), was = snap(old); c.g.userData.key = 'cooked'; return dice(layCuts(c.g, c.L, c.edges, true, was), cross, c.skin, [-0.8, 0.8], c.look ?? 'flat'); }
   if (id === 'shrimp') return shrimpBody(prep, old);
   if (id === 'river_prawn') { const r = riverBody(prep, old); if (r) return r; const g = new THREE.Group(); g.add(makeItem(id)); return layParts(g, [], prep ?? [], old, -0.38, 0.95); } // whole, until its scan is here
   const peeled = (id === 'garlic' || id === 'onion') && peelBody(id, cuts, old, prep, cross, fine); if (peeled) return peeled;
-  if (id === 'mango' && prep !== 'bare' && prep !== 'whole') return mangoBody(cuts, old, prep, cross, { r: BODY.mango.r, L: BODY.mango.L, skin: surface('mango', 'skin', { roughness: 0.42 }) || mat(ITEMS.mango[2], { roughness: 0.42 }), flesh: (was) => cutBody('mango', cuts, was, 'bare', cross, fine), whole: () => cutBody('mango', [], null, 'whole') });
+  const half = prep === 'half' && id === 'mango', bare = half || (prep === 'bare' && id === 'mango'); // half a mango lies on its cut side
+  if (id === 'mango' && !bare && prep !== 'whole') return mangoBody(cuts, old, prep, cross, { r: BODY.mango.r, L: BODY.mango.L, skin: surface('mango', 'skin', { roughness: 0.42 }) || mat(ITEMS.mango[2], { roughness: 0.42 }), flesh: (was, half) => cutBody('mango', half === 2 ? [] : cuts, was, half ? 'half' : 'bare', half === 2 ? null : cross, half === 2 ? null : fine), whole: () => cutBody('mango', [], null, 'whole') });
   const rawId = { pork_mince: 'pork', chicken_mince: 'chicken', beef_mince: 'beef' }[id] ?? id;
-  const bunch = !(id === 'mango' && prep === 'bare') && bunchOf(rawId); if (bunch) return cutBunch(rawId, cuts, bunch, old, { cross, fine });
+  const bunch = !bare && bunchOf(rawId); if (bunch) return cutBunch(rawId, cuts, bunch, old, { cross, fine });
   const [, shape, a, b = new THREE.Color(a).lerp(new THREE.Color('#fff'), 0.45).getStyle()] = ITEMS[rawId], d = bodyOf(rawId), g = new THREE.Group();
   const green = shape === 'leaf', tint = green ? { vertexColors: true, roughness: 0.75 } : { roughness: shape === 'slab' ? 0.62 : 0.5, tex: shape === 'slab' ? 'meat' : 'skin' };
-  const own = meatMat(rawId, 'skin'), photo = own || (id === 'mango' && prep === 'bare' ? mangoFlesh() : null) || !green && surface(rawId, 'skin', { roughness: shape === 'slab' ? 0.5 : 0.42, ...(rawId === 'shallot' && { color: new THREE.Color().setRGB(0.42, 1.5, 1.7) }) });
-  const skin = photo || mat(a, { ...tint, side: THREE.DoubleSide }), inside = green || d.box ? mat(b, { ...tint, roughness: 0.65, side: THREE.DoubleSide }) : own ? meatMat(rawId, 'face') : shape === 'slab' ? photo || mat(b, { ...tint, side: THREE.DoubleSide }) : crossMat(rawId, a, b, new THREE.Color(b).lerp(new THREE.Color('#fffbe0'), 0.5).getStyle()), edges = [0, ...cuts, 1], sy = d.y ?? 1, up = (d.box ? 0.95 * Math.SQRT1_2 : d.many ? 0.13 : Math.max(...[...Array(20)].map((_, i) => d.r(i / 19)))) * sy, seg = d.box ? 4 : green ? 110 : 30;
+  const own = meatMat(rawId, 'skin'), photo = own || (bare ? mangoFlesh() : null) || !green && surface(rawId, 'skin', { roughness: shape === 'slab' ? 0.5 : 0.42, ...(rawId === 'shallot' && { color: new THREE.Color().setRGB(0.42, 1.5, 1.7) }) });
+  const skin = photo || mat(a, { ...tint, side: THREE.DoubleSide }), inside = green || d.box ? mat(b, { ...tint, roughness: 0.65, side: THREE.DoubleSide }) : own ? meatMat(rawId, 'face') : shape === 'slab' ? photo || mat(b, { ...tint, side: THREE.DoubleSide }) : crossMat(rawId, a, b, new THREE.Color(b).lerp(new THREE.Color('#fffbe0'), 0.5).getStyle()), edges = [0, ...cuts, 1], sy = d.y ?? 1, up = (d.box ? 0.95 * Math.SQRT1_2 : d.many ? 0.13 : Math.max(...[...Array(20)].map((_, i) => d.r(i / 19)))) * sy * (half ? 0 : 1), seg = d.box ? 4 : green ? 110 : 30;
   // A bunch of leaves: deep folds that open towards the tip, pale stems at the root. Cut faces use the same folds, so slices fit together.
-  const key = g.userData.key = id + !!photo + (prep === 'bare'), was = snap(old), ruffle = (ge, at) => { if (!green) return ge; const P = ge.attributes.position, C = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { const [t, ph] = at(P.getX(i), P.getY(i), P.getZ(i)), open = Math.max(0, Math.min(1, (t - 0.22) / 0.4)), f = Math.sin(ph * 11 + Math.sin(t * 13) * 1.6) * 0.6 + Math.sin(ph * 23 + t * 31) * 0.4, k = 1 + f * (0.1 + 0.24 * open); P.setXYZ(i, P.getX(i) * k, P.getY(i), P.getZ(i) * k); if (ge.type === 'CircleGeometry') { P.setY(i, P.getY(i) * k); P.setZ(i, 0); } const v = 0.62 + 0.38 * f * 0.9, s = 1 - open; C.set([v * (1 + s * 1.5), v * (1 + s * 0.75), v * (1 + s * 1.2)], i * 3); } ge.setAttribute('color', new THREE.BufferAttribute(C, 3)); ge.computeVertexNormals(); return ge; };
+  const key = g.userData.key = id + !!photo + (half ? 'half' : prep === 'bare'), was = snap(old), ruffle = (ge, at) => { if (!green) return ge; const P = ge.attributes.position, C = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { const [t, ph] = at(P.getX(i), P.getY(i), P.getZ(i)), open = Math.max(0, Math.min(1, (t - 0.22) / 0.4)), f = Math.sin(ph * 11 + Math.sin(t * 13) * 1.6) * 0.6 + Math.sin(ph * 23 + t * 31) * 0.4, k = 1 + f * (0.1 + 0.24 * open); P.setXYZ(i, P.getX(i) * k, P.getY(i), P.getZ(i) * k); if (ge.type === 'CircleGeometry') { P.setY(i, P.getY(i) * k); P.setZ(i, 0); } const v = 0.62 + 0.38 * f * 0.9, s = 1 - open; C.set([v * (1 + s * 1.5), v * (1 + s * 0.75), v * (1 + s * 1.2)], i * 3); } ge.setAttribute('color', new THREE.BufferAttribute(C, 3)); ge.computeVertexNormals(); return ge; };
   for (let i = 0; i < edges.length - 1; i++) {
     const same = kept(old, key, edges[i], edges[i + 1], (edges[i + 1] - edges[i]) * d.L); if (same) { g.add(same); continue; }
     const t0 = edges[i], t1 = edges[i + 1], piece = new THREE.Group(), body = new THREE.Group(), n = Math.max(3, Math.ceil((t1 - t0) * 34));
     const pts = [...Array(n + 1)].map((_, k) => { const t = t0 + ((t1 - t0) * k) / n; return V(Math.max(0.001, d.r(t)), (t - 0.5) * d.L); });
     for (let j = 0; j < (d.many ?? 1); j++) {
       const p = new THREE.Group(); p.rotation.set(d.box ? 0 : 0, 0, -Math.PI / 2);
-      const side = ruffle(new THREE.LatheGeometry(pts, seg), (x, y, z) => [y / d.L + 0.5, Math.atan2(x, z)]); if (d.box) side.computeVertexNormals(); else { const U = side.attributes.uv, P = side.attributes.position; for (let q = 0; q < U.count; q++) U.setXY(q, U.getX(q) * (own ? 1 : 2), (P.getY(q) / d.L + 0.5) * 2); }
+      const side = ruffle(new THREE.LatheGeometry(pts, seg, half ? Math.PI : 0, half ? Math.PI : TAU), (x, y, z) => [y / d.L + 0.5, Math.atan2(x, z)]); if (d.box) side.computeVertexNormals(); else { const U = side.attributes.uv, P = side.attributes.position; for (let q = 0; q < U.count; q++) U.setXY(q, U.getX(q) * (own ? 1 : 2), (P.getY(q) / d.L + 0.5) * 2); }
       const rot = d.box ? Math.PI / 4 : 0;
       mesh(side, skin, 0, 0, 0, p).rotation.y = rot;
-      for (const [t, up] of [[t0, -1], [t1, 1]]) if (d.r(t) > 0.02) { const c = mesh(ruffle(new THREE.CircleGeometry(d.r(t), seg), (x, y) => [t, Math.atan2(x, -up * y)]), inside, 0, (t - 0.5) * d.L + up * 0.002, 0, p); c.rotation.set(-Math.PI / 2 * up, 0, 0); if (own && up < 0) { const U = c.geometry.attributes.uv; for (let q = 0; q < U.count; q++) U.setY(q, 1 - U.getY(q)); } /* the fat lies on the same side of both faces */ if (d.box) c.rotateZ(Math.PI / 4); }
+      for (const [t, up] of [[t0, -1], [t1, 1]]) if (d.r(t) > 0.02) { const c = mesh(ruffle(new THREE.CircleGeometry(d.r(t), seg, half ? Math.PI / 2 : 0, half ? Math.PI : TAU), (x, y) => [t, Math.atan2(x, -up * y)]), inside, 0, (t - 0.5) * d.L + up * 0.002, 0, p); c.rotation.set(-Math.PI / 2 * up, 0, 0); if (own && up < 0) { const U = c.geometry.attributes.uv; for (let q = 0; q < U.count; q++) U.setY(q, 1 - U.getY(q)); } /* the fat lies on the same side of both faces */ if (d.box) c.rotateZ(Math.PI / 4); }
+      if (half) mesh(flatSide(d, t0, t1, n), inside, 0, 0, 0, p);
       if (d.many) p.position.set((j % 2) * 0.06, j > 2 ? 0.24 : 0, j > 2 ? (j - 3.5) * 0.27 : (j - 1) * 0.27);
       body.add(p);
     }
@@ -502,7 +510,7 @@ export function cutBody(id, cuts, old, prep, cross, fine, cooked) {
   }
   const wide = d.box ? 0.95 * Math.SQRT1_2 : d.many ? 0.4 : Math.max(...[...Array(20)].map((_, i) => d.r(i / 19)));
   if (RAW[id]) { const ways = cross?.length ?? 0, laid = layCuts(g, d.L, edges, true, was); return groundUp(dice(laid, laid.children.every((p) => worked(p.userData, fine?.some(Boolean), ways)) ? [] : cross, inside, [-wide, wide], own ? 'meat' : 'flat'), fine, id, ways, old); } // ground meat never turns into cubes
-  return mince(dice(layCuts(g, d.L, edges, !d.many && !green, was), cross, inside, [-wide, wide], green ? 'open' : d.many ? 'many' : own ? 'meat' : d.box || shape === 'slab' ? 'flat' : 'whole'), fine, id, cross, old);
+  return mince(dice(layCuts(g, d.L, edges, !d.many && !green && !half, was, half ? 1.1 : undefined), cross, inside, [-wide, wide], green ? 'open' : d.many ? 'many' : own ? 'meat' : d.box || shape === 'slab' ? 'flat' : 'whole'), fine, id, cross, old);
 }
 
 // ---- Tools and tableware ----

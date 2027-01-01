@@ -375,10 +375,11 @@ test('garlic and onion are peeled first, and can then be chopped for ever', () =
     const e = [0, ...st.cuts, 1]; for (let i = 1; i < e.length; i++) assert.ok(e[i] - e[i - 1] > THIN - 1e-6);
   }
 });
-test('a mango is peeled first, and only once', () => {
+test('a mango is peeled, then halved, and only once', () => {
   const { task } = makeRound('khao_pad', 2, rng(3)), w = newWork(task); w.at = 1; task.steps[1].item = 'mango';
   assert.equal(apply(task, w, { k: 'cut', at: 0.5 }), false, 'not with its skin on'); assert.equal(apply(task, w, { k: 'prep', step: 'head' }), false); assert.ok(!ready(task, w));
   assert.ok(apply(task, w, { k: 'prep', step: 'peel' })); assert.equal(apply(task, w, { k: 'prep', step: 'peel' }), false); assert.ok(!ready(task, w), 'peeled is not cut');
+  assert.equal(apply(task, w, { k: 'cut', at: 0.5 }), false, 'not before it is halved'); assert.ok(apply(task, w, { k: 'prep', step: 'halve' })); assert.equal(apply(task, w, { k: 'prep', step: 'halve' }), false); assert.ok(!ready(task, w), 'halved is not sliced');
   for (let i = 1; i < 9; i++) assert.ok(apply(task, w, { k: 'cut', at: i / 9 })); assert.ok(ready(task, w));
 });
 test('a round from before the peeling goes on', () => {
