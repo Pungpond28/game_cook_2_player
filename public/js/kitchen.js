@@ -35,7 +35,7 @@ import { loadScene, sceneOf, pictureOf, framePot, potView, cutPot, potWall, wokS
 import { noodleGeo, hasFine } from './food.js';
 import { hasCard, cardsOf, turnerOf, TURNER } from './wokfood.js';
 import { loadRice, ricePicture, bedOf, layBed, drawBed } from './ricebed.js';
-import { loadPlates, platesReady, plateOf, makeTable } from './garnishscene.js';
+import { loadPlates, platesReady, plateOf, makeTable, SIDES, sideReady, loadSide, sideOf } from './garnishscene.js';
 import { PHOTOS, photoOf, photoPlane, photoLight, photoCard } from './photo.js';
 
 import { PLATE_R } from './china.js';
@@ -237,7 +237,7 @@ export class Kitchen {
     this.resetView(true);
 
     for (const d of desc.spots ?? []) this.addSpot(d);
-    if (!desc.spots?.length || k === 'pick' || k === 'plate') this.hero.visible = k !== 'pick' && k !== 'plate';
+    if (!desc.spots?.length || k === 'pick' || k === 'plate') this.hero.visible = k !== 'pick' && k !== 'plate' && !this.side;
     if (k === 'plate') this.ontoPlates();
     this.arrange();
     if (k === 'cook') { for (const [ref] of desc.stays ?? []) this.addBits(ref, false); for (const [id, n] of desc.before ?? []) if (n) this.seep(id, n, true); if (this.blended) this.soy.set(BLEND); for (const ref of desc.added) this.addBits(ref, false); for (const [id, n] of Object.entries(desc.spoons ?? {})) if (n) this.seep(id, n, true); }
@@ -339,7 +339,7 @@ export class Kitchen {
     v.liquid.material.dispose(); v.liquid.material = s.over; v.liquid.renderOrder = -0.5; v.liquid.receiveShadow = false; v.deep.visible = false;
     for (const b of this.bits ?? []) if (b.id === 'river_prawn' || isHerb(b.id)) { this.fill(b); this.layBit(b); b.dirty = true; } this.shade();
   }
-  clear() { this.bare = false; if (this.inPot) { this.inPot = null; this.scene.background = this.market; this.bench.visible = true; if (this.decor) this.decor.visible = true; }
+  clear() { this.bare = false; this.side = null; this.steam.forEach((s) => { s.renderOrder = 0; }); if (this.inPot) { this.inPot = null; this.scene.background = this.market; this.bench.visible = true; if (this.decor) this.decor.visible = true; }
     drawnWith(this.stage, this.used);
     this.stage.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });
     for (const b of this.bits) b.im.material.dispose(); for (const o of [this.drops, this.grains, this.oil, this.sauce, this.fizz]) o?.material.dispose(); this.oil?.geometry.dispose(); this.pool?.dispose(); this.broth?.dispose(); this.sauce?.geometry.dispose();
@@ -372,7 +372,8 @@ export class Kitchen {
     if (!this.desc || !this.w) return;
     const cook = this.desc.kind === 'cook'; this.cam.fov = cook ? 34 : 27; if (cook) return this.closeUp();
     if (this.pictured) { const f = this.inPot.frame = framePot(BOARD, this.w, this.h, this.rect, this.w > this.h); this.view = potView(BOARD, this.w, this.h, f); this.pitch = BOARD.pitch; this.cam.fov = this.view.fov; return this.aim(); }
-    const own = this.desc.kind === 'dish' ? viewOf(this.desc.look) : {}; this.pitch = (this.photo ? 1.38 : own.pitch) ?? PITCH[this.desc.kind] ?? LOW[this.desc.vessel] ?? 0.78;
+    const own = this.desc.kind === 'dish' ? viewOf(this.desc.look) : {}; this.pitch = (this.side ? PITCH.plate : this.photo ? 1.38 : own.pitch) ?? PITCH[this.desc.kind] ?? LOW[this.desc.vessel] ?? 0.78;
+    if (this.side) { this.view = this.fit(this.side.pts, this.dishRoom()); this.aim(); return this.layTable(); }
     const n = this.spots.length, b = this.desc.kind === 'pick' || this.desc.kind === 'plate' ? null : this.box, gapX = this.desc.kind === 'season' ? (this.h < 480 && this.w > this.h ? 2.4 : 1.75) : 2.5, gapZ = this.desc.kind === 'season' ? 2.75 : 3.1;
     let best = null;
     for (const side of b && n ? [0, 1] : [0]) for (let c = 1; c <= Math.max(1, n); c++) {
@@ -398,7 +399,7 @@ export class Kitchen {
     this.aim();
   }
   /** The far edge of the owner's table runs a little behind the back row of plates. */
-  layTable() { this.aim(); const back = Math.min(...this.spots.map((s) => s.home.z)), y = this.screen(0, 0, back - 1.75).y; this.onTable.at(this.w, this.h, Math.max(this.h * 0.08, y)); if (!platesReady([], this.w, this.h)) loadPlates([], this.w, this.h).then((ok) => { if (ok && this.onTable) this.layTable(); }); } // the phone was turned: the other picture of the table
+  layTable() { this.aim(); let y; if (this.side) { const t = this.screen(...this.side.top).y; y = t - (this.screen(...this.side.low).y - t) * 0.16; } else y = this.screen(0, 0, Math.min(...this.spots.map((s) => s.home.z)) - 1.75).y; this.onTable.at(this.w, this.h, Math.max(this.h * 0.08, y)); if (!platesReady([], this.w, this.h)) loadPlates([], this.w, this.h).then((ok) => { if (ok && this.onTable) this.layTable(); }); } // the phone was turned: the other picture of the table
   /** A finished dish: nearly the whole width, on a table that fills the picture. */
   dishRoom() { const R = this.rect, tall = this.h > this.w, up = R.h * 0.13; return { x: tall ? this.w * 0.04 : R.x, w: tall ? this.w * 0.92 : R.w, y: R.y + up, h: R.h - up - 6 }; }
   /** Cooking: the vessel fills the width of the free area, the ingredients sit in rows under it. */
@@ -1104,13 +1105,24 @@ export class Kitchen {
   replated() { const d = this.desc, old = this.plate; if (!old || !d?.look || !old.parent) return; const p = old.parent; this.plate = makePlate(d.look, d.foods, d.garnish, d.extra); p.add(this.plate); old.removeFromParent(); this.plateShadow?.removeFromParent(); this.plateShadow = this.contact(this.plate.children[0], this.plate); this.plate.rotation.copy(old.rotation); this.layPhoto(); }
   /** The finished dish is its photograph, from the first frame. Never while it is still being garnished (it would show the answer), nor for a round that was not finished. */
   layPhoto() {
-    this.photo?.light.removeFromParent(); this.photo = null; this.bare = false; const d = this.desc, s = this.photos === false ? null : photoOf(this.dish); if (!s || !['plate', 'dish'].includes(d.kind)) return;
+    if (this.side) return; this.photo?.light.removeFromParent(); this.photo = null; this.bare = false; if (this.laySide()) return; const d = this.desc, s = this.photos === false ? null : photoOf(this.dish); if (!s || !['plate', 'dish'].includes(d.kind)) return;
     if (d.kind !== 'dish' || d.undone) return;
     const heap = () => this.plate.children.slice(1).filter((o) => o !== this.plateShadow), hide = (on) => { this.bare = on; for (const o of heap()) o.visible = !on; };
     // still on its way: a bare plate until it is here, never the modelled food first. That comes back only if there is no picture to be had
     if (!s.ready) { hide(true); s.wait.then(() => { if (this.desc !== d || !this.plate || this.photo) return; if (s.ready) { this.layPhoto(); this.arrange(); } else hide(false); }); return; }
     const food = heap(), plane = photoPlane(s, d.extra?.burn), light = photoLight(this.plate.children[0].userData.oval); this.plate.add(plane); this.hero.add(light);
     this.photo = { food, plane, light, tex: s.tex, done: false };
+  }
+  /** The dishes the owner gave a picture of stand on the marble, seen from his side of the table, instead of from above. Fetched from the garnish on; true: it is here or on its way. If it cannot be had, the picture from above comes. */
+  laySide() {
+    const d = this.desc, id = this.dish; if (this.photos === false || this.sideless === d || !Object.hasOwn(SIDES, id) || !['plate', 'dish'].includes(d.kind)) return false;
+    if (d.kind !== 'dish') { loadSide(id, this.w, this.h); return false; } if (d.undone) return false;
+    if (!sideReady(id, this.w, this.h)) {
+      const bare = (on) => { this.bare = on; this.plate.children.slice(1).forEach((o) => { if (o !== this.plateShadow) o.visible = !on; }); }; bare(true);
+      loadSide(id, this.w, this.h).then((ok) => { if (this.desc !== d || !this.plate || this.side) return; if (!ok) { this.sideless = d; bare(false); } this.layPhoto(); this.arrange(); }); return true;
+    }
+    const s = this.side = sideOf(id, PITCH.plate, PLATE_R * 2, d.extra?.burn > 0 && ((c) => charTone(d.extra.burn, c))); this.renderer.initTexture(s.tex); this.onTable = makeTable(); this.stage.add(this.onTable.mesh, s.group); this.hero.visible = false; this.resetView(true);
+    if (SIDES[id].cold) this.steamAt = null; this.steam.forEach((o) => { o.renderOrder = 9; }); return true;
   }
   fadePhoto() {
     const p = this.photo; if (p.done) return; if (p.tex) { this.renderer.initTexture(p.tex); p.tex = null; } // here and not in layPhoto(): by now the card has let go of the last station
