@@ -1,4 +1,4 @@
-// Choosing the garnish on the owner's own table: his empty table behind, his enamel plate under every choice, and on it the thing itself, cut out of his pictures.
+// Choosing the garnish on the owner's own table: his empty table behind, a black plate with a gold line (his enamel plate, recoloured) under every choice, and on it the thing itself, cut out of his pictures.
 // All of a screen is shown this way or none of it: one plate that looks unlike the others would say something about the answer.
 import * as THREE from 'three';
 import { picture } from './potscene.js';
@@ -6,7 +6,7 @@ import { picture } from './potscene.js';
 const DIR = './scene/garnish/', TABLES = { tall: { w: 1125, h: 2000, edge: 515, most: 700 }, wide: { w: 2000, h: 1056, edge: 178, most: 1690, right: 1 } }; // size, and where the table's far edge runs
 const got = new Map(), wait = new Map();
 const fetchOne = (n) => { if (!wait.has(n)) wait.set(n, picture(`${DIR}${n}.webp`).then((t) => { got.set(n, t); return t; }).catch(() => { wait.delete(n); return null; })); return wait.get(n); };
-const table = (w, h) => (w > h ? 'wide' : 'tall'), names = (ids, w, h) => [`table${w > h ? '_wide' : ''}`, 'plate', ...ids];
+const table = (w, h) => (w > h ? 'wide' : 'tall'), names = (ids, w, h) => [`table${w > h ? '_wide' : ''}`, 'plate_black', ...ids];
 /** Whether everything for these choices is here. */
 export const platesReady = (ids, w, h) => names(ids, w, h).every((n) => got.has(n));
 /** Fetches them; true when all came. */
@@ -33,7 +33,7 @@ function contact(id, fit) {
 }
 /** One choice: the plate with the food on it, upright to the camera, and the shade it throws on the wood (that stays when the plate is lifted). */
 export function plateOf(id, pitch) {
-  const g = new THREE.Group(), plate = quad(paper(got.get('plate'), { color: new THREE.Color(1.14, 1.03, 0.88) }), WIDE * 768 / 740, WIDE * 576 / 740), fit = FIT[id] ?? [90, 0, -50], size = FOOD * fit[0] / 100, food = quad(paper(got.get(id), { color: '#fff3e2' }), size, size), foot = quad(paper(contact(id, fit)), size, size), under = shades();
+  const g = new THREE.Group(), plate = quad(paper(got.get('plate_black')), WIDE * 768 / 740, WIDE * 576 / 740), fit = FIT[id] ?? [90, 0, -50], size = FOOD * fit[0] / 100, food = quad(paper(got.get(id), { color: '#fff3e2' }), size, size), foot = quad(paper(contact(id, fit)), size, size), under = shades();
   food.position.set(fit[1] / 100, size * (0.5 - 30 / 512) + fit[2] / 100, 0.01); foot.position.copy(food.position); g.add(plate, foot, food); g.rotation.x = under.rotation.x = -pitch;
   return { group: g, food, under, order(n) { plate.renderOrder = 2 + n; foot.renderOrder = 2.4 + n; food.renderOrder = 2.5 + n; } };
 }
