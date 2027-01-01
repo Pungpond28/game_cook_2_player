@@ -38,7 +38,7 @@ void main() {
   float s = strand(-0.27 + 0.09 * sin(vP * 1.3 + seed), w) * (0.55 + 0.45 * sin(vP * 1.9 + seed * 3.0))
           + strand(0.02 + 0.13 * sin(vP * 1.1 + seed * 2.0), w * 1.5) * (0.6 + 0.4 * sin(vP * 1.5 + seed * 5.0))
           + strand(0.27 + 0.08 * sin(vP * 1.6 + seed * 4.0), w) * (0.55 + 0.45 * sin(vP * 2.2 + seed * 7.0));
-  float fold = 0.62 / (abs(vD) + 0.3);
+  float e = vD * vD, fold = 0.72 * e / (e + 0.16); // nothing right on a fold: the veil ends there, and that would show as a hard white line
   float a = dense * side * up * (0.24 + 1.15 * s) * fold;
   gl_FragColor = vec4(tint, 0.85 * (1.0 - exp(-a)));
   #include <tonemapping_fragment>

@@ -20,7 +20,7 @@ const fades = new Map(), fade = (name, stops) => { if (!fades.has(name)) { const
 const shades = () => { const g = new THREE.Group(), near = quad(paper(fade('near', [[0, 0.9], [0.84, 0.9], [0.9, 0.55], [0.95, 0.2], [1, 0]])), WIDE * 1.12, WIDE * 0.77), far = quad(paper(fade('far', [[0, 0.84], [0.56, 0.8], [0.68, 0.62], [0.8, 0.32], [0.91, 0.09], [1, 0]])), WIDE * 1.52, WIDE * 1.1); near.position.set(0.035, -0.05, 0); far.position.set(0.2, -0.19, 0); far.renderOrder = 1; near.renderOrder = 1.1; g.add(far, near); return g; };
 /** The finished dishes the owner gave a picture of, seen from his side of the table: how wide and high the cut-out is, and the plate in it (middle and half axes, parts of the picture; `turn`: an oval plate lies askew; `cold`: no steam over it). */
 export const SIDES = {
-  tomyum: { w: 1243, h: 1235, cx: 0.5253, cy: 0.6049, a: 0.4682, b: 0.3919 }, mango_rice: { w: 1379, h: 925, cx: 0.4978, cy: 0.4946, a: 0.5, b: 0.5, cold: 1 }, krapao: { w: 1360, h: 1041, cx: 0.4985, cy: 0.4988, a: 0.4954, b: 0.4927 },
+  tomyum: { w: 1242, h: 1237, cx: 0.525, cy: 0.6055, a: 0.4686, b: 0.3913 }, mango_rice: { w: 1379, h: 925, cx: 0.4978, cy: 0.4946, a: 0.5, b: 0.5, cold: 1 }, krapao: { w: 1360, h: 1041, cx: 0.4985, cy: 0.4988, a: 0.4954, b: 0.4927 },
   padthai: { w: 1403, h: 1059, cx: 0.4976, cy: 0.497, a: 0.4939, b: 0.492 }, khao_pad: { w: 1395, h: 1020, cx: 0.4976, cy: 0.4948, a: 0.4946, b: 0.4853 }, kai_jiao: { w: 1521, h: 1006, cx: 0.499, cy: 0.4968, a: 0.5, b: 0.4751, turn: 0.2 },
 };
 const side = (id) => `../../plate/side/${id}`;
