@@ -949,7 +949,7 @@ export class Kitchen {
     }
     if (this.pictured) this.turnFood();
     for (const s of this.spots) {
-      const up = s.on ? 0.42 : 0; s.lift += (up - s.lift) * Math.min(1, dt * 12);
+      const up = s.on ? s.paper ? 0.14 : 0.42 : 0; s.lift += (up - s.lift) * Math.min(1, dt * 12);
       if (s.sauce && d?.kind === 'cook') { /* see carry() */ }
       else if (s.sauce) { // bottles fly over the bowl and tip while pouring
         s.pour = Math.max(0, (s.pour ?? 0) - dt); s.k = (s.k ?? 0) + ((s.pour > 0 ? 1 : 0) - (s.k ?? 0)) * Math.min(1, dt * 14); const k = s.k, sx = s.home.x >= 0 ? 1 : -1;
