@@ -1108,6 +1108,10 @@ export class Kitchen {
       if (old) { const it = makeItem(s.item); it.position.copy(old.position); it.scale.copy(old.scale); it.visible = old.visible; s.body.add(it); old.removeFromParent(); s.body.userData.item = it; }
       if (s.el.classList.contains('tray')) s.el.firstChild.dataset.stale = '';
     }
+    if (ids.includes('krapao_egg') && this.vessel && this.frying) for (const b of this.bits.filter((b) => b.id === 'egg' && !b.pool)) { // cracked before its scan was here: the whole egg takes over, as far cooked as it was
+      if (b.sheet) this.tearEgg(b); b.im.removeFromParent(); b.im.material.dispose(); b.im.dispose(); this.bits = this.bits.filter((o) => o !== b); this.addBits(b.ref, false);
+      const e = this.bits.at(-1); if (e?.pool) { e.heat = b.heat; e.im.material.color.lerpColors(e.raw, e.done, b.heat); e.im.material.userData.done.value = b.heat; e.im.castShadow = b.heat > 0.5; } this.layAll(); for (const o of this.bits) this.drawBits(o);
+    }
     if (this.vessel) { const old = this.bits.filter((b) => !b.pool && ids.includes(b.id)); for (const b of old) this.fill(b); this.mortarPaste(); if (old.length) { this.layAll(); for (const b of this.bits) this.drawBits(b); } }
     if (this.desc?.kind === 'chop') { // the board or the food's surface came after the station was built
       if (ids.includes('board')) { this.board.removeFromParent(); this.board = makeBoard(); this.board.visible = !this.pictured; this.hero.add(this.board); }
